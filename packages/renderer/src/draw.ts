@@ -172,7 +172,7 @@ export function drawFace(
 		drawNose(ctx, G.noseStyle, cx, noseY, G.noseSize, G.noseColor || G.featureColor, unit);
 	}
 	drawMouth(ctx, c, G, target, activeState, unit, cx, mouthCY);
-	drawDecorations(ctx, unit, cx, eyeY, eyeSpacing, mouthCY, G.decorations);
+	drawDecorations(ctx, { unit, cx, eyeY, eyeSpacing, eyeW: baseEyeW, mouthCY }, G.decorations);
 	drawAccessoriesLayer("front", accessoryContext);
 	drawAccessoriesLayer("overlay", accessoryContext);
 	drawStateIndicators(ctx, c, G, activeState, stateTime, unit, cx, cy, breathY);

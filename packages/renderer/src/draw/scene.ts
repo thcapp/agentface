@@ -1,7 +1,7 @@
 import { computeAntennaRestPoint } from "../accessory-physics.js";
 import type { AntennaAccessoryDefinition, CurrentState, FaceGeometry } from "../types.js";
 import { wearableFrame } from "../wearables.js";
-import { computeAutoBodyOffsetY } from "./body.js";
+import { computeAutoBodyOffsetY, featureBottomY } from "./body.js";
 import { clamp } from "./shared.js";
 
 interface SceneBounds {
@@ -97,7 +97,7 @@ function estimateSceneBounds(geom: FaceGeometry, reach: SceneBounds): SceneBound
 	const browLift = eyeHalfH * geom.browVert + Math.max(0, geom.browMax) * geom.browRange + geom.eyeW * geom.browThick;
 	const featureTop = geom.eyeY - browLift - eyeHalfH * 0.45;
 	const mouthHalfW = geom.mouthW * (1 + Math.max(0, geom.mouthWidthMax) * 0.4) * 1.02;
-	const featureBottom = Math.max(geom.eyeY + eyeHalfH * 1.45, geom.mouthY + 0.03 + Math.max(0, geom.mouthOpenMax) * 0.16);
+	const featureBottom = featureBottomY(geom);
 	includeSceneBounds(bounds, -Math.max(eyeOuterX, mouthHalfW), Math.max(eyeOuterX, mouthHalfW), featureTop, featureBottom);
 
 	if (geom.headShape !== "fullscreen") {

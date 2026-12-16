@@ -2,9 +2,31 @@ import { softLimit } from "../math.js";
 import type { CurrentState, FaceGeometry, FaceState } from "../types.js";
 import { clamp, pathRoundedRect } from "./shared.js";
 
-/** How far to lower the body so it stays tucked under the head. */
+/** Lowest point the eyes or a fully open, frowning mouth can reach. */
+export function featureBottomY(geom: FaceGeometry): number {
+	const eyeScale = clamp(geom.eyeScaleMax, 0.5, 2.2);
+	return Math.max(geom.eyeY + geom.eyeH * eyeScale * 1.45, geom.mouthY + 0.03 + Math.max(0, geom.mouthOpenMax) * 0.16);
+}
+
+/** Highest point of the resting body, relative to its center. */
+function bodyTopY(geom: FaceGeometry): number {
+	const h = Math.max(0.05, geom.bodyH);
+	let top = -h * 0.52;
+	if (geom.bodyNeckEnabled) top = Math.min(top, geom.bodyNeckOffsetY - geom.bodyNeckH * 0.5);
+	if (geom.bodyShouldersEnabled) top = Math.min(top, -h * 0.5 + geom.bodyShouldersThick * 0.2 + Math.min(0, geom.bodyShouldersSlope));
+	if (geom.bodyArmsEnabled && geom.bodyArmsStyle !== "none") {
+		top = Math.min(top, -h * 0.24 + Math.min(0, geom.bodyArmsDrop) - geom.bodyArmsThick * 0.5);
+	}
+	return top;
+}
+
+/** How far to lower the body so a head overlaps it, or a bare face stays clear of it. */
 export function computeAutoBodyOffsetY(geom: FaceGeometry): number {
-	if (!geom.bodyEnabled || geom.headShape === "fullscreen") return 0;
+	if (!geom.bodyEnabled) return 0;
+	if (geom.headShape === "fullscreen") {
+		// There is no chin to hide behind. Leave room for tilt, bounce and breathing.
+		return Math.max(0, featureBottomY(geom) + 0.06 - (geom.bodyAnchorY + bodyTopY(geom)));
+	}
 	const headBottom = geom.headY + Math.max(0.05, geom.headH) * 0.5;
 	const bodyTop = geom.bodyAnchorY - Math.max(0.05, geom.bodyH) * 0.5;
 	const desiredOverlap = geom.bodyNeckEnabled ? 0.03 : 0.018;
@@ -70,9 +92,15 @@ export function drawBody(
 		const st = Math.max(1, unit * geom.bodyShouldersThick);
 		const sy = -bh * 0.5 + st * 0.2;
 		ctx.beginPath();
+		// Fall away evenly from the collar on both sides.
+		const collar = sw * 0.14;
 		ctx.moveTo(-sw * 0.5, sy + ss);
-		ctx.lineTo(sw * 0.5, sy - ss);
-		ctx.lineTo(sw * 0.5, sy - ss + st);
+		ctx.lineTo(-collar, sy);
+		ctx.lineTo(collar, sy);
+		ctx.lineTo(sw * 0.5, sy + ss);
+		ctx.lineTo(sw * 0.5, sy + ss + st);
+		ctx.lineTo(collar, sy + st);
+		ctx.lineTo(-collar, sy + st);
 		ctx.lineTo(-sw * 0.5, sy + ss + st);
 		ctx.closePath();
 		ctx.fillStyle = geom.bodyStrokeColor;

@@ -578,7 +578,7 @@
           "enabled": { "type": "boolean", "default": true },
           "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
           "alpha": { "type": "number", "minimum": 0, "maximum": 1 },
-          "size": { "type": "number", "minimum": 0.1, "maximum": 2 }
+          "size": { "type": "number", "minimum": 0.1, "maximum": 2, "default": 0.5, "description": "Scale of the mark itself. 0.5 is natural size. Position follows the eyes and mouth and does not change with size." }
         },
         "additionalProperties": false
       }
