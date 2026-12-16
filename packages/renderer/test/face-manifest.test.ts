@@ -117,6 +117,6 @@ describe("face manifest integrity", () => {
 		expect(dashboardIds).toEqual(officialManifestIds);
 		expect(testPageDefaultIds).toEqual(officialManifestIds);
 		expect(builderFallbackIds).toEqual(["default"]);
-		expect(siteBuilderSource).toContain('fetch("faces/index.json")');
+		expect(siteBuilderSource).toMatch(/fetch\((?:assetUrl\()?"faces\/index\.json"\)/);
 	});
 });
