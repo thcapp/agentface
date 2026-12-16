@@ -53,7 +53,8 @@ export type { Archetype, Personality } from "./face-generator.js";
 
 import { createAnticipationState, createBlinkState, createMicroState } from "./blink.js";
 import type { AnticipationState, BlinkState, MicroState } from "./blink.js";
-import { computeSceneFrame, createColorState, drawFace } from "./draw.js";
+import { createColorState, drawFace } from "./draw.js";
+import { computeSceneFrame, sceneCenterX } from "./draw/scene.js";
 import {
 	createAntennaPhysicsState,
 	isAntennaPhysicsStateValid,
@@ -342,7 +343,7 @@ export class FaceRenderer {
 		if (!this.width || !this.height) return null;
 		const scene = computeSceneFrame(this.width, this.height, this.geom);
 		const unit = scene.unit;
-		const cx = scene.cx + (this.interpCtx.reducedMotion ? 0 : this.current.shake * Math.sin(this.interpCtx.stateTime * 40 * Math.PI * 2));
+		const cx = sceneCenterX(scene, this.current, this.interpCtx.stateTime, this.interpCtx.reducedMotion);
 		const cy = scene.cy;
 		const breathY = this.current.breathe * unit * this.geom.breathY;
 		return {

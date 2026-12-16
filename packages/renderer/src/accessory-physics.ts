@@ -95,18 +95,20 @@ export interface AccessorySimulationFrame {
 	current: CurrentState;
 }
 
-function anchorX(accessory: AntennaAccessoryDefinition, frame: AccessorySimulationFrame): number {
+type AntennaFrame = Pick<AccessorySimulationFrame, "unit" | "cx" | "cy" | "breathY">;
+
+function anchorX(accessory: AntennaAccessoryDefinition, frame: AntennaFrame): number {
 	return frame.cx + frame.unit * accessory.anchor.x;
 }
 
-function anchorY(accessory: AntennaAccessoryDefinition, frame: AccessorySimulationFrame): number {
+function anchorY(accessory: AntennaAccessoryDefinition, frame: AntennaFrame): number {
 	return frame.cy + frame.unit * accessory.anchor.y + frame.breathY;
 }
 
 export function computeAntennaRestPoint(
 	accessory: AntennaAccessoryDefinition,
 	config: Pick<ResolvedAntennaPhysicsConfig, "restAngle" | "restCurve" | "tipCurl">,
-	frame: AccessorySimulationFrame,
+	frame: AntennaFrame,
 	index: number,
 ): { x: number; y: number } {
 	const rootX = anchorX(accessory, frame);

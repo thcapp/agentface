@@ -2,7 +2,6 @@ import {
 	computeAntennaRestPoint,
 	resolveAccessoryPatch,
 	resolveAntennaPhysicsConfig,
-	type AccessorySimulationFrame,
 } from "../accessory-physics.js";
 import type {
 	AccessoryDefinition,
@@ -60,26 +59,16 @@ function drawAntennaAccessory(accessory: Extract<AccessoryDefinition, { type: "a
 	const alertLift = activeState === "alert" ? -0.015 : 0;
 	const sleepDroop = activeState === "sleeping" ? 0.04 : 0;
 
-	let points: Array<{ x: number; y: number }>;
+	// A paint may land between fixed physics steps. Keep the base attached
+	// to this paint's head without feeding that correction into the solver.
+	const points = [{ x: anchorX, y: anchorY }];
 	const runtime = physics.enabled ? ac.accessoryPhysics?.get(accessory.id) : undefined;
 	if (runtime && runtime.type === "antenna" && runtime.points.length >= 2) {
-		points = runtime.points.map((p) => ({ x: p.x, y: p.y }));
+		for (let i = 1; i < runtime.points.length; i++) points.push(runtime.points[i]);
 	} else {
-		const frame: AccessorySimulationFrame = {
-			unit,
-			cx,
-			cy,
-			breathY,
-			stateTime,
-			reducedMotion,
-			activeState,
-			target,
-			current,
-		};
-		points = [{ x: anchorX, y: anchorY }];
 		for (let i = 1; i <= segments; i++) {
 			const t = i / segments;
-			const rest = computeAntennaRestPoint(accessory, physics, frame, i);
+			const rest = computeAntennaRestPoint(accessory, physics, ac, i);
 			const curve = t * t;
 			const x = rest.x + (sway + lookShift) * curve;
 			const y = rest.y + gravityOffset * curve + unit * sleepDroop * curve + unit * alertLift * t;

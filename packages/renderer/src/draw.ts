@@ -9,7 +9,7 @@ import { drawHeadLayer } from "./draw/head.js";
 import { drawStateIndicators } from "./draw/indicators.js";
 import { drawMouth } from "./draw/mouth.js";
 import { drawNose } from "./draw/nose.js";
-import { computeSceneFrame } from "./draw/scene.js";
+import { computeSceneFrame, sceneCenterX } from "./draw/scene.js";
 import { dlerp, hexToRGB, rgbToHex } from "./math.js";
 import type {
 	AccessoryPhysicsState,
@@ -68,7 +68,7 @@ export function drawFace(
 	const G = geom;
 	const scene = computeSceneFrame(w, h, G);
 	const unit = scene.unit;
-	const cx = scene.cx + (reducedMotion ? 0 : c.shake * Math.sin(stateTime * 40 * Math.PI * 2));
+	const cx = sceneCenterX(scene, c, stateTime, reducedMotion);
 	const cy = scene.cy;
 
 	// Interpolate face color

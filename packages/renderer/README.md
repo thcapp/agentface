@@ -174,7 +174,9 @@ Micro-expressions and automatic glances are temporary gaze offsets. They do not 
 
 ### Character Frame And Transparency
 
-Accessory physics and drawing use the same `computeSceneFrame()` scale and origin. This keeps simulated antenna roots attached when a head/body combination is fitted or the canvas changes aspect ratio. Scene bounds still use conservative estimates; the shared transform does not guarantee containment of every custom accessory motion.
+Accessory physics and drawing use the same `computeSceneFrame()` scale and shake-adjusted origin. For antennas the frame includes the reach of all segments, strokes and tips across the authored angle, curve, curl and tip-size overrides. That envelope stays fixed through expression changes: an alert pose does not zoom the character out. The rendered base follows the current head even between physics ticks.
+
+Framed characters limit alert shake to the available side clearance. The original unbounded fullscreen face keeps its full shake. Very small icons use a proportional inset instead of losing 12 pixels on each side. Custom artwork, unusually strong physics and body motion still need a transparent-background check; these estimates are not an arbitrary-path clipping guarantee.
 
 Canvas contexts are created with alpha support so `setStyle("minimal")` works after an opaque style. Opaque styles still paint the full background.
 

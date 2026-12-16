@@ -1,4 +1,5 @@
-import type { FaceGeometry } from "../types.js";
+import { computeAntennaRestPoint } from "../accessory-physics.js";
+import type { AntennaAccessoryDefinition, CurrentState, FaceGeometry } from "../types.js";
 import { wearableFrame } from "../wearables.js";
 import { computeAutoBodyOffsetY } from "./body.js";
 import { clamp } from "./shared.js";
@@ -15,7 +16,14 @@ export interface SceneFrame {
 	cx: number;
 	cy: number;
 	scale: number;
+	shakeRoom: number;
 	bounds: SceneBounds;
+}
+
+export function sceneCenterX(scene: SceneFrame, current: Pick<CurrentState, "shake">, stateTime: number, reducedMotion: boolean): number {
+	if (reducedMotion) return scene.cx;
+	const amplitude = Math.min(current.shake, scene.shakeRoom);
+	return scene.cx + amplitude * Math.sin(stateTime * 40 * Math.PI * 2);
 }
 
 function createSceneBounds(): SceneBounds {
@@ -36,7 +44,50 @@ function normalizeSceneBounds(bounds: SceneBounds): SceneBounds {
 	return bounds;
 }
 
-function estimateSceneBounds(geom: FaceGeometry): SceneBounds {
+const unitFrame = { unit: 1, cx: 0, cy: 0, breathY: 0 };
+
+function includeAntennaReach(bounds: SceneBounds, a: AntennaAccessoryDefinition): void {
+	// State and emotion patches can change different fields at the same time.
+	// Bound their ranges once per layout, never the moving simulation points.
+	let minAngle = a.restAngle ?? 0, maxAngle = minAngle;
+	let minCurve = a.restCurve ?? 0, maxCurve = minCurve;
+	let minCurl = a.tipCurl ?? 0, maxCurl = minCurl;
+	let tip = a.tipSize ?? 0.012;
+	for (const patch of [...Object.values(a.stateOverrides ?? {}), ...Object.values(a.emotionOverrides ?? {})]) {
+		if (patch.restAngle !== undefined) {
+			minAngle = Math.min(minAngle, patch.restAngle);
+			maxAngle = Math.max(maxAngle, patch.restAngle);
+		}
+		if (patch.restCurve !== undefined) {
+			minCurve = Math.min(minCurve, clamp(patch.restCurve, -1, 1));
+			maxCurve = Math.max(maxCurve, clamp(patch.restCurve, -1, 1));
+		}
+		if (patch.tipCurl !== undefined) {
+			minCurl = Math.min(minCurl, clamp(patch.tipCurl, -1, 1));
+			maxCurl = Math.max(maxCurl, clamp(patch.tipCurl, -1, 1));
+		}
+		tip = Math.max(tip, patch.tipSize ?? 0);
+	}
+	// X is monotone in angle and curve, and decreases with curl (mirrored on
+	// the left). Y is smallest nearest vertical and increases with curve and curl.
+	const inner = { restAngle: minAngle, restCurve: minCurve, tipCurl: maxCurl };
+	const outer = { restAngle: maxAngle, restCurve: maxCurve, tipCurl: minCurl };
+	const top = { restAngle: clamp(0, minAngle, maxAngle), restCurve: minCurve, tipCurl: minCurl };
+	const bottom = { restAngle: Math.max(Math.abs(minAngle), Math.abs(maxAngle)), restCurve: maxCurve, tipCurl: maxCurl };
+	const stroke = Math.max(a.thickness?.base ?? 0.012, a.thickness?.tip ?? 0.006) / 2;
+	// Quadratic spans stay inside their control hull. A curl can put a middle
+	// control point farther from the face than the final tip.
+	for (let i = 0; i <= a.segments; i++) {
+		const x1 = computeAntennaRestPoint(a, inner, unitFrame, i).x;
+		const x2 = computeAntennaRestPoint(a, outer, unitFrame, i).x;
+		const y1 = computeAntennaRestPoint(a, top, unitFrame, i).y;
+		const y2 = computeAntennaRestPoint(a, bottom, unitFrame, i).y;
+		const r = i === a.segments ? Math.max(stroke, tip) : stroke;
+		includeSceneBounds(bounds, Math.min(x1, x2) - r, Math.max(x1, x2) + r, y1 - r, y2 + r);
+	}
+}
+
+function estimateSceneBounds(geom: FaceGeometry, reach: SceneBounds): SceneBounds {
 	const bounds = createSceneBounds();
 
 	const eyeScale = clamp(geom.eyeScaleMax, 0.5, 2.2);
@@ -102,8 +153,10 @@ function estimateSceneBounds(geom: FaceGeometry): SceneBounds {
 	}
 
 	for (const accessory of geom.accessories) {
-		if (!accessory.enabled) continue;
+		if (accessory.enabled === false) continue;
 		if (accessory.type === "antenna") {
+			includeAntennaReach(reach, accessory);
+			// Keep the resting composition separate from the full motion envelope.
 			const len = Math.max(0.01, accessory.segments * accessory.segmentLength);
 			const effectiveLen = Math.min(len, 0.42);
 			const sx = accessory.anchor.x;
@@ -150,34 +203,46 @@ export function computeSceneFrame(w: number, h: number, geom: FaceGeometry): Sce
 			cx: w / 2,
 			cy: h / 2,
 			scale: 1,
+			shakeRoom: 0,
 			bounds: { minX: -0.5, maxX: 0.5, minY: -0.5, maxY: 0.5 },
 		};
 	}
 
-	const needsFrame = geom.headShape !== "fullscreen" || geom.bodyEnabled || geom.accessories.length > 0;
+	const needsFrame = geom.headShape !== "fullscreen" || geom.bodyEnabled || geom.accessories.some(a => a.enabled !== false);
 	if (!needsFrame) {
 		return {
 			unit: baseUnit,
 			cx: w / 2,
 			cy: h / 2,
 			scale: 1,
+			shakeRoom: Number.POSITIVE_INFINITY,
 			bounds: { minX: -0.5, maxX: 0.5, minY: -0.5, maxY: 0.5 },
 		};
 	}
 
-	const bounds = estimateSceneBounds(geom);
-	const padPx = Math.max(12, baseUnit * 0.06);
+	const reach = createSceneBounds();
+	const bounds = estimateSceneBounds(geom, reach);
+	const padPx = Math.min(baseUnit * 0.2, Math.max(12, baseUnit * 0.06));
 	const availW = Math.max(1, w - padPx * 2);
 	const availH = Math.max(1, h - padPx * 2);
 	const guardScale = 1.18;
-	const boundW = Math.max(1e-6, (bounds.maxX - bounds.minX) * baseUnit * guardScale);
-	const boundH = Math.max(1e-6, (bounds.maxY - bounds.minY) * baseUnit * guardScale);
-	const scale = Math.min(1, availW / boundW, availH / boundH);
-	const unit = baseUnit * scale;
 	const centerX = (bounds.minX + bounds.maxX) * 0.5;
 	const centerY = (bounds.minY + bounds.maxY) * 0.5;
+	// The authored pose envelope can use the existing motion guard, but never
+	// the outside padding reserved for bounce and tilt.
+	const reachW = 2 * Math.max(centerX - reach.minX, reach.maxX - centerX);
+	const reachH = 2 * Math.max(centerY - reach.minY, reach.maxY - centerY);
+	const boundW = Math.max(1e-6, (bounds.maxX - bounds.minX) * baseUnit * guardScale, reachW * baseUnit);
+	const boundH = Math.max(1e-6, (bounds.maxY - bounds.minY) * baseUnit * guardScale, reachH * baseUnit);
+	const scale = Math.min(1, availW / boundW, availH / boundH);
+	const unit = baseUnit * scale;
+	// Reserve the alert bounce, gaze follow (up to .02 units), and one
+	// CSS pixel for the minimum tip radius before spending space on shake.
+	const extentX = Math.max(bounds.maxX - bounds.minX, reachW) * 0.5;
+	const shakeRoom = Math.max(0, w * 0.5 - (extentX * 1.06 + 0.02) * unit - 1);
 	return {
 		unit,
+		shakeRoom,
 		cx: w * 0.5 - centerX * unit,
 		cy: h * 0.5 - centerY * unit,
 		scale,
