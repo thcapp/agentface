@@ -53,6 +53,7 @@ export class OpenFaceElement extends HTMLElement {
 	private faceDefCache = new Map<string, FaceDefinition>();
 	private static sharedFaceCache = new Map<string, FaceDefinition>();
 	private static manifestFileById = new Map<string, string>();
+	private static faceRequests = new Map<string, Promise<FaceDefinition | null>>();
 	private static preloadPromise: Promise<void> | null = null;
 
 	// Text overlay
@@ -236,7 +237,8 @@ export class OpenFaceElement extends HTMLElement {
 				else if (this.renderer && !this.getAttribute("face")) this.loadFace("default");
 				break;
 			case "face":
-				if (newVal && this.isConnected) this.loadFace(newVal);
+				// Attributes written in the page arrive before connectedCallback, which loads them.
+				if (newVal && this.renderer) this.loadFace(newVal);
 				break;
 			case "server":
 				this.serverUrl = newVal || null;
@@ -350,6 +352,37 @@ export class OpenFaceElement extends HTMLElement {
 			return;
 		}
 
+		const def = await OpenFaceElement.fetchFace(name);
+		// Ignore stale async responses from older face selections.
+		if (requestId !== this.faceLoadRequestId) return;
+		if (def) {
+			this.faceDefCache.set(name, def);
+			this.applyDefinition(def);
+			this.setAttribute("loaded-face", name);
+			return;
+		}
+
+		// Never leave stale previous-pack geometry active after a failed fetch.
+		if (name !== "default") {
+			await this.loadFace("default");
+			return;
+		}
+		console.warn(`[open-face] Failed to load face "${name}"`);
+		this.renderer?.resetFace();
+		this.setAttribute("loaded-face", "default");
+	}
+
+	/** Faces asking for the same definition at the same time share one download. */
+	private static fetchFace(name: string): Promise<FaceDefinition | null> {
+		let request = OpenFaceElement.faceRequests.get(name);
+		if (!request) {
+			request = OpenFaceElement.findFace(name).finally(() => OpenFaceElement.faceRequests.delete(name));
+			OpenFaceElement.faceRequests.set(name, request);
+		}
+		return request;
+	}
+
+	private static async findFace(name: string): Promise<FaceDefinition | null> {
 		await OpenFaceElement.preloadFacePacks();
 
 		const urls: string[] = [];
@@ -375,25 +408,11 @@ export class OpenFaceElement extends HTMLElement {
 				const res = await fetch(url, { cache: "no-store" });
 				if (!res.ok) continue;
 				const def = await res.json() as FaceDefinition;
-				// Ignore stale async responses from older face selections.
-				if (requestId !== this.faceLoadRequestId) return;
-				this.faceDefCache.set(name, def);
 				OpenFaceElement.sharedFaceCache.set(name, def);
-				this.applyDefinition(def);
-				this.setAttribute("loaded-face", name);
-				return;
-			} catch { /* ignore */ }
+				return def;
+			} catch { /* try the next location */ }
 		}
-
-		if (requestId !== this.faceLoadRequestId) return;
-		// Never leave stale previous-pack geometry active after a failed fetch.
-		if (name !== "default") {
-			await this.loadFace("default");
-			return;
-		}
-		console.warn(`[open-face] Failed to load face "${name}" from URLs: ${urls.join(", ")}`);
-		this.renderer?.resetFace();
-		this.setAttribute("loaded-face", "default");
+		return null;
 	}
 
 	private static async preloadFacePacks(): Promise<void> {
