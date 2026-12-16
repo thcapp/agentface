@@ -292,6 +292,9 @@
       flex-wrap: wrap;
       align-items: center;
     }
+    .save-note { flex-basis: 100%; font-size: 0.72rem; color: var(--muted); }
+    .save-note:empty { display: none; }
+    .save-note.failed { color: #ffb4a8; }
     .footer-widget {
       display: flex;
       align-items: center;
@@ -463,6 +466,11 @@
     const chatSend = document.getElementById("chat-send");
     const label = document.getElementById("label");
     const ctrl = document.getElementById("ctrl");
+    const saveNote = document.createElement("div");
+    saveNote.className = "save-note";
+    saveNote.setAttribute("role", "status");
+    // Stands for a custom face stored with the account, which has no name of its own.
+    const SAVED = "saved:custom";
 
     // ── State ──
     let st = "idle", em = "neutral", mc = 0;
@@ -472,55 +480,108 @@
     let curPack = pk;
     let PACKS = DEFAULT_PACKS.slice();
     let PACK_FILES = Object.assign({}, DEFAULT_PACK_FILES);
-    // ── Config persistence ──
-    // Rescued from packages/server-edge/public/dashboard.html, where it was the only
-    // copy: that directory is gitignored build output that no build step produces, so
-    // this had never been in version control and any clean would have lost it.
-    function configUrl() {
-      if (!faceUser) return null;
+    // ── Saved settings ──
+    // Hosted faces keep their look on the server. Opening this page never writes:
+    // only a change made here is saved, and what is saved is exactly what is shown.
+    //   face         the starting face, "kawaii" or "gallery:<id>"
+    //   config.look  the choices below, so they can be shown again
+    //   config.pack  the finished face, when the choices alter it
+    var canSave = false;
+    var savedDef = null; // a custom face stored with this account
+    var pendingSave = null;
+    var saving = false;
+
+    function faceUrl(path) {
       var srvUrl = new URL(srv);
       var apiBase = (srvUrl.protocol === "wss:" ? "https:" : "http:") + "//" + srvUrl.host;
-      return apiBase + "/" + encodeURIComponent(faceUser) + "/api/config";
+      return apiBase + (faceUser && path.indexOf("/api/gallery/") !== 0 ? "/" + encodeURIComponent(faceUser) : "") + path;
     }
 
-    function saveConfig() {
-      var url = configUrl();
-      if (!url || !faceToken) return; // writes need the face key
-      fetch(url, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + faceToken,
+    function saveLook(finished) {
+      if (!canSave) return;
+      var outfit = curAccessoryMode.startsWith("set:") ? curAccessoryMode.slice(4) : "";
+      var plain = curHeadMode === "pack" && curHeadShape === "pack" && curBodyMode === "pack" && curBodyShape === "pack"
+        && (curAccessoryMode === "pack" || outfit !== "");
+      var config = {
+        // An outfit is already part of a finished face.
+        outfit: plain ? outfit : "",
+        look: {
+          head: curHeadMode, headShape: curHeadShape, body: curBodyMode, bodyShape: curBodyShape,
+          accessories: curAccessoryMode, target: curAccessoryTarget, enabled: Array.from(curAccessoryEnabled),
         },
-        body: JSON.stringify({
-          face: curPack,
-          config: {
-            outfit: curAccessoryMode.startsWith("set:") ? curAccessoryMode.slice(4) : "",
-            head: curHeadMode,
-            headShape: curHeadShape,
-            body: curBodyMode,
-            bodyShape: curBodyShape,
-          },
-        }),
-      }).catch(function () { /* best-effort */ });
+      };
+      var body = { config: config };
+      if (curPack === SAVED) {
+        config.pack = { kind: "snapshot", pack: finished };
+        config.look = null;
+        config.outfit = "";
+      } else {
+        body.face = curPack;
+        config.pack = plain ? null : { kind: "snapshot", pack: finished };
+      }
+      pendingSave = body;
+      sendSave();
+    }
+
+    async function sendSave() {
+      if (saving || !pendingSave) return;
+      saving = true;
+      var body = pendingSave;
+      pendingSave = null;
+      var reason = "";
+      try {
+        var headers = { "Content-Type": "application/json" };
+        if (faceToken) headers.Authorization = "Bearer " + faceToken;
+        var res = await fetch(faceUrl("/api/config"), { method: "PUT", credentials: "include", headers: headers, body: JSON.stringify(body) });
+        if (res.status === 401) reason = "Sign in as the owner, or open this page with the access key.";
+        else if (!res.ok) reason = (await res.json().catch(function() { return {}; })).error || "Error " + res.status;
+      } catch (err) {
+        reason = "The face server could not be reached.";
+      }
+      saving = false;
+      if (pendingSave) return sendSave();
+      setSaveNote(reason ? "Preview only, not saved. " + reason : "Saved", !!reason);
+    }
+
+    function setSaveNote(message, failed) {
+      saveNote.textContent = message;
+      saveNote.classList.toggle("failed", failed);
+      addEv(failed ? "err" : "ok", message);
     }
 
     async function loadSavedConfig() {
-      var url = configUrl();
-      if (!url) return;
+      if (!faceUser) return;
       try {
-        var res = await fetch(url);
+        var res = await fetch(faceUrl("/api/config"));
         if (!res.ok) return;
         var data = await res.json();
-        if (data.face && typeof data.face === "string") curPack = data.face;
-        if (data.config) {
-          if (OUTFITS.some(item => item.id === data.config.outfit)) curAccessoryMode = "set:" + data.config.outfit;
-          if (data.config.head) curHeadMode = data.config.head;
-          if (data.config.headShape) curHeadShape = data.config.headShape;
-          if (data.config.body) curBodyMode = data.config.body;
-          if (data.config.bodyShape) curBodyShape = data.config.bodyShape;
+        canSave = true;
+        var config = data.config || {};
+        // Settings saved before looks were stored kept these fields side by side.
+        var look = config.look || (config.pack ? {} : config);
+        if (config.pack && !config.look) {
+          if (typeof config.pack === "string") curPack = config.pack;
+          else if (config.pack.kind === "builtin") curPack = config.pack.id;
+          else if (config.pack.kind === "gallery") curPack = "gallery:" + config.pack.id;
+          else { curPack = SAVED; savedDef = config.pack.kind === "snapshot" ? config.pack.pack : config.pack; }
+        } else if (typeof data.face === "string" && data.face) {
+          curPack = data.face;
+        } else if (data.face && typeof data.face === "object") {
+          curPack = SAVED;
+          savedDef = data.face.kind === "snapshot" ? data.face.pack : data.face;
         }
-      } catch (err) { /* ignore — the dashboard still works unsaved */ }
+        if (look.head) curHeadMode = look.head;
+        if (look.headShape) curHeadShape = look.headShape;
+        if (look.body) curBodyMode = look.body;
+        if (look.bodyShape) curBodyShape = look.bodyShape;
+        if (look.accessories) curAccessoryMode = look.accessories;
+        if (look.target) curAccessoryTarget = look.target;
+        if (Array.isArray(look.enabled)) look.enabled.forEach(function(id) { curAccessoryEnabled.add(id); });
+        if (OUTFITS.some(item => item.id === config.outfit)) curAccessoryMode = "set:" + config.outfit;
+      } catch (err) {
+        canSave = false;
+        setSaveNote("Saved settings could not be loaded. Changes are preview only.", true);
+      }
     }
 
     let curHeadMode = "pack";
@@ -604,6 +665,13 @@
 
     async function loadFaceDef(packId) {
       if (faceDefCache.has(packId)) return cloneFaceDef(faceDefCache.get(packId));
+      if (packId === SAVED && savedDef) return cloneFaceDef(savedDef);
+      if (packId.indexOf("gallery:") === 0) {
+        var entry = await fetch(faceUrl("/api/gallery/" + encodeURIComponent(packId.slice(8))));
+        if (!entry.ok) throw new Error("The gallery face could not be loaded");
+        faceDefCache.set(packId, (await entry.json()).pack);
+        return cloneFaceDef(faceDefCache.get(packId));
+      }
       var mappedFile = PACK_FILES[packId];
       if (!mappedFile) throw new Error("Unknown face pack \"" + packId + "\"");
       var res = await fetch("faces/" + mappedFile, { cache: "no-store" });
@@ -723,12 +791,14 @@
 
       if (curHeadMode !== "pack" || curHeadShape !== "pack") {
         var head = (def.geometry.head && typeof def.geometry.head === "object") ? def.geometry.head : {};
+        // Drawn heads replace the plain shape, so they would hide this choice.
+        if (curHeadMode === "off" || curHeadShape !== "pack") delete head.artwork;
         if (curHeadMode === "off") {
           head.shape = "fullscreen";
         } else if (curHeadMode === "on" && curHeadShape === "pack" && (!head.shape || head.shape === "fullscreen")) {
           head.shape = "circle";
         }
-        if (curHeadShape !== "pack") head.shape = curHeadShape;
+        if (curHeadShape !== "pack" && curHeadMode !== "off") head.shape = curHeadShape;
         if (head.shape && head.shape !== "fullscreen") {
           if (typeof head.width !== "number") head.width = 0.86;
           if (typeof head.height !== "number") head.height = 0.86;
@@ -776,10 +846,11 @@
       return def;
     }
 
-    async function applyFaceSelection() {
+    async function applyFaceSelection(changed) {
       var reqId = ++faceApplyReq;
+      var requested = curPack;
       try {
-        var baseDef = await loadFaceDef(curPack);
+        var baseDef = await loadFaceDef(requested);
         if (reqId !== faceApplyReq) return;
         baseAccessoryIds = extractAccessoryIds(baseDef);
         reconcileAccessoryState();
@@ -787,11 +858,13 @@
 
         var withOverrides = applySelectionOverrides(baseDef);
         face.loadFaceDefinition(withOverrides);
-        face.setAttribute("loaded-face", curPack);
-        saveConfig();
+        face.setAttribute("loaded-face", requested);
+        if (changed) saveLook(withOverrides);
       } catch (err) {
-        console.warn("[dashboard] face override load failed; falling back to attribute load", err);
-        face.setAttribute("face", curPack);
+        if (reqId !== faceApplyReq) return;
+        // Keep showing what is there. Another character must not pass for this one.
+        console.warn("[dashboard] face load failed", err);
+        setSaveNote("This face could not be loaded, so nothing was changed. " + err.message, true);
       }
     }
 
@@ -908,6 +981,7 @@
     // ── Footer controls ──
     function bldCtrl() {
       while (ctrl.firstChild) ctrl.removeChild(ctrl.firstChild);
+      ctrl.appendChild(saveNote);
 
       var packWidget = document.createElement("div");
       packWidget.className = "footer-widget";
@@ -917,13 +991,13 @@
       PACKS.forEach(function(p) {
         var opt = document.createElement("option");
         opt.value = p;
-        opt.textContent = p;
+        opt.textContent = p === SAVED ? "Saved custom face" : p;
         if (p === curPack) opt.selected = true;
         packSelect.appendChild(opt);
       });
       packSelect.addEventListener("change", function() {
         curPack = packSelect.value;
-        applyFaceSelection();
+        applyFaceSelection(true);
       });
       packWidget.appendChild(packLabel);
       packWidget.appendChild(packSelect);
@@ -947,7 +1021,7 @@
       });
       headModeSelect.addEventListener("change", function() {
         curHeadMode = headModeSelect.value;
-        applyFaceSelection();
+        applyFaceSelection(true);
       });
       headModeWidget.appendChild(headModeLabel);
       headModeWidget.appendChild(headModeSelect);
@@ -972,7 +1046,7 @@
       });
       headShapeSelect.addEventListener("change", function() {
         curHeadShape = headShapeSelect.value;
-        applyFaceSelection();
+        applyFaceSelection(true);
       });
       headShapeWidget.appendChild(headShapeLabel);
       headShapeWidget.appendChild(headShapeSelect);
@@ -996,7 +1070,7 @@
       });
       bodyModeSelect.addEventListener("change", function() {
         curBodyMode = bodyModeSelect.value;
-        applyFaceSelection();
+        applyFaceSelection(true);
       });
       bodyModeWidget.appendChild(bodyModeLabel);
       bodyModeWidget.appendChild(bodyModeSelect);
@@ -1022,7 +1096,7 @@
       });
       bodyShapeSelect.addEventListener("change", function() {
         curBodyShape = bodyShapeSelect.value;
-        applyFaceSelection();
+        applyFaceSelection(true);
       });
       bodyShapeWidget.appendChild(bodyShapeLabel);
       bodyShapeWidget.appendChild(bodyShapeSelect);
@@ -1052,7 +1126,7 @@
       accessoryModeSelectEl.addEventListener("change", function() {
         curAccessoryMode = accessoryModeSelectEl.value;
         renderAccessoryControls();
-        applyFaceSelection();
+        applyFaceSelection(true);
       });
       accessoryModeWidget.appendChild(accessoryModeLabel);
       accessoryModeWidget.appendChild(accessoryModeSelectEl);
@@ -1066,7 +1140,7 @@
       accessoryTargetSelectEl = document.createElement("select");
       accessoryTargetSelectEl.addEventListener("change", function() {
         curAccessoryTarget = accessoryTargetSelectEl.value;
-        applyFaceSelection();
+        applyFaceSelection(true);
       });
       accessoryTargetWidget.appendChild(accessoryTargetLabel);
       accessoryTargetWidget.appendChild(accessoryTargetSelectEl);
@@ -1088,7 +1162,7 @@
         if (curAccessoryEnabled.size === 0) {
           baseAccessoryIds.forEach(function(id) { curAccessoryEnabled.add(id); });
         }
-        applyFaceSelection();
+        applyFaceSelection(true);
       });
       accessoryCustomWidget.appendChild(accessoryCustomLabel);
       accessoryCustomWidget.appendChild(accessoryCustomSelectEl);
@@ -1160,9 +1234,11 @@
     // ── Init ──
     PACKS = await loadPackIds();
     await loadSavedConfig();
+    if (curPack === SAVED || curPack.indexOf("gallery:") === 0) PACKS = [curPack].concat(PACKS);
     // Fall back to the default pack, not to an arbitrary first entry — showing some
     // other character is worse than showing the known default.
     if (!PACKS.includes(curPack) && PACKS.length) {
+      if (canSave) setSaveNote("The saved face \"" + curPack + "\" is not available. Showing the default.", true);
       curPack = PACKS.includes("default") ? "default" : PACKS[0];
     }
     bldCtrl();
