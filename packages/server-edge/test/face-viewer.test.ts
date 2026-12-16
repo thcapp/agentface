@@ -3,7 +3,7 @@ import { serveFaceViewer } from "../src/face-routes.js";
 
 const validPack = {
 	meta: { name: "Published Design" },
-	geometry: { eyes: { style: "star", baseWidth: 0.05, baseHeight: 0.1, spacing: 0.18 } },
+	geometry: { eyes: { style: "star", baseWidth: 0.05, baseHeight: 0.1, spacing: 0.18 }, mouth: { style: "curve", width: 0.12 } },
 	palette: { feature: "#FF00AA" },
 };
 

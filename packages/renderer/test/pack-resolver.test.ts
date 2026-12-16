@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { applyFaceDefinition, createDefaultGeometry, normalizeFaceDefinition } from "../src/face-loader.js";
 import { parsePackRef, resolvePack, serializePackRef, validatePack } from "../src/pack-resolver.js";
+import type { FaceDefinition } from "../src/types.js";
 
 const validPack = {
 	meta: { name: "Test Face" },
-	geometry: { eyes: { style: "oval", baseWidth: 0.04, baseHeight: 0.12, spacing: 0.16 } },
+	geometry: { eyes: { style: "oval", baseWidth: 0.04, baseHeight: 0.12, spacing: 0.16 }, mouth: { style: "curve", width: 0.12 } },
 	palette: { feature: "#111111" },
 };
 
@@ -135,5 +137,25 @@ describe("resolvePack", () => {
 	test("a null reference fails rather than defaulting", async () => {
 		const r = await resolvePack(null, source({ builtin: validPack }));
 		expect(r.ok).toBe(false);
+	});
+});
+
+describe("a valid face can be drawn", () => {
+	const load = (pack: unknown) => {
+		const def = structuredClone(pack) as FaceDefinition;
+		normalizeFaceDefinition(def);
+		applyFaceDefinition(def, createDefaultGeometry(), {}, {});
+	};
+	test("faces the renderer would refuse are not valid", () => {
+		const { mouth, ...noMouth } = validPack.geometry;
+		for (const pack of [
+			{ ...validPack, geometry: noMouth },
+			{ ...validPack, geometry: { ...noMouth, mouth: { ...mouth, speakingFill: true } } },
+			{ ...validPack, palette: { highlight: "#FFFFFF" } },
+		]) {
+			expect(validatePack(pack).ok).toBe(false);
+			expect(() => load(pack)).toThrow();
+		}
+		expect(() => load(validPack)).not.toThrow();
 	});
 });

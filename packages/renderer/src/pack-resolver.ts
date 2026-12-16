@@ -60,6 +60,7 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 
 	const palette = input.palette;
 	if (!isRecord(palette)) errors.push("palette is required");
+	else if ("highlight" in palette) errors.push("palette.highlight has been removed; use palette.specular");
 
 	const geometry = input.geometry;
 	if (!isRecord(geometry)) {
@@ -77,6 +78,16 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 				}
 			}
 		}
+	}
+
+	// The renderer refuses a face without these, so a valid face must have them.
+	const mouth = isRecord(geometry) ? geometry.mouth : undefined;
+	if (isRecord(geometry) && !isRecord(mouth)) {
+		errors.push("geometry.mouth is required");
+	} else if (isRecord(mouth)) {
+		if (typeof mouth.style !== "string") errors.push("geometry.mouth.style must be a string");
+		if (typeof mouth.width !== "number" || !Number.isFinite(mouth.width)) errors.push("geometry.mouth.width must be a finite number");
+		if ("speakingFill" in mouth) errors.push("geometry.mouth.speakingFill has been removed; use geometry.mouth.rendererByState");
 	}
 
 	const head = isRecord(geometry) ? geometry.head : undefined;
