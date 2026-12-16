@@ -1,5 +1,6 @@
 import { parsePackRef, resolvePack } from "@openface/renderer/pack-resolver";
 import { getSession, getSessionToken, oauthEnabled } from "./auth-session.js";
+import { callFaceRecord } from "./rooms.js";
 import { validateClaimUsername } from "./username-policy.js";
 import { renderUnclaimedHtml, renderViewerHtml } from "./viewer-pages.js";
 
@@ -171,19 +172,17 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 	} catch {
 		return Response.json({ error: "Invalid JSON" }, { status: 400, headers: cors });
 	}
+	if (body?.face !== undefined && !parsePackRef(body.face)) {
+		return Response.json({ error: "Invalid appearance reference" }, { status: 400, headers: cors });
+	}
 
-	const usernameValidation = validateClaimUsername(body.username);
+	const usernameValidation = validateClaimUsername(body?.username);
 	if (!usernameValidation.ok) {
 		return Response.json({ error: usernameValidation.error }, { status: usernameValidation.status, headers: cors });
 	}
 	const username = usernameValidation.username;
 
-	// A username is a uniqueness guarantee, so the claim must be serialized. Checking
-	// KV and then writing it cannot provide that — KV is eventually consistent with no
-	// atomic transactions, so two concurrent claims both saw an absent record, both
-	// received a distinct key, and only one key survived the final write. The username's
-	// Durable Object runs one handler at a time, so it can decide ownership; KV stays
-	// the read cache that viewers, auth, and account listings use.
+	// Uniqueness is decided by the username's Durable Object, never by KV. See face-record.ts.
 	if (!env.FACE_ROOM) {
 		return Response.json({ error: "Registry not configured" }, { status: 503, headers: cors });
 	}
@@ -258,36 +257,10 @@ export async function handleUpdateConfig(
 	if (!env.FACE_REGISTRY) {
 		return Response.json({ error: "Registry not configured" }, { status: 503, headers: cors });
 	}
-	try {
-		const updates = await request.json() as Record<string, unknown>;
-		const raw = await env.FACE_REGISTRY.get(`face:${username}`, "json") as Record<string, unknown> | null;
-		if (!raw) {
-			return Response.json({ error: "Not found" }, { status: 404, headers: cors });
-		}
-
-		// Update allowed fields. The appearance is validated here rather than accepted
-		// blindly — it used to take any string, so a face could be pointed at something
-		// that resolves to nothing and then silently rendered as Default.
-		if (updates.face !== undefined) {
-			if (!parsePackRef(updates.face)) {
-				return Response.json({ error: "Invalid appearance reference" }, { status: 400, headers: cors });
-			}
-			raw.face = updates.face;
-		}
-		if (updates.config && typeof updates.config === "object") {
-			raw.config = { ...(raw.config as Record<string, unknown> || {}), ...updates.config };
-		}
-
-		await env.FACE_REGISTRY.put(`face:${username}`, JSON.stringify(raw));
-
-		return Response.json({
-			ok: true,
-			username: raw.username,
-			face: raw.face,
-			config: raw.config,
-		}, { headers: cors });
-	} catch {
+	const updates = await request.json().catch(() => null);
+	if (!updates || typeof updates !== "object") {
 		return Response.json({ error: "Invalid request" }, { status: 400, headers: cors });
 	}
+	return callFaceRecord(env, { action: "configure", username, updates }, cors);
 }
 

@@ -2,11 +2,12 @@
 
 Open Face edge server — Cloudflare Workers + Durable Objects. Powers [oface.io](https://oface.io).
 
-Same protocol as the Bun server, but runs on Cloudflare's edge network. Each claimed username gets its own isolated Durable Object with persistent state, WebSocket Hibernation, and per-face API key auth.
+Same protocol as the Bun server, but runs on Cloudflare's edge network. Each claimed username gets its own isolated Durable Object with a persistent claim and settings, live state held in memory, WebSocket Hibernation, and per-face API key auth.
 
 ## Deploy
 
 ```bash
+bun run build               # from the repository root; fills packages/server-edge/public
 cd packages/server-edge
 wr deploy
 ```
@@ -15,7 +16,8 @@ wr deploy
 
 - **Worker** (`worker.ts`): username routing, claim API, availability check, static assets, auth gate
 - **FaceRoom** (`durable-object.ts`): per-face state, WS fanout (Hibernation API), audio relay, chat proxy
-- **KV Registry** (`FACE_REGISTRY`): username → face config + API key stored in Workers KV
+- **Stored data** (`face-record.ts`, `gallery-index.ts`): each username's Durable Object is the only writer of its claim, key and settings; one further object owns the gallery listing
+- **KV Registry** (`FACE_REGISTRY`): a copy of each claim for viewers, auth and account lists, plus published faces and sessions
 
 ### Username Routing
 
@@ -142,14 +144,8 @@ Authorization: Bearer oface_ak_xxxxxxxxxxxx
 
 Public endpoints (viewer, `GET /api/state`, `GET /api/config`, `/ws/viewer`) require no auth.
 
-## Legacy Room Routes
+Changing a key or releasing a name disconnects agents that are already connected, and the old key stops working. A released name can be claimed again.
 
-Named rooms from the pre-oface.io era are still supported:
+## Saved Appearance
 
-- `/room/:id/ws/viewer`
-- `/room/:id/ws/agent`
-- `/room/:id/api/state`
-- `/room/:id/api/speak`
-- `/room/:id/api/audio`
-- `/room/:id/api/audio-done`
-- `/room/:id/health`
+`PUT /{username}/api/config` accepts `face` (a bundled id or `gallery:<id>`) and `config`. `config.pack` holds a complete custom face and is shown in place of `face`; setting either one replaces the earlier custom look. The dashboard also stores `config.look`, the choices behind a custom face. Settings are limited to 256 KB.

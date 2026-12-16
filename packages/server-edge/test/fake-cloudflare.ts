@@ -1,0 +1,93 @@
+// An in-memory Cloudflare that runs the real worker and the real FaceRoom.
+// KV answers late, so code that depends on lucky timing fails here too.
+import { FaceRoom, type FaceRoomEnv } from "../src/durable-object.js";
+import worker from "../src/worker.js";
+
+export function fakeCloudflare(seed: Record<string, unknown> = {}) {
+	const kv = new Map(Object.entries(seed).map(([key, value]) => [key, JSON.stringify(value)]));
+	const control = { kvDown: false, staleReads: new Map<string, string>() };
+	const tick = async () => {
+		await Bun.sleep(1);
+		if (control.kvDown) throw new Error("KV unavailable");
+	};
+	const registry = {
+		async get(key: string, type?: string) {
+			await tick();
+			const value = control.staleReads.get(key) ?? kv.get(key) ?? null;
+			return type === "json" && value !== null ? JSON.parse(value) : value;
+		},
+		async put(key: string, value: string) { await tick(); kv.set(key, value); },
+		async delete(key: string) { await tick(); kv.delete(key); },
+		// Two keys a page, to exercise paging.
+		async list({ prefix, cursor }: { prefix: string; cursor?: string }) {
+			await tick();
+			const names = [...kv.keys()].filter(key => key.startsWith(prefix)).sort();
+			const start = Number(cursor ?? 0);
+			const done = start + 2 >= names.length;
+			return { keys: names.slice(start, start + 2).map(name => ({ name })), list_complete: done, ...(!done && { cursor: String(start + 2) }) };
+		},
+	};
+
+	const rooms = new Map<string, { room: FaceRoom; agents: { closed?: number }[] }>();
+	const env = {
+		FACE_REGISTRY: registry, FACE_API_KEY: "", OPENCLAW_GATEWAY_URL: "", OPENCLAW_GATEWAY_TOKEN: "",
+		OPENCLAW_SESSION_KEY: "", GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret",
+		FACE_ROOM: { idFromName: (name: string) => name, get: (name: string) => ({ fetch: (request: Request | string, init?: RequestInit) => open(name).room.fetch(new Request(request, init)) }) },
+	};
+	function open(name: string) {
+		const existing = rooms.get(name);
+		if (existing) return existing;
+		const store = new Map<string, unknown>();
+		const agents: { closed?: number; close(code: number): void }[] = [];
+		let queue: Promise<unknown> = Promise.resolve();
+		const ctx = {
+			storage: {
+				get: async (key: string) => structuredClone(store.get(key)),
+				put: async (key: string, value: unknown) => void store.set(key, structuredClone(value)),
+				delete: async (key: string) => store.delete(key),
+				list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([key]) => key.startsWith(prefix))),
+			},
+			getWebSockets: (tag: string) => tag === "agent" ? agents : [],
+			blockConcurrencyWhile<T>(job: () => Promise<T>): Promise<T> {
+				const result = queue.then(job);
+				queue = result.catch(() => {});
+				return result;
+			},
+		};
+		const entry = { room: new FaceRoom(ctx as unknown as DurableObjectState, env as unknown as FaceRoomEnv), agents };
+		rooms.set(name, entry);
+		return entry;
+	}
+
+	let sessions = 0;
+	return {
+		kv, control, env,
+		json: (key: string) => kv.has(key) ? JSON.parse(kv.get(key)!) : null,
+		/** Sign in as a GitHub user; returns the cookie. */
+		signIn(githubUser: string): string {
+			const token = (++sessions).toString(16).padStart(64, "0");
+			kv.set(`session:${token}`, JSON.stringify({ githubUser, githubAvatar: "", createdAt: "now" }));
+			return `oface_session=${token}`;
+		},
+		connectAgent(name: string) {
+			const socket: { closed?: number; close(code: number): void } = { close(code) { socket.closed = code; } };
+			open(name).agents.push(socket);
+			return socket;
+		},
+		async call(method: string, path: string, { cookie, key, body }: { cookie?: string; key?: string; body?: unknown } = {}) {
+			const res = await worker.fetch(new Request(`https://oface.io${path}`, {
+				method,
+				headers: { "Content-Type": "application/json", ...(cookie && { Cookie: cookie }), ...(key && { Authorization: `Bearer ${key}` }) },
+				...(body !== undefined && { body: JSON.stringify(body) }),
+			}), env as never);
+			const type = res.headers.get("content-type") ?? "";
+			return { status: res.status, body: type.includes("json") ? await res.json() as any : await res.text() as any };
+		},
+	};
+}
+
+export const PACK = {
+	meta: { name: "Paper Lantern" },
+	geometry: { eyes: { style: "oval", baseWidth: 0.1, baseHeight: 0.1, spacing: 0.2 }, mouth: { style: "curve", width: 0.12 } },
+	palette: { feature: "#E87C42" },
+};

@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { claimHandler } from "../src/durable-object.js";
+import { claimHandler } from "../src/face-record.js";
 
-/**
- * These cover the ownership logic. The serialization itself is a Cloudflare
- * guarantee — handlers for one Durable Object id run one at a time — and is not
- * reproducible in a unit test; what is tested here is that the logic placed inside
- * that serialized region decides ownership correctly and leaves no partial state.
- */
+/** Ownership logic on its own. Simultaneous requests are covered in account.test.ts. */
 
 function makeCtx(initial?: unknown) {
 	const store = new Map<string, unknown>();

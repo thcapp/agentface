@@ -1,34 +1,20 @@
 import { getSession, getSessionToken, oauthEnabled } from "./auth-session.js";
+import { validatePack } from "@openface/renderer/pack-resolver";
+import type { GalleryRecord } from "./gallery-index.js";
+import { callGallery } from "./rooms.js";
 import { GALLERY_TAGS, checkGalleryRateLimit, randomSuffix, slugify } from "./gallery-utils.js";
 
 export interface GalleryRoutesEnv {
 	FACE_REGISTRY?: KVNamespace;
+	FACE_ROOM?: DurableObjectNamespace;
 	GITHUB_CLIENT_ID: string;
 	GITHUB_CLIENT_SECRET: string;
 }
 
-interface GalleryRecord {
-	id: string;
-	name: string;
-	author: string;
-	authorType: "github" | "anonymous";
-	description: string;
-	tags: string[];
-	pack: Record<string, unknown>;
-	createdAt: string;
-	downloads: number;
-}
+/** A complete face definition is a few kilobytes; leave generous room for custom artwork. */
+const MAX_SUBMISSION_CHARS = 256 * 1024;
 
-interface GalleryIndexEntry {
-	id: string;
-	name: string;
-	author: string;
-	authorType: "github" | "anonymous";
-	description: string;
-	tags: string[];
-	createdAt: string;
-	downloads: number;
-}
+const text = (value: unknown): string => typeof value === "string" ? value.trim() : "";
 
 /** POST /api/gallery — submit a pack to the community gallery */
 export async function handleGallerySubmit(
@@ -54,14 +40,18 @@ export async function handleGallerySubmit(
 		}
 	}
 
-	let body: { name?: string; author?: string; description?: string; tags?: string[]; pack?: Record<string, unknown> };
+	let body: Record<string, unknown>;
 	try {
-		body = await request.json() as typeof body;
+		const raw = await request.text();
+		if (raw.length > MAX_SUBMISSION_CHARS) {
+			return Response.json({ error: "Face is too large to publish" }, { status: 413, headers: cors });
+		}
+		body = JSON.parse(raw) || {};
 	} catch {
 		return Response.json({ error: "Invalid JSON" }, { status: 400, headers: cors });
 	}
 
-	const name = (body.name || "").trim();
+	const name = text(body.name);
 	if (name.length < 2 || name.length > 50) {
 		return Response.json({ error: "Name must be 2-50 characters" }, { status: 400, headers: cors });
 	}
@@ -72,7 +62,7 @@ export async function handleGallerySubmit(
 		author = authenticatedUser;
 		authorType = "github";
 	} else {
-		author = (body.author || "").trim();
+		author = text(body.author);
 		if (author.length < 2 || author.length > 50) {
 			return Response.json({ error: "Author must be 2-50 characters" }, { status: 400, headers: cors });
 		}
@@ -84,12 +74,12 @@ export async function handleGallerySubmit(
 		return Response.json({ error: "At least one valid tag is required" }, { status: 400, headers: cors });
 	}
 
-	const pack = body.pack;
-	if (!pack || typeof pack !== "object" || !pack.meta || !pack.geometry || !pack.palette) {
-		return Response.json({ error: "Pack must include meta, geometry, and palette" }, { status: 400, headers: cors });
+	const checked = validatePack(body.pack);
+	if (!checked.ok) {
+		return Response.json({ error: `This face cannot be published: ${checked.errors.join("; ")}` }, { status: 400, headers: cors });
 	}
 
-	const description = (body.description || "").trim().slice(0, 300);
+	const description = text(body.description).slice(0, 300);
 	const slug = slugify(name);
 	const id = slug ? `${slug}-${randomSuffix()}` : randomSuffix(10);
 
@@ -100,31 +90,12 @@ export async function handleGallerySubmit(
 		authorType,
 		description,
 		tags,
-		pack,
+		pack: checked.pack as unknown as Record<string, unknown>,
 		createdAt: new Date().toISOString(),
 		downloads: 0,
 	};
-	await env.FACE_REGISTRY.put(`gallery:${id}`, JSON.stringify(record));
-
-	const indexEntry: GalleryIndexEntry = {
-		id,
-		name,
-		author,
-		authorType,
-		description,
-		tags,
-		createdAt: record.createdAt,
-		downloads: 0,
-	};
-
-	try {
-		const rawIndex = await env.FACE_REGISTRY.get("gallery:__index__", "json") as unknown;
-		const index = Array.isArray(rawIndex) ? rawIndex as GalleryIndexEntry[] : [];
-		index.push(indexEntry);
-		await env.FACE_REGISTRY.put("gallery:__index__", JSON.stringify(index));
-	} catch {
-		await env.FACE_REGISTRY.put("gallery:__index__", JSON.stringify([indexEntry]));
-	}
+	const published = await callGallery(env, { action: "publish", record }, cors);
+	if (!published.ok) return published;
 
 	return Response.json({
 		ok: true,
@@ -135,15 +106,8 @@ export async function handleGallerySubmit(
 
 /** GET /api/gallery — list all gallery packs (metadata only, no full pack JSON) */
 export async function handleGalleryList(env: GalleryRoutesEnv, cors: Record<string, string>): Promise<Response> {
-	if (!env.FACE_REGISTRY) {
-		return Response.json([], { headers: cors });
-	}
-	try {
-		const rawIndex = await env.FACE_REGISTRY.get("gallery:__index__", "json") as unknown;
-		return Response.json(Array.isArray(rawIndex) ? rawIndex : [], { headers: cors });
-	} catch {
-		return Response.json([], { headers: cors });
-	}
+	if (!env.FACE_REGISTRY) return Response.json([], { headers: cors });
+	return callGallery(env, { action: "list" }, cors);
 }
 
 /** GET /api/gallery/:id — get a single gallery pack (full pack JSON) */
@@ -161,9 +125,9 @@ export async function handleGalleryGet(id: string, env: GalleryRoutesEnv, cors: 
 			return Response.json({ error: "Not found" }, { status: 404, headers: cors });
 		}
 
-		const downloads = (typeof raw.downloads === "number" ? raw.downloads : 0) + 1;
-		raw.downloads = downloads;
-		env.FACE_REGISTRY.put(`gallery:${id}`, JSON.stringify(raw)).catch(() => {});
+		// Counted in the listing. Rewriting the record here could undo an edit or a deletion.
+		const counted = await callGallery(env, { action: "count", id });
+		if (counted.ok) raw.downloads = (await counted.json() as { downloads: number }).downloads;
 
 		return Response.json(raw, { headers: cors });
 	} catch {

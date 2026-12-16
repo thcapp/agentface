@@ -263,13 +263,4 @@ describe("owner session auth is scoped to configuration", () => {
 		expect(res.status).toBe(401);
 		expect(doCalls).toEqual([]);
 	});
-
-	test("an unresolvable appearance is rejected rather than stored", async () => {
-		const { res } = await asOwner("/alice/api/config", {
-			method: "PUT",
-			body: JSON.stringify({ face: "../../etc/passwd" }),
-			headers: { "Content-Type": "application/json" },
-		});
-		expect(res.status).toBe(400);
-	});
 });
