@@ -1,4 +1,6 @@
 import type { CharacterArt, CompiledArt } from "./character-art.js";
+import type * as options from "./options.js";
+
 /** Valid face states (activities). */
 export const STATES = [
 	"idle", "thinking", "speaking", "listening",
@@ -76,25 +78,25 @@ export interface CurrentState {
 }
 
 /** Eye rendering style. */
-export type EyeStyle = "oval" | "round" | "rectangle" | "dot" | "almond" | "crescent" | "star" | "heart" | "cat" | "cross" | "diamond" | "semicircle";
+export type EyeStyle = (typeof options.EYE_STYLES)[number];
 /** Head/background silhouette style. */
-export type HeadShape = "fullscreen" | "circle" | "rounded" | "oval" | "squircle" | "hexagon" | "diamond" | "egg" | "pill" | "shield" | "cloud" | "octagon";
+export type HeadShape = (typeof options.HEAD_SHAPES)[number];
 /** Brow rendering style. */
-export type BrowRenderer = "line" | "flat" | "block" | "none" | "arch" | "angled" | "thick" | "dot";
+export type BrowRenderer = (typeof options.BROW_RENDERERS)[number];
 /** Eyelash/eyeliner style. */
-export type EyelashStyle = "none" | "simple" | "thick" | "wing" | "bottom" | "full" | "spider";
+export type EyelashStyle = (typeof options.EYELASH_STYLES)[number];
 /** Nose style. */
-export type NoseStyle = "none" | "dot" | "line" | "triangle" | "L" | "button";
+export type NoseStyle = (typeof options.NOSE_STYLES)[number];
 /** Eyelid rendering style. */
-export type EyelidRenderer = "none" | "cover";
+export type EyelidRenderer = (typeof options.EYELID_RENDERERS)[number];
 /** Body silhouette style. */
-export type BodyShape = "capsule" | "trapezoid" | "roundedRect" | "blob";
+export type BodyShape = (typeof options.BODY_SHAPES)[number];
 /** Mouth shape style. */
-export type MouthStyle = "storybook" | "equalizer" | "curve" | "cat" | "slit" | "zigzag" | "pixel" | "circle" | "fang" | "smirk" | "wave" | "none";
+export type MouthStyle = (typeof options.MOUTH_STYLES)[number];
 /** Specular highlight shape. */
-export type SpecularShape = "circle" | "star" | "crescent" | "dual" | "line" | "cross" | "ring" | "none";
+export type SpecularShape = (typeof options.SPECULAR_SHAPES)[number];
 /** Pupil shape. */
-export type PupilShape = "circle" | "slit" | "star" | "heart" | "diamond" | "cross" | "ring" | "flower" | "spiral" | "none";
+export type PupilShape = (typeof options.PUPIL_SHAPES)[number];
 
 /** Per-eye override — allows left/right eyes to differ (heterochromia, mixed styles). */
 export interface PerEyeOverride {
@@ -105,9 +107,9 @@ export interface PerEyeOverride {
 	specularSize?: number;
 }
 /** Body arm style. */
-export type BodyArmStyle = "none" | "line" | "arc";
+export type BodyArmStyle = (typeof options.BODY_ARM_STYLES)[number];
 /** Face decoration type. */
-export type DecorationType = "freckles" | "tears" | "sweat" | "scar" | "stripes" | "sparkles" | "bandaid" | "hearts" | "stars" | "lines";
+export type DecorationType = (typeof options.DECORATION_TYPES)[number];
 
 /** A single face decoration entry. */
 export interface FaceDecoration {
@@ -119,7 +121,7 @@ export interface FaceDecoration {
 }
 
 /** Accessory render layer. */
-export type AccessoryLayer = "back" | "mid" | "front" | "overlay";
+export type AccessoryLayer = (typeof options.ACCESSORY_LAYERS)[number];
 /** Accessory type. */
 export type AccessoryType = "antenna" | "glasses" | "wearable";
 

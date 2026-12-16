@@ -1,0 +1,186 @@
+import type { FaceGeometry } from "../types.js";
+import { wearableFrame } from "../wearables.js";
+import { computeAutoBodyOffsetY } from "./body.js";
+import { clamp } from "./shared.js";
+
+interface SceneBounds {
+	minX: number;
+	maxX: number;
+	minY: number;
+	maxY: number;
+}
+
+export interface SceneFrame {
+	unit: number;
+	cx: number;
+	cy: number;
+	scale: number;
+	bounds: SceneBounds;
+}
+
+function createSceneBounds(): SceneBounds {
+	return { minX: Number.POSITIVE_INFINITY, maxX: Number.NEGATIVE_INFINITY, minY: Number.POSITIVE_INFINITY, maxY: Number.NEGATIVE_INFINITY };
+}
+
+function includeSceneBounds(bounds: SceneBounds, minX: number, maxX: number, minY: number, maxY: number): void {
+	bounds.minX = Math.min(bounds.minX, minX);
+	bounds.maxX = Math.max(bounds.maxX, maxX);
+	bounds.minY = Math.min(bounds.minY, minY);
+	bounds.maxY = Math.max(bounds.maxY, maxY);
+}
+
+function normalizeSceneBounds(bounds: SceneBounds): SceneBounds {
+	if (!Number.isFinite(bounds.minX) || !Number.isFinite(bounds.maxX) || !Number.isFinite(bounds.minY) || !Number.isFinite(bounds.maxY)) {
+		return { minX: -0.5, maxX: 0.5, minY: -0.5, maxY: 0.5 };
+	}
+	return bounds;
+}
+
+function estimateSceneBounds(geom: FaceGeometry): SceneBounds {
+	const bounds = createSceneBounds();
+
+	const eyeScale = clamp(geom.eyeScaleMax, 0.5, 2.2);
+	const eyeHalfW = geom.eyeW * eyeScale;
+	const eyeHalfH = geom.eyeH * eyeScale;
+	const eyeOuterX = geom.eyeSpacing + eyeHalfW * 1.1;
+	const browLift = eyeHalfH * geom.browVert + Math.max(0, geom.browMax) * geom.browRange + geom.eyeW * geom.browThick;
+	const featureTop = geom.eyeY - browLift - eyeHalfH * 0.45;
+	const mouthHalfW = geom.mouthW * (1 + Math.max(0, geom.mouthWidthMax) * 0.4) * 1.02;
+	const featureBottom = Math.max(geom.eyeY + eyeHalfH * 1.45, geom.mouthY + 0.03 + Math.max(0, geom.mouthOpenMax) * 0.16);
+	includeSceneBounds(bounds, -Math.max(eyeOuterX, mouthHalfW), Math.max(eyeOuterX, mouthHalfW), featureTop, featureBottom);
+
+	if (geom.headShape !== "fullscreen") {
+		const hw = Math.max(0.05, geom.headW) * 0.5;
+		const hh = Math.max(0.05, geom.headH) * 0.5;
+		const sw = Math.max(0, geom.headStrokeW) * 0.5;
+		includeSceneBounds(bounds, -hw - sw, hw + sw, geom.headY - hh - sw, geom.headY + hh + sw);
+	}
+
+	if (geom.bodyEnabled) {
+		const bodyOffsetY = computeAutoBodyOffsetY(geom);
+		const bx = geom.bodyAnchorX;
+		const by = geom.bodyAnchorY + bodyOffsetY;
+		const bw = Math.max(0.05, geom.bodyW);
+		const bh = Math.max(0.05, geom.bodyH);
+
+		includeSceneBounds(bounds, bx - bw * 0.5, bx + bw * 0.5, by - bh * 0.5, by + bh * 0.5);
+
+		if (geom.bodyShouldersEnabled) {
+			const sw = Math.max(0, geom.bodyShouldersW);
+			const st = Math.max(0, geom.bodyShouldersThick);
+			const ss = Math.abs(geom.bodyShouldersSlope);
+			const sy = by - bh * 0.5 + st * 0.2;
+			includeSceneBounds(bounds, bx - sw * 0.5, bx + sw * 0.5, sy - ss, sy + ss + st);
+		}
+		if (geom.bodyNeckEnabled) {
+			const nw = Math.max(0, geom.bodyNeckW);
+			const nh = Math.max(0, geom.bodyNeckH);
+			const ny = by + geom.bodyNeckOffsetY;
+			includeSceneBounds(bounds, bx - nw * 0.5, bx + nw * 0.5, ny - nh * 0.5, ny + nh * 0.5);
+		}
+		if (geom.bodyArmsEnabled && geom.bodyArmsStyle !== "none") {
+			const spread = Math.max(0, geom.bodyArmsSpread);
+			const bend = Math.abs(geom.bodyArmsBend);
+			const drop = geom.bodyArmsDrop;
+			const tipX = bw * 0.42 + spread + bend * 0.25 + geom.bodyArmsThick;
+			const tipY = -bh * 0.24 + drop + bend * 0.2 + geom.bodyArmsThick;
+			includeSceneBounds(
+				bounds,
+				bx - tipX,
+				bx + tipX,
+				by + Math.min(-bh * 0.24, tipY) - geom.bodyArmsThick,
+				by + Math.max(-bh * 0.24, tipY) + geom.bodyArmsThick,
+			);
+		}
+
+		const motionPadX = Math.max(geom.bodyMaxShiftX, Math.abs(geom.bodyMotionWeightShift) * 0.08 + Math.abs(geom.bodyMotionIdleSway) * 0.02);
+		const motionPadY = Math.max(
+			geom.bodyMaxShiftY,
+			Math.abs(geom.breathY) * Math.max(1, geom.bodyMotionBreathFollow) + Math.abs(geom.bodyMotionSpeakingBob) * 0.03 + Math.abs(geom.bodyMotionIdleSway) * 0.02,
+		);
+		includeSceneBounds(bounds, bounds.minX - motionPadX, bounds.maxX + motionPadX, bounds.minY - motionPadY, bounds.maxY + motionPadY);
+	}
+
+	for (const accessory of geom.accessories) {
+		if (!accessory.enabled) continue;
+		if (accessory.type === "antenna") {
+			const len = Math.max(0.01, accessory.segments * accessory.segmentLength);
+			const effectiveLen = Math.min(len, 0.42);
+			const sx = accessory.anchor.x;
+			const sy = accessory.anchor.y;
+			const curve = Math.abs(accessory.restCurve ?? 0);
+			const curl = Math.abs(accessory.tipCurl ?? 0);
+			const tip = Math.max(0.004, accessory.tipSize ?? 0.012);
+			const horizontal = effectiveLen * (0.42 + curve * 0.22 + curl * 0.16);
+			const up = effectiveLen * (0.74 + curve * 0.12);
+			const down = effectiveLen * (0.2 + curl * 0.14);
+			const swayPad = accessory.physics?.enabled ? Math.min(0.08, effectiveLen * 0.1) : 0;
+			includeSceneBounds(
+				bounds,
+				sx - horizontal - tip - swayPad,
+				sx + horizontal + tip + swayPad,
+				sy - up - tip - swayPad,
+				sy + down + tip + swayPad,
+			);
+		} else if (accessory.type === "wearable") {
+			const f = wearableFrame(geom, accessory);
+			includeSceneBounds(bounds, f.x - f.size, f.x + f.size, f.y - f.up, f.y + f.down);
+		} else if (accessory.type === "glasses") {
+			const fw = Math.max(0.04, accessory.frameWidth ?? 0.11);
+			const fh = Math.max(0.03, accessory.frameHeight ?? 0.08);
+			const bridge = Math.max(0.01, accessory.bridgeWidth ?? 0.05);
+			const follow = clamp(accessory.followEyes ?? 0.7, 0, 1);
+			const lookPad = 0.03 * follow;
+			const x = accessory.anchor.x;
+			const y = geom.eyeY + accessory.anchor.y;
+			const halfW = geom.eyeSpacing + fw + bridge + 0.012;
+			const halfH = fh + geom.eyeH * follow * 0.2 + 0.01;
+			includeSceneBounds(bounds, x - halfW - lookPad, x + halfW + lookPad, y - halfH, y + halfH);
+		}
+	}
+
+	return normalizeSceneBounds(bounds);
+}
+
+export function computeSceneFrame(w: number, h: number, geom: FaceGeometry): SceneFrame {
+	const baseUnit = Math.min(w, h);
+	if (!baseUnit || !w || !h) {
+		return {
+			unit: baseUnit || 0,
+			cx: w / 2,
+			cy: h / 2,
+			scale: 1,
+			bounds: { minX: -0.5, maxX: 0.5, minY: -0.5, maxY: 0.5 },
+		};
+	}
+
+	const needsFrame = geom.headShape !== "fullscreen" || geom.bodyEnabled || geom.accessories.length > 0;
+	if (!needsFrame) {
+		return {
+			unit: baseUnit,
+			cx: w / 2,
+			cy: h / 2,
+			scale: 1,
+			bounds: { minX: -0.5, maxX: 0.5, minY: -0.5, maxY: 0.5 },
+		};
+	}
+
+	const bounds = estimateSceneBounds(geom);
+	const padPx = Math.max(12, baseUnit * 0.06);
+	const availW = Math.max(1, w - padPx * 2);
+	const availH = Math.max(1, h - padPx * 2);
+	const guardScale = 1.18;
+	const boundW = Math.max(1e-6, (bounds.maxX - bounds.minX) * baseUnit * guardScale);
+	const boundH = Math.max(1e-6, (bounds.maxY - bounds.minY) * baseUnit * guardScale);
+	const scale = Math.min(1, availW / boundW, availH / boundH);
+	const unit = baseUnit * scale;
+	const centerX = (bounds.minX + bounds.maxX) * 0.5;
+	const centerY = (bounds.minY + bounds.maxY) * 0.5;
+	return {
+		unit,
+		cx: w * 0.5 - centerX * unit,
+		cy: h * 0.5 - centerY * unit,
+		scale,
+		bounds,
+	};
+}

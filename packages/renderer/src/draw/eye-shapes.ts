@@ -1,0 +1,220 @@
+import type { EyeStyle } from "../types.js";
+
+interface EyeSpecularBounds {
+	xRadius: number;
+	topRadius: number;
+	bottomRadius: number;
+}
+
+export function getEyeSpecularBounds(style: EyeStyle, ew: number, openH: number, bottomH: number): EyeSpecularBounds {
+	// Cubic bezier top/bottom arcs peak at 75% of control-point displacement.
+	const bezierPeak = 0.55 * 0.75;
+	switch (style) {
+		case "rectangle":
+			return { xRadius: ew, topRadius: openH, bottomRadius: bottomH };
+		case "dot": {
+			const r = Math.min(ew, (openH + bottomH) / 2);
+			return { xRadius: r, topRadius: r, bottomRadius: r };
+		}
+		case "round": {
+			const topArc = Math.max(ew, openH) * bezierPeak;
+			return { xRadius: ew, topRadius: topArc, bottomRadius: bottomH * bezierPeak };
+		}
+		case "almond":
+			// Tapered corners — similar to oval but narrower vertical reach
+			return {
+				xRadius: ew,
+				topRadius: openH * bezierPeak,
+				bottomRadius: bottomH * 0.7 * bezierPeak,
+			};
+		case "crescent":
+			// Half-moon — very narrow vertical extent
+			return {
+				xRadius: ew,
+				topRadius: openH * bezierPeak * 0.5,
+				bottomRadius: openH * 0.2 * bezierPeak,
+			};
+		case "star":
+			// 4-pointed star — inscribed circle bounds
+			return {
+				xRadius: ew * 0.45,
+				topRadius: openH * 0.45,
+				bottomRadius: bottomH * 0.45,
+			};
+		case "heart":
+			// Heart — round bounds
+			return {
+				xRadius: ew * bezierPeak,
+				topRadius: openH * bezierPeak,
+				bottomRadius: bottomH * bezierPeak,
+			};
+		case "cat":
+			// Vertical slit — narrow width
+			return {
+				xRadius: ew * 0.5 * bezierPeak,
+				topRadius: openH * bezierPeak,
+				bottomRadius: bottomH * bezierPeak,
+			};
+		case "cross":
+			// Cross — rectangle-like bounds
+			return { xRadius: ew, topRadius: openH, bottomRadius: bottomH };
+		case "diamond":
+			// Diamond — inscribed circle
+			return {
+				xRadius: ew * 0.5,
+				topRadius: openH * 0.5,
+				bottomRadius: bottomH * 0.5,
+			};
+		case "semicircle":
+			// Flat bottom, round top — half the oval height
+			return {
+				xRadius: ew,
+				topRadius: ew * bezierPeak,
+				bottomRadius: 0,
+			};
+		default:
+			style satisfies "oval";
+			return {
+				xRadius: ew,
+				topRadius: openH * bezierPeak,
+				bottomRadius: bottomH * bezierPeak,
+			};
+	}
+}
+
+/**
+ * Draw an eye shape with optional slope (tilts top edge).
+ * slope > 0: inner corner rises (angry V). slope < 0: inner corner drops (sad droop).
+ * slopeDir: 1 for left eye (inner = right side), -1 for right eye (inner = left side).
+ */
+export function drawEyeShape(
+	ctx: CanvasRenderingContext2D,
+	style: EyeStyle,
+	ex: number, eyeY: number,
+	ew: number, openH: number, bottomH: number,
+	slope = 0, slopeDir = 1,
+): void {
+	// Slope offsets for inner/outer top corners
+	const slopeAmt = slope * openH * 0.4;
+	const innerOff = -slopeAmt * slopeDir; // inner corner moves opposite
+	const outerOff = slopeAmt * slopeDir;
+
+	switch (style) {
+		case "rectangle":
+			{
+				const r = Math.min(ew, openH) * 0.15;
+				const topL = eyeY - openH + (slopeDir === 1 ? outerOff : innerOff);
+				const topR = eyeY - openH + (slopeDir === 1 ? innerOff : outerOff);
+				const bot = eyeY + bottomH;
+				// Sloped rectangle — four corners with different Y
+				ctx.moveTo(ex - ew, topL);
+				ctx.lineTo(ex + ew, topR);
+				ctx.lineTo(ex + ew, bot);
+				ctx.lineTo(ex - ew, bot);
+				ctx.closePath();
+			}
+			break;
+		case "dot":
+			{
+				const radius = Math.min(ew, (openH + bottomH) / 2);
+				ctx.arc(ex, eyeY, radius, 0, Math.PI * 2);
+			}
+			break;
+		case "round":
+			{
+				const r = Math.max(ew, openH);
+				ctx.moveTo(ex - ew, eyeY);
+				ctx.bezierCurveTo(
+					ex - ew, eyeY - r * 0.55 + outerOff,
+					ex + ew, eyeY - r * 0.55 + innerOff,
+					ex + ew, eyeY,
+				);
+				ctx.bezierCurveTo(ex + ew, eyeY + bottomH * 0.55, ex - ew, eyeY + bottomH * 0.55, ex - ew, eyeY);
+				ctx.closePath();
+			}
+			break;
+		case "almond":
+			ctx.moveTo(ex - ew, eyeY);
+			ctx.bezierCurveTo(ex - ew * 0.5, eyeY - openH + innerOff, ex + ew * 0.5, eyeY - openH + outerOff, ex + ew, eyeY);
+			ctx.bezierCurveTo(ex + ew * 0.5, eyeY + bottomH * 0.7, ex - ew * 0.5, eyeY + bottomH * 0.7, ex - ew, eyeY);
+			ctx.closePath();
+			break;
+		case "crescent":
+			ctx.moveTo(ex - ew, eyeY + openH * 0.2);
+			ctx.quadraticCurveTo(ex, eyeY - openH + (innerOff + outerOff) * 0.5, ex + ew, eyeY + openH * 0.2);
+			ctx.quadraticCurveTo(ex, eyeY + openH * 0.1, ex - ew, eyeY + openH * 0.2);
+			ctx.closePath();
+			break;
+		case "star":
+			{
+				const points = 4;
+				for (let i = 0; i <= points * 2; i++) {
+					const angle = (i * Math.PI) / points - Math.PI / 2;
+					const r = i % 2 === 0 ? 1 : 0.45;
+					const px = ex + Math.cos(angle) * ew * r;
+					const py = eyeY + Math.sin(angle) * openH * r;
+					if (i === 0) ctx.moveTo(px, py);
+					else ctx.lineTo(px, py);
+				}
+				ctx.closePath();
+			}
+			break;
+		case "heart":
+			ctx.moveTo(ex, eyeY + openH * 0.7);
+			ctx.bezierCurveTo(ex - ew * 0.1, eyeY + openH * 0.3, ex - ew, eyeY + openH * 0.1, ex - ew, eyeY - openH * 0.15);
+			ctx.bezierCurveTo(ex - ew, eyeY - openH * 0.8, ex, eyeY - openH * 0.5, ex, eyeY - openH * 0.1);
+			ctx.bezierCurveTo(ex, eyeY - openH * 0.5, ex + ew, eyeY - openH * 0.8, ex + ew, eyeY - openH * 0.15);
+			ctx.bezierCurveTo(ex + ew, eyeY + openH * 0.1, ex + ew * 0.1, eyeY + openH * 0.3, ex, eyeY + openH * 0.7);
+			ctx.closePath();
+			break;
+		case "cat":
+			ctx.moveTo(ex, eyeY - openH);
+			ctx.bezierCurveTo(ex + ew * 0.5, eyeY - openH * 0.5, ex + ew * 0.5, eyeY + bottomH * 0.5, ex, eyeY + bottomH);
+			ctx.bezierCurveTo(ex - ew * 0.5, eyeY + bottomH * 0.5, ex - ew * 0.5, eyeY - openH * 0.5, ex, eyeY - openH);
+			ctx.closePath();
+			break;
+		case "cross":
+			{
+				const cw = ew * 0.3;
+				const ch = openH * 0.3;
+				ctx.moveTo(ex - cw, eyeY - openH);
+				ctx.lineTo(ex + cw, eyeY - openH);
+				ctx.lineTo(ex + cw, eyeY - ch);
+				ctx.lineTo(ex + ew, eyeY - ch);
+				ctx.lineTo(ex + ew, eyeY + ch);
+				ctx.lineTo(ex + cw, eyeY + ch);
+				ctx.lineTo(ex + cw, eyeY + bottomH);
+				ctx.lineTo(ex - cw, eyeY + bottomH);
+				ctx.lineTo(ex - cw, eyeY + ch);
+				ctx.lineTo(ex - ew, eyeY + ch);
+				ctx.lineTo(ex - ew, eyeY - ch);
+				ctx.lineTo(ex - cw, eyeY - ch);
+				ctx.closePath();
+			}
+			break;
+		case "diamond":
+			ctx.moveTo(ex, eyeY - openH);
+			ctx.lineTo(ex + ew, eyeY);
+			ctx.lineTo(ex, eyeY + bottomH);
+			ctx.lineTo(ex - ew, eyeY);
+			ctx.closePath();
+			break;
+		case "semicircle":
+			ctx.moveTo(ex - ew, eyeY);
+			ctx.arc(ex, eyeY, ew, Math.PI, 0, false);
+			ctx.lineTo(ex - ew, eyeY);
+			ctx.closePath();
+			break;
+		default:
+			style satisfies "oval";
+			ctx.moveTo(ex - ew, eyeY);
+			ctx.bezierCurveTo(
+				ex - ew, eyeY - openH * 0.55 + outerOff,
+				ex + ew, eyeY - openH * 0.55 + innerOff,
+				ex + ew, eyeY,
+			);
+			ctx.bezierCurveTo(ex + ew, eyeY + bottomH * 0.55, ex - ew, eyeY + bottomH * 0.55, ex - ew, eyeY);
+			ctx.closePath();
+			break;
+	}
+}

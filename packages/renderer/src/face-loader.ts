@@ -1,4 +1,21 @@
 import { compileArt } from "./character-art.js";
+import {
+	ACCESSORY_LAYERS,
+	BODY_ARM_STYLES,
+	BODY_SHAPES,
+	BROW_RENDERERS,
+	DECORATION_TYPES,
+	EYELASH_STYLES,
+	EYELID_RENDERERS,
+	EYE_STYLES,
+	HEAD_SHAPES,
+	MOUTH_RENDERERS,
+	MOUTH_STYLES,
+	NOSE_STYLES,
+	PUPIL_SHAPES,
+	SPECULAR_SHAPES,
+	isOption,
+} from "./options.js";
 import { WEARABLES } from "./types.js";
 import type {
 	AccessoryDefinition,
@@ -6,7 +23,6 @@ import type {
 	AccessoryOverridePatch,
 	AccessoryStateOverrideMap,
 	AntennaAccessoryDefinition,
-	DecorationType,
 	FaceDecoration,
 	FaceDefinition,
 	FaceEmotion,
@@ -90,7 +106,7 @@ function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 		id,
 		type,
 		enabled: typeof raw.enabled === "boolean" ? raw.enabled : true,
-		layer: raw.layer === "back" || raw.layer === "mid" || raw.layer === "front" || raw.layer === "overlay"
+		layer: isOption(ACCESSORY_LAYERS, raw.layer)
 			? raw.layer
 			: "front",
 		anchor: { x: raw.anchor.x, y: raw.anchor.y },
@@ -224,9 +240,6 @@ function normalizeAccessories(raw: unknown): AccessoryDefinition[] {
 	return normalized;
 }
 
-const VALID_DECORATION_TYPES: Set<string> = new Set([
-	"freckles", "tears", "sweat", "scar", "stripes", "sparkles", "bandaid", "hearts", "stars", "lines",
-]);
 const MAX_DECORATIONS = 10;
 
 function normalizeDecorations(raw: unknown): FaceDecoration[] {
@@ -236,9 +249,9 @@ function normalizeDecorations(raw: unknown): FaceDecoration[] {
 		const entry = raw[i];
 		if (!isRecord(entry)) continue;
 		const type = entry.type;
-		if (typeof type !== "string" || !VALID_DECORATION_TYPES.has(type)) continue;
+		if (!isOption(DECORATION_TYPES, type)) continue;
 		result.push({
-			type: type as DecorationType,
+			type,
 			enabled: typeof entry.enabled === "boolean" ? entry.enabled : true,
 			color: typeof entry.color === "string" ? entry.color : "#FF8A80",
 			alpha: typeof entry.alpha === "number" ? Math.max(0, Math.min(1, entry.alpha)) : 0.5,
@@ -249,97 +262,25 @@ function normalizeDecorations(raw: unknown): FaceDecoration[] {
 }
 
 function normalizeEyeStyle(style: string): FaceGeometry["eyeStyle"] {
-	switch (style) {
-		case "oval":
-		case "round":
-		case "rectangle":
-		case "dot":
-		case "almond":
-		case "crescent":
-		case "star":
-		case "heart":
-		case "cat":
-		case "cross":
-		case "diamond":
-		case "semicircle":
-			return style;
-		default:
-			throw new Error(`[openface] Unsupported geometry.eyes.style "${style}". Supported values: oval, round, rectangle, dot, almond, crescent, star, heart, cat, cross, diamond, semicircle.`);
-	}
+	if (isOption(EYE_STYLES, style)) return style;
+	throw new Error(`[openface] Unsupported geometry.eyes.style "${style}". Supported values: ${EYE_STYLES.join(", ")}.`);
 }
 
 function normalizeHeadShape(shape: string): FaceGeometry["headShape"] {
-	switch (shape) {
-		case "fullscreen":
-		case "circle":
-		case "rounded":
-		case "oval":
-		case "squircle":
-		case "hexagon":
-		case "diamond":
-		case "egg":
-		case "pill":
-		case "shield":
-		case "cloud":
-		case "octagon":
-			return shape;
-		default:
-			throw new Error(`[openface] Unsupported geometry.head.shape "${shape}". Supported values: fullscreen, circle, rounded, oval, squircle, hexagon, diamond, egg, pill, shield, cloud, octagon.`);
-	}
+	if (isOption(HEAD_SHAPES, shape)) return shape;
+	throw new Error(`[openface] Unsupported geometry.head.shape "${shape}". Supported values: ${HEAD_SHAPES.join(", ")}.`);
 }
 
 function normalizeMouthStyle(style: string): FaceGeometry["mouthStyle"] {
-	switch (style) {
-		case "curve":
-		case "cat":
-		case "slit":
-		case "zigzag":
-		case "pixel":
-		case "circle":
-		case "fang":
-		case "storybook":
-		case "equalizer":
-		case "smirk":
-		case "wave":
-		case "none":
-			return style;
-		default:
-			return "curve";
-	}
+	return isOption(MOUTH_STYLES, style) ? style : "curve";
 }
 
 function normalizeSpecularShape(shape: string): FaceGeometry["specularShape"] {
-	switch (shape) {
-		case "circle":
-		case "star":
-		case "crescent":
-		case "dual":
-		case "line":
-		case "cross":
-		case "ring":
-		case "none":
-			return shape;
-		default:
-			return "circle";
-	}
+	return isOption(SPECULAR_SHAPES, shape) ? shape : "circle";
 }
 
 function normalizePupilShape(shape: string): FaceGeometry["pupilShape"] {
-	switch (shape) {
-		case "circle":
-		case "slit":
-		case "star":
-		case "heart":
-		case "diamond":
-		case "cross":
-		case "ring":
-		case "flower":
-		case "spiral":
-		case "none":
-			return shape;
-		default:
-			return "circle";
-	}
+	return isOption(PUPIL_SHAPES, shape) ? shape : "circle";
 }
 
 function normalizePerEyeOverride(raw: unknown): PerEyeOverride {
@@ -590,18 +531,13 @@ export function applyFaceDefinition(
 	}
 	if (eyesRecord.eyelid && typeof eyesRecord.eyelid === "object") {
 		const eyelid = eyesRecord.eyelid as Record<string, unknown>;
-		if (eyelid.renderer === "none" || eyelid.renderer === "cover") geom.eyelidRenderer = eyelid.renderer;
+		if (isOption(EYELID_RENDERERS, eyelid.renderer)) geom.eyelidRenderer = eyelid.renderer;
 		if (typeof eyelid.strength === "number") geom.eyelidStrength = eyelid.strength;
 		if (typeof eyelid.color === "string") geom.eyelidColor = eyelid.color;
 	}
 	if (eyesRecord.eyelash && typeof eyesRecord.eyelash === "object") {
 		const eyelash = eyesRecord.eyelash as Record<string, unknown>;
-		if (typeof eyelash.style === "string") {
-			const s = eyelash.style;
-			if (s === "none" || s === "simple" || s === "thick" || s === "wing" || s === "bottom" || s === "full" || s === "spider") {
-				geom.eyelashStyle = s;
-			}
-		}
+		if (isOption(EYELASH_STYLES, eyelash.style)) geom.eyelashStyle = eyelash.style;
 	}
 	if (eyesRecord.constraints && typeof eyesRecord.constraints === "object") {
 		const c = eyesRecord.constraints as Record<string, unknown>;
@@ -614,22 +550,21 @@ export function applyFaceDefinition(
 
 	// Mouth geometry + style + renderer
 	if (typeof m.style === "string") geom.mouthStyle = normalizeMouthStyle(m.style);
-	if (mouthRecord.renderer === "line") geom.mouthRenderer = "line";
-	if (mouthRecord.renderer === "fill") geom.mouthRenderer = "fill";
+	if (isOption(MOUTH_RENDERERS, mouthRecord.renderer)) geom.mouthRenderer = mouthRecord.renderer;
 	geom.mouthRendererByState = {};
 	geom.mouthRendererByEmotion = {};
 	const byState = mouthRecord.rendererByState;
 	if (byState && typeof byState === "object") {
 		for (const s of STATES) {
 			const v = (byState as Record<string, unknown>)[s];
-			if (v === "fill" || v === "line") geom.mouthRendererByState[s] = v;
+			if (isOption(MOUTH_RENDERERS, v)) geom.mouthRendererByState[s] = v;
 		}
 	}
 	const byEmotion = mouthRecord.rendererByEmotion;
 	if (byEmotion && typeof byEmotion === "object") {
 		for (const eKey of EMOTIONS) {
 			const v = (byEmotion as Record<string, unknown>)[eKey];
-			if (v === "fill" || v === "line") geom.mouthRendererByEmotion[eKey] = v;
+			if (isOption(MOUTH_RENDERERS, v)) geom.mouthRendererByEmotion[eKey] = v;
 		}
 	}
 	if (m.width) geom.mouthW = m.width;
@@ -646,7 +581,7 @@ export function applyFaceDefinition(
 	// Brow geometry
 	if (b) {
 		const browRendererVal = (b as Record<string, unknown>).renderer;
-		if (browRendererVal === "line" || browRendererVal === "flat" || browRendererVal === "block" || browRendererVal === "none" || browRendererVal === "arch" || browRendererVal === "angled" || browRendererVal === "thick" || browRendererVal === "dot") {
+		if (isOption(BROW_RENDERERS, browRendererVal)) {
 			geom.browRenderer = browRendererVal;
 		}
 		// Backward compatibility: enabled=false disables brows.
@@ -662,14 +597,14 @@ export function applyFaceDefinition(
 		if (byState && typeof byState === "object") {
 			for (const s of STATES) {
 				const v = (byState as Record<string, unknown>)[s];
-				if (v === "line" || v === "flat" || v === "block" || v === "none" || v === "arch" || v === "angled" || v === "thick" || v === "dot") geom.browRendererByState[s] = v;
+				if (isOption(BROW_RENDERERS, v)) geom.browRendererByState[s] = v;
 			}
 		}
 		const byEmotion = (b as Record<string, unknown>).rendererByEmotion;
 		if (byEmotion && typeof byEmotion === "object") {
 			for (const eKey of EMOTIONS) {
 				const v = (byEmotion as Record<string, unknown>)[eKey];
-				if (v === "line" || v === "flat" || v === "block" || v === "none" || v === "arch" || v === "angled" || v === "thick" || v === "dot") geom.browRendererByEmotion[eKey] = v;
+				if (isOption(BROW_RENDERERS, v)) geom.browRendererByEmotion[eKey] = v;
 			}
 		}
 		if ((b as Record<string, unknown>).constraints && typeof (b as Record<string, unknown>).constraints === "object") {
@@ -697,12 +632,7 @@ export function applyFaceDefinition(
 	const noseRecord = (g as Record<string, unknown>).nose;
 	if (noseRecord && typeof noseRecord === "object") {
 		const nose = noseRecord as Record<string, unknown>;
-		if (typeof nose.style === "string") {
-			const s = nose.style;
-			if (s === "none" || s === "dot" || s === "line" || s === "triangle" || s === "L" || s === "button") {
-				geom.noseStyle = s;
-			}
-		}
+		if (isOption(NOSE_STYLES, nose.style)) geom.noseStyle = nose.style;
 		if (typeof nose.size === "number") geom.noseSize = nose.size;
 		if (typeof nose.verticalPosition === "number") geom.noseVerticalPosition = nose.verticalPosition;
 		if (typeof nose.color === "string") geom.noseColor = nose.color;
@@ -718,7 +648,7 @@ export function applyFaceDefinition(
 			if (typeof body.anchor.x === "number") geom.bodyAnchorX = body.anchor.x;
 			if (typeof body.anchor.y === "number") geom.bodyAnchorY = body.anchor.y;
 		}
-		if (body.shape === "capsule" || body.shape === "trapezoid" || body.shape === "roundedRect" || body.shape === "blob") {
+		if (isOption(BODY_SHAPES, body.shape)) {
 			geom.bodyShape = body.shape;
 		}
 		if (typeof body.width === "number") geom.bodyW = body.width;
@@ -738,7 +668,7 @@ export function applyFaceDefinition(
 		}
 		if (isRecord(body.arms)) {
 			if (typeof body.arms.enabled === "boolean") geom.bodyArmsEnabled = body.arms.enabled;
-			if (body.arms.style === "none" || body.arms.style === "line" || body.arms.style === "arc") {
+			if (isOption(BODY_ARM_STYLES, body.arms.style)) {
 				geom.bodyArmsStyle = body.arms.style;
 			}
 			if (typeof body.arms.spread === "number") geom.bodyArmsSpread = body.arms.spread;
