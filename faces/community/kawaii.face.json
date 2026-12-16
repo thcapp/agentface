@@ -9,7 +9,43 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "bunny",
+      "artwork": {
+        "mounts": {"top": -44, "bottom": 80},
+        "layers": [
+          {
+            "type": "group",
+            "mirror": true,
+            "move": [37, -48],
+            "rotate": {"value": 0.32, "lookY": 0.045, "amplitude": -0.06},
+            "layers": [
+              {"type": "ellipse", "at": [0, -3], "radius": [21, 47], "fill": "base", "stroke": "#742f52", "width": 4},
+              {"type": "ellipse", "at": [0, -6], "radius": [10, 32], "fill": "#fc88a6"}
+            ]
+          },
+          {
+            "type": "path",
+            "d": "M0 -48C56 -48 87 -9 88 33C89 80 44 90 0 90S-89 80 -88 33C-87 -9 -56 -48 0 -48Z",
+            "fill": {"from": -47, "to": 90, "colors": ["#ffffff", "base", "#ffb1c8"]},
+            "stroke": "#742f52",
+            "width": 4
+          },
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "ellipse", "at": [56, 40], "radius": [15, 9], "fill": "#ff8baa"},
+              {"type": "path", "d": "M52 38l-2 4M60 38l-2 4", "stroke": "#ffdae0", "width": 2}
+            ]
+          },
+          {
+            "type": "path",
+            "d": "M-53 -40Q-84 -70 -86 -42T-53 -40Q-31 -68 -24 -47T-53 -40",
+            "fill": "#ff466e",
+            "stroke": "#742f52"
+          },
+          {"type": "ellipse", "at": [-54, -43], "radius": [8, 8], "fill": "#ff7b84", "stroke": "#742f52"}
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

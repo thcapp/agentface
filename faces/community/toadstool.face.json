@@ -10,7 +10,35 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "toadstool",
+      "artwork": {
+        "mounts": {"top": -78, "bottom": 80},
+        "layers": [
+          {
+            "type": "path",
+            "d": "M-37 -20Q-39 3 -54 40Q-70 88 0 88T54 40Q39 3 37 -20Z",
+            "fill": {"from": -15, "to": 87, "colors": ["#e69453", "#fff5cd", "#ffdd9c"]},
+            "stroke": "#502632",
+            "width": 4
+          },
+          {
+            "type": "group",
+            "move": [0, {"lookY": 3, "amplitude": -4}],
+            "layers": [
+              {
+                "type": "path",
+                "d": "M-93 -12C-85 -57 -51 -88 0 -88S85 -57 93 -12Q105 13 0 0Q-105 13 -93 -12",
+                "fill": {"from": -88, "to": 4, "colors": ["#ff996a", "base", "#ad213d"]},
+                "stroke": "#502632",
+                "width": 4
+              },
+              {"type": "ellipse", "at": [7, -57], "radius": [23, 17], "fill": "#fff6dc"},
+              {"type": "ellipse", "at": [-50, -33], "radius": [15, 19], "angle": 0.54, "fill": "#fff6dc"},
+              {"type": "ellipse", "at": [58, -28], "radius": [14, 12], "fill": "#fff6dc"},
+              {"type": "ellipse", "at": [-20, -17], "radius": [7, 6], "fill": "#fff6dc"}
+            ]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94
     },

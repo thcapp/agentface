@@ -9,7 +9,60 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "bear",
+      "artwork": {
+        "mounts": {"top": -62, "bottom": 77},
+        "layers": [
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {
+                "type": "ellipse",
+                "at": [56, -52],
+                "radius": [35, 34],
+                "fill": {
+                  "center": [56, -52],
+                  "focus": [45.5, -69.0],
+                  "radius": 35,
+                  "colors": ["#ffbd8b", "base", "#923e32"],
+                  "stops": [0, 0.74, 1]
+                }
+              },
+              {"type": "ellipse", "at": [56, -52], "radius": [21, 21], "fill": "#97382d"},
+              {"type": "ellipse", "at": [56, -48], "radius": [17, 16], "fill": "#ff9977"}
+            ]
+          },
+          {
+            "type": "ellipse",
+            "at": [0, 9],
+            "radius": [89, 78],
+            "fill": {
+              "center": [0, 9],
+              "focus": [-26.7, -30.0],
+              "radius": 89,
+              "colors": ["#ffbd8b", "base", "#923e32"],
+              "stops": [0, 0.74, 1]
+            }
+          },
+          {
+            "type": "ellipse",
+            "at": [0, 35],
+            "radius": [42, 33],
+            "fill": {"from": 5, "to": 65, "colors": ["#ffe8bb", "#ffbb89"]}
+          },
+          {"type": "ellipse", "at": [0, 15], "radius": [10, 7], "fill": "#52222a"},
+          {"type": "ellipse", "at": [-3, 13], "radius": [3, 1.5], "fill": "#ab6b5a"},
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "ellipse", "at": [57, 21], "radius": [13, 8], "fill": "#ea6646"},
+              {"type": "ellipse", "at": [55, 19], "radius": [2, 2], "fill": "#ffd7ab"},
+              {"type": "ellipse", "at": [62, 22], "radius": [2, 2], "fill": "#ffd7ab"}
+            ]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

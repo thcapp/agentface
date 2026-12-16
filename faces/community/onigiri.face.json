@@ -10,7 +10,29 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "onigiri",
+      "artwork": {
+        "mounts": {"top": -59, "bottom": 74},
+        "layers": [
+          {
+            "type": "path",
+            "d": "M-23 -72Q0 -98 23 -72Q72 -17 88 35Q100 78 51 80H-51Q-100 78 -88 35Q-72 -17 -23 -72",
+            "fill": {"from": -77, "to": 80, "colors": ["#ffffff", "base", "#ebcfa2"]},
+            "stroke": "#201b36",
+            "width": 4
+          },
+          {"type": "rect", "at": [-32, 42], "size": [64, 39], "corner": 4, "fill": "#18483e", "stroke": "#201b36"},
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "path", "d": "M15 52L11 71M23 51L20 61", "stroke": "#427264"},
+              {"type": "ellipse", "at": [56, 25], "radius": [11, 6], "fill": "#ff9291"},
+              {"type": "ellipse", "at": [27, -39], "radius": [6, 3], "angle": 0.7, "fill": "#e5ccaa"}
+            ]
+          },
+          {"type": "ellipse", "at": [-4, -56], "radius": [6, 3], "angle": -0.3, "fill": "#e5ccaa"}
+        ]
+      },
       "width": 0.94,
       "height": 0.94
     },

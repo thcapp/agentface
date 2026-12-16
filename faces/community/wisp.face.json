@@ -10,7 +10,39 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "wisp",
+      "artwork": {
+        "mounts": {"top": -70, "bottom": 66},
+        "layers": [
+          {
+            "type": "group",
+            "move": [0, {"breathe": 4}],
+            "layers": [
+              {
+                "type": "path",
+                "d": "M-71 -6C-71 -100 71 -100 71 -6Q71 49 90 65Q70 92 46 64Q23 93 0 64Q-23 93 -46 64Q-70 92 -90 65Q-71 49 -71 -6",
+                "fill": {"from": -78, "to": 82, "colors": ["#ffffff", "base", "#9884fc"]},
+                "stroke": "#49307c",
+                "width": 4
+              },
+              {
+                "type": "group",
+                "mirror": true,
+                "layers": [
+                  {"type": "ellipse", "at": [49, 16], "radius": [11, 6], "fill": "#ff94bc"},
+                  {"type": "path", "d": "M78 -32L84 -43M78 -43L84 -32", "stroke": "#fff6dc"}
+                ]
+              },
+              {
+                "type": "path",
+                "d": "M-16 -53L-2 -53L4 -65L9 -53L23 -52L12 -43L15 -31L3 -38L-10 -31L-7 -44Z",
+                "fill": "#ffcf51",
+                "stroke": "#49307c",
+                "width": 2
+              }
+            ]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94
     },

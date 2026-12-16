@@ -11,7 +11,59 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "capsule",
+      "artwork": {
+        "mounts": {"top": -64, "bottom": 56},
+        "screen": true,
+        "layers": [
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {
+                "type": "group",
+                "move": [73, 14],
+                "rotate": {"value": 0.06, "amplitude": 0.12},
+                "layers": [
+                  {
+                    "type": "path",
+                    "d": "M-18 16Q-29 -13 -15 -36Q-9 -43 -9 -30L0 -12Q13 -27 6 -47Q5 -55 14 -46Q25 -35 24 -10Q25 20 8 29L-24 41L-30 27Z",
+                    "fill": {"from": -60, "to": 70, "colors": ["#75fdff", "base", "base", "#4833a8"]},
+                    "stroke": "#241e62"
+                  },
+                  {"type": "path", "d": "M17 -25Q20 -12 16 -6", "stroke": "#75fdff", "width": 4}
+                ]
+              },
+              {"type": "path", "d": "M34 49Q64 56 65 71M28 58Q48 70 47 79", "stroke": "#241e62", "width": 6},
+              {"type": "path", "d": "M34 49Q64 56 65 71M28 58Q48 70 47 79", "stroke": "base"}
+            ]
+          },
+          {
+            "type": "ellipse",
+            "at": [0, 33],
+            "radius": [46, 49],
+            "fill": {"from": -60, "to": 70, "colors": ["#75fdff", "base", "base", "#4833a8"]},
+            "stroke": "#241e62"
+          },
+          {"type": "path", "d": "M-34 60Q0 73 34 60M-24 72Q0 80 24 72", "stroke": "#4833a8"},
+          {
+            "type": "ellipse",
+            "at": [0, -5],
+            "radius": [68, 66],
+            "fill": {"from": -70, "to": 61, "colors": ["#edfaff", "base", "#4833a8"]},
+            "stroke": "#241e62",
+            "width": 4
+          },
+          {
+            "type": "ellipse",
+            "at": [0, -5],
+            "radius": [59, 56],
+            "fill": {"from": -60, "to": 51, "colors": ["#342582", "#120e42", "#14417a"]},
+            "stroke": "#241e62"
+          },
+          {"type": "path", "d": "M-44 -32Q-34 -49 -14 -52", "stroke": "#a3edff", "width": 4},
+          {"type": "path", "d": "M37 23v12M31 29h12M-9 -39v6M-12 -36h6", "stroke": "#ffffff", "width": 2}
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

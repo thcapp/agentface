@@ -9,7 +9,24 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "pebble",
+      "artwork": {
+        "mounts": {"top": -50, "bottom": 54},
+        "layers": [
+          {"type": "ellipse", "at": [0, 74], "radius": [63, 16], "fill": "#224948"},
+          {"type": "ellipse", "at": [0, 64], "radius": [70, 18], "fill": "#558479", "stroke": "#234343"},
+          {"type": "path", "d": "M0 -40Q-9 -68 7 -80", "stroke": "#284943", "width": 5},
+          {"type": "path", "d": "M-3 -56Q-41 -48 -49 -84Q-4 -88 -3 -56", "fill": "#96c769", "stroke": "#284943"},
+          {"type": "path", "d": "M-3 -59Q0 -96 42 -97Q38 -59 -3 -59", "fill": "#d0e682", "stroke": "#284943"},
+          {
+            "type": "path",
+            "d": "M-90 21C-87 -25 -51 -55 7 -55C63 -55 91 -10 90 23C89 74 -93 76 -90 21",
+            "fill": {"from": -50, "to": 62, "colors": ["#fff6dc", "base", "#97b9a3"]},
+            "stroke": "#224948",
+            "width": 4
+          },
+          {"type": "path", "d": "M-59 -20Q-45 -37 -17 -42", "stroke": "#ffffff", "width": 5}
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

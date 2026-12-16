@@ -638,6 +638,71 @@
               },
               "minItems": 2,
               "maxItems": 6
+            },
+            "stops": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 2,
+              "maxItems": 6
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "center",
+            "focus",
+            "radius",
+            "colors"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "center": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "focus": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "radius": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000
+            },
+            "colors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/artColor"
+              },
+              "minItems": 2,
+              "maxItems": 6
+            },
+            "stops": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 2,
+              "maxItems": 6
             }
           }
         }
@@ -739,7 +804,31 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 2000
+            },
+            "flash": {
+              "type": "object",
+              "description": "Replaces the fill while the thinking/working pulse is above a level.",
+              "required": [
+                "color",
+                "above"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "$ref": "#/$defs/artColor"
+                },
+                "above": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
             }
+          },
+          "dependentRequired": {
+            "flash": [
+              "fill"
+            ]
           }
         },
         {
@@ -795,7 +884,31 @@
             },
             "angle": {
               "$ref": "#/$defs/artNumber"
+            },
+            "flash": {
+              "type": "object",
+              "description": "Replaces the fill while the thinking/working pulse is above a level.",
+              "required": [
+                "color",
+                "above"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "$ref": "#/$defs/artColor"
+                },
+                "above": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
             }
+          },
+          "dependentRequired": {
+            "flash": [
+              "fill"
+            ]
           }
         },
         {
@@ -857,7 +970,31 @@
               "type": "number",
               "minimum": 0,
               "maximum": 1000
+            },
+            "flash": {
+              "type": "object",
+              "description": "Replaces the fill while the thinking/working pulse is above a level.",
+              "required": [
+                "color",
+                "above"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "$ref": "#/$defs/artColor"
+                },
+                "above": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
             }
+          },
+          "dependentRequired": {
+            "flash": [
+              "fill"
+            ]
           }
         },
         {
@@ -905,6 +1042,11 @@
                 "$ref": "#/$defs/artLayer"
               },
               "minItems": 1
+            },
+            "clip": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
             }
           }
         }

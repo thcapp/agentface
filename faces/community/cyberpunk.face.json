@@ -9,7 +9,34 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "visor",
+      "artwork": {
+        "mounts": {"top": -50, "bottom": 71},
+        "screen": true,
+        "layers": [
+          {
+            "type": "path",
+            "d": "M-87 -81L-32 -51H32L87 -81L80 -24L96 9L62 59L0 84L-62 59L-96 9L-80 -24Z",
+            "fill": {"from": -78, "to": 80, "colors": ["base", "#33196a", "#110c28"]},
+            "stroke": "#fc54da"
+          },
+          {
+            "type": "path",
+            "d": "M-79 -31H79L67 20L34 32H-34L-67 20Z",
+            "fill": "#100c29",
+            "stroke": "#63fbff",
+            "width": 2
+          },
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "path", "d": "M47 -49L79 -68L73 -43Z", "fill": "#ff47bc"},
+              {"type": "path", "d": "M37 53L61 42M48 57L62 50", "stroke": "#66faff"},
+              {"type": "path", "d": "M-3 -41L3 -48M8 -41L14 -48", "stroke": "#ffffff", "width": 2}
+            ]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

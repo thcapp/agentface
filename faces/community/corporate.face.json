@@ -9,7 +9,17 @@
   "geometry": {
     "head": {
       "shape": "rounded",
-      "artwork": "stationery",
+      "artwork": {
+        "mounts": {"top": -81, "bottom": 64},
+        "layers": [
+          {"type": "rect", "at": [-69, -77], "size": [148, 151], "corner": 8, "fill": "#203763", "stroke": "#201b36"},
+          {"type": "path", "d": "M-76 -88H37L71 -54V68H-76Z", "fill": "base", "stroke": "#201b36", "width": 4},
+          {"type": "path", "d": "M37 -88V-54H71", "fill": "#92ceff", "stroke": "#201b36", "width": 4},
+          {"type": "path", "d": "M-48 -61H8M-48 -49H-17", "stroke": "#92afce", "width": 5},
+          {"type": "path", "d": "M-46 68L-27 46L0 61L26 46L48 68", "fill": "#bedefc", "stroke": "#201b36"},
+          {"type": "path", "d": "M-14 57H14L8 72L15 88L0 97L-15 88L-8 72Z", "fill": "#ff6351", "stroke": "#201b36"}
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

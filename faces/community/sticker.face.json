@@ -11,7 +11,31 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "star",
+      "artwork": {
+        "mounts": {"top": -45, "bottom": 53},
+        "layers": [
+          {
+            "type": "path",
+            "d": "M-14 -79Q-2 -105 13 -78L34 -44L79 -38Q103 -34 85 -13L56 19L63 63Q66 88 42 77L0 56L-39 78Q-64 92 -61 65L-55 20L-86 -10Q-105 -30 -78 -36L-35 -43Z",
+            "fill": "#ffffff",
+            "stroke": "#ffffff",
+            "width": 12
+          },
+          {
+            "type": "path",
+            "d": "M-14 -79Q-2 -105 13 -78L34 -44L79 -38Q103 -34 85 -13L56 19L63 63Q66 88 42 77L0 56L-39 78Q-64 92 -61 65L-55 20L-86 -10Q-105 -30 -78 -36L-35 -43Z",
+            "fill": {"from": -81, "to": 83, "colors": ["#fff789", "base", "base", "#ff8d47"]},
+            "stroke": "#201b36",
+            "width": 4
+          },
+          {"type": "path", "d": "M-22 -48L-5 -77M-75 -25L-48 -29", "stroke": "#ffffff", "width": 5},
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [{"type": "ellipse", "at": [43, 12], "radius": [10, 6], "fill": "#ff7355"}]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

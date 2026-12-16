@@ -10,7 +10,41 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "frog",
+      "artwork": {
+        "mounts": {"top": -51, "bottom": 64},
+        "layers": [
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {
+                "type": "ellipse",
+                "at": [40, -31],
+                "radius": [36, 37],
+                "fill": "base",
+                "stroke": "#173b35",
+                "width": 4
+              }
+            ]
+          },
+          {"type": "ellipse", "at": [0, 9], "radius": [89, 61], "fill": "base", "stroke": "#173b35", "width": 4},
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "ellipse", "at": [40, -31], "radius": [34, 35], "fill": "base"},
+              {"type": "ellipse", "at": [40, -31], "radius": [26, 27], "fill": "#fffacf"},
+              {"type": "ellipse", "at": [65, 12], "radius": [11, 7], "fill": "#ff9583"}
+            ]
+          },
+          {"type": "ellipse", "at": [0, 38], "radius": [61, {"value": 29, "amplitude": 4}], "fill": "#eff896"},
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [{"type": "ellipse", "at": [6, -2], "radius": [2.5, 3], "fill": "#327048"}]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94
     },

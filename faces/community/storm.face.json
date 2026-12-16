@@ -10,7 +10,31 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "storm",
+      "artwork": {
+        "mounts": {"top": -66, "bottom": 29},
+        "layers": [
+          {
+            "type": "path",
+            "d": "M-56 30C-110 29 -107 -40 -59 -40C-47 -96 27 -98 41 -52Q73 -61 76 -30C109 -19 101 31 62 31Z",
+            "fill": {"from": -78, "to": 30, "colors": ["#ffffff", "base", "#96adfa"]},
+            "stroke": "#292654",
+            "width": 4
+          },
+          {
+            "type": "path",
+            "d": "M-8 37H22L6 59H20L-18 95L-8 69H-23Z",
+            "fill": "#ffda45",
+            "stroke": "#201b36",
+            "flash": {"color": "#ffffff", "above": 0.55}
+          },
+          {
+            "type": "group",
+            "mirror": true,
+            "move": [49, {"value": 53, "breathe": 9, "lookY": 3, "amplitude": -4}],
+            "layers": [{"type": "path", "d": "M0 -12Q-20 12 0 12Q20 12 0 -12", "fill": "#76dfff", "stroke": "#292654"}]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94
     },

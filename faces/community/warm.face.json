@@ -9,7 +9,60 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "sun",
+      "artwork": {
+        "mounts": {"top": -64, "bottom": 65},
+        "layers": [
+          {
+            "type": "group",
+            "rotate": {"lookX": 0.05},
+            "layers": [
+              {
+                "type": "group",
+                "repeat": 7,
+                "rotate": {"value": 0.4487989505128276, "index": 0.8975979010256552},
+                "layers": [
+                  {
+                    "type": "ellipse",
+                    "at": [0, -73],
+                    "radius": [13, {"value": 23, "amplitude": 3}],
+                    "fill": "#ffab42",
+                    "stroke": "#ba431f"
+                  },
+                  {
+                    "type": "group",
+                    "rotate": 0.4487989505128276,
+                    "layers": [
+                      {
+                        "type": "ellipse",
+                        "at": [0, -73],
+                        "radius": [13, {"value": 23, "amplitude": 3}],
+                        "fill": "#ff873f",
+                        "stroke": "#ba431f"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "ellipse",
+            "at": [0, 0],
+            "radius": [72, 72],
+            "fill": {"from": -67, "to": 73, "colors": ["#fff7b5", "base", "#ff993b"]},
+            "stroke": "#bb4721",
+            "width": 4
+          },
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "ellipse", "at": [46, 15], "radius": [14, 10], "fill": "#ff8258"},
+              {"type": "ellipse", "at": [42, 13], "radius": [3, 2], "fill": "#ffbc77"}
+            ]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

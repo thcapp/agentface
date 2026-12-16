@@ -9,7 +9,43 @@
   "geometry": {
     "head": {
       "shape": "rounded",
-      "artwork": "console",
+      "artwork": {
+        "mounts": {"top": -87, "bottom": 79},
+        "layers": [
+          {
+            "type": "rect",
+            "at": [-79, -90],
+            "size": [158, 186],
+            "corner": 22,
+            "fill": "#574054",
+            "stroke": "#201b36",
+            "width": 4
+          },
+          {
+            "type": "rect",
+            "at": [-79, -95],
+            "size": [158, 181],
+            "corner": 21,
+            "fill": "base",
+            "stroke": "#201b36",
+            "width": 4
+          },
+          {"type": "rect", "at": [-68, -80], "size": [136, 111], "corner": 13, "fill": "#453345", "stroke": "#201b36"},
+          {
+            "type": "rect",
+            "at": [-58, -70],
+            "size": [116, 88],
+            "corner": 5,
+            "fill": {"from": -70, "to": 18, "colors": ["#829354", "#d8ed80"]},
+            "stroke": "#201b36"
+          },
+          {"type": "rect", "at": [-63, 53], "size": [43, 13], "corner": 2, "fill": "#201b36"},
+          {"type": "rect", "at": [-48, 38], "size": [13, 43], "corner": 2, "fill": "#201b36"},
+          {"type": "ellipse", "at": [35, 64], "radius": [11, 11], "fill": "#f03665", "stroke": "#201b36"},
+          {"type": "ellipse", "at": [58, 49], "radius": [11, 11], "fill": "#f03665", "stroke": "#201b36"},
+          {"type": "path", "d": "M-9 73L10 68", "stroke": "#706377", "width": 6}
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

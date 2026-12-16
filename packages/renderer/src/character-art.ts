@@ -30,13 +30,22 @@ export const ART_SIGNALS = Object.keys(SIGNAL_RANGE) as ArtSignal[];
  */
 export type ArtNumber = number | ({ value?: number; index?: number } & Partial<Record<ArtSignal, number>>);
 export type ArtPair = [ArtNumber, ArtNumber];
-/** `"base"` is the pack's head fill. Gradients run vertically from y = `from` to y = `to`. */
-export type ArtPaint = string | { from: number; to: number; colors: string[] };
+/**
+ * `"base"` is the pack's head fill. A linear gradient runs vertically from y = `from` to
+ * y = `to`; a radial one spreads from the `focus` point to the circle. Colours are spaced
+ * evenly unless `stops` gives their positions from 0 to 1.
+ */
+export type ArtPaint =
+	| string
+	| { from: number; to: number; colors: string[]; stops?: number[] }
+	| { center: [number, number]; focus: [number, number]; radius: number; colors: string[]; stops?: number[] };
 
 interface ArtShape {
 	fill?: ArtPaint;
 	stroke?: string;
 	width?: number;
+	/** Replace the fill while the thinking/working pulse (0 to 1) is above a level. */
+	flash?: { color: string; above: number };
 }
 export type ArtLayer =
 	| (ArtShape & { type: "path"; d: string })
@@ -53,6 +62,8 @@ export type ArtLayer =
 			move?: ArtPair;
 			rotate?: ArtNumber;
 			scale?: ArtPair;
+			/** SVG path, in the group's own space, that its layers cannot paint outside. */
+			clip?: string;
 			layers: ArtLayer[];
 	  };
 
@@ -75,6 +86,7 @@ interface CompiledShape {
 	type: "path" | "ellipse" | "rect";
 	fill?: ArtPaint;
 	stroke?: string;
+	flash?: { color: string; above: number };
 	width: number;
 	d: string;
 	at: CompiledPair;
@@ -92,6 +104,8 @@ interface CompiledGroup {
 	move?: CompiledPair;
 	rotate?: CompiledNumber;
 	scale?: CompiledPair;
+	clip?: string;
+	clipPath?: Path2D;
 	layers: CompiledLayer[];
 }
 type CompiledLayer = CompiledShape | CompiledGroup;
@@ -183,19 +197,29 @@ function color(value: unknown, where: string): string {
 
 function paint(value: unknown, where: string): ArtPaint {
 	if (typeof value !== "object" || value === null) return color(value, where);
-	const source = record(value, where, ["from", "to", "colors"]);
-	const { colors } = source;
+	const radial = "center" in value;
+	const source = record(value, where, [...(radial ? ["center", "focus", "radius"] : ["from", "to"]), "colors", "stops"]);
+	const { colors, stops } = source;
 	if (!Array.isArray(colors) || colors.length < 2 || colors.length > LIMITS.colors) {
 		fail(`${where}.colors`, `must list 2 to ${LIMITS.colors} colours`);
 	}
-	return {
-		from: finite(source.from, `${where}.from`),
-		to: finite(source.to, `${where}.to`),
+	const ramp: { colors: string[]; stops?: number[] } = {
 		colors: colors.map((item, i) => color(item, `${where}.colors[${i}]`)),
+	};
+	if (stops !== undefined) {
+		if (!Array.isArray(stops) || stops.length !== colors.length) fail(`${where}.stops`, "must have one entry per colour");
+		ramp.stops = stops.map((item, i) => finite(item, `${where}.stops[${i}]`, i ? stops[i - 1] : 0, 1));
+	}
+	if (!radial) return { from: finite(source.from, `${where}.from`), to: finite(source.to, `${where}.to`), ...ramp };
+	return {
+		center: pair(source.center, `${where}.center`, finite),
+		focus: pair(source.focus, `${where}.focus`, finite),
+		radius: finite(source.radius, `${where}.radius`, 0.1),
+		...ramp,
 	};
 }
 
-const SHAPE_KEYS = ["type", "fill", "stroke", "width"];
+const SHAPE_KEYS = ["type", "fill", "stroke", "width", "flash"];
 
 /** Validate untrusted art and prepare it for drawing. Throws with the path of the first problem. */
 export function compileArt(input: unknown): CompiledArt {
@@ -222,7 +246,7 @@ export function compileArt(input: unknown): CompiledArt {
 		if (++layerCount > LIMITS.layers) fail(".layers", `has more than ${LIMITS.layers} layers`);
 		const type = (value as { type?: unknown } | null)?.type;
 		if (type === "group") {
-			const s = record(value, where, ["type", "mirror", "repeat", "move", "rotate", "scale", "layers"]);
+			const s = record(value, where, ["type", "mirror", "repeat", "move", "rotate", "scale", "clip", "layers"]);
 			if (s.mirror !== undefined && typeof s.mirror !== "boolean") fail(`${where}.mirror`, "must be true or false");
 			const mirror = s.mirror === true;
 			const repeat = s.repeat === undefined ? 1 : finite(s.repeat, `${where}.repeat`, 1, LIMITS.repeat);
@@ -236,6 +260,7 @@ export function compileArt(input: unknown): CompiledArt {
 				move: s.move === undefined ? undefined : pair(s.move, `${where}.move`, animated),
 				rotate: s.rotate === undefined ? undefined : animated(s.rotate, `${where}.rotate`),
 				scale: s.scale === undefined ? undefined : pair(s.scale, `${where}.scale`, animated),
+				clip: s.clip === undefined ? undefined : pathData(s.clip, `${where}.clip`),
 				layers: compileLayers(s.layers, `${where}.layers`, depth + 1, total, repeat > 1 ? repeat : indexes),
 			};
 		}
@@ -245,11 +270,18 @@ export function compileArt(input: unknown): CompiledArt {
 		const own = { path: ["d"], ellipse: ["at", "radius", "angle"], rect: ["at", "size", "corner"] }[type];
 		const s = record(value, where, [...SHAPE_KEYS, ...own]);
 		if (s.fill === undefined && s.stroke === undefined) fail(where, "needs a fill or a stroke");
+		let flash: CompiledShape["flash"];
+		if (s.flash !== undefined) {
+			const f = record(s.flash, `${where}.flash`, ["color", "above"]);
+			flash = { color: color(f.color, `${where}.flash.color`), above: finite(f.above, `${where}.flash.above`, 0, 1) };
+			if (s.fill === undefined) fail(`${where}.flash`, "needs a fill to replace");
+		}
 		spend(copies * (Number(s.fill !== undefined) + Number(s.stroke !== undefined)));
 		const shape: CompiledShape = {
 			type,
 			fill: s.fill === undefined ? undefined : paint(s.fill, `${where}.fill`),
 			stroke: s.stroke === undefined ? undefined : color(s.stroke, `${where}.stroke`),
+			flash,
 			width: s.width === undefined ? 3 : finite(s.width, `${where}.width`, 0.1, LIMITS.width),
 			d: "",
 			at: [0, 0],
@@ -319,14 +351,18 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: CompiledShape, base: st
 			shape.path.roundRect(shape.at[0] as number, shape.at[1] as number, shape.size[0], shape.size[1], shape.corner);
 		}
 	}
-	const { path, fill, stroke } = shape;
+	const { path, stroke, flash } = shape;
+	const fill = flash && current.pulse > flash.above ? flash.color : shape.fill;
 	if (fill !== undefined) {
 		if (typeof fill === "string") ctx.fillStyle = fill === "base" ? base : fill;
 		else {
 			if (!shape.gradient) {
-				shape.gradient = ctx.createLinearGradient(0, fill.from, 0, fill.to);
+				shape.gradient =
+					"center" in fill
+						? ctx.createRadialGradient(...fill.focus, 0, ...fill.center, fill.radius)
+						: ctx.createLinearGradient(0, fill.from, 0, fill.to);
 				for (const [i, stop] of fill.colors.entries()) {
-					shape.gradient.addColorStop(i / (fill.colors.length - 1), stop === "base" ? base : stop);
+					shape.gradient.addColorStop(fill.stops?.[i] ?? i / (fill.colors.length - 1), stop === "base" ? base : stop);
 				}
 			}
 			ctx.fillStyle = shape.gradient;
@@ -356,6 +392,10 @@ function drawLayers(ctx: CanvasRenderingContext2D, layers: CompiledLayer[], base
 				if (layer.move) ctx.translate(read(layer.move[0], current, at), read(layer.move[1], current, at));
 				if (layer.rotate !== undefined) ctx.rotate(read(layer.rotate, current, at));
 				if (layer.scale) ctx.scale(read(layer.scale[0], current, at), read(layer.scale[1], current, at));
+				if (layer.clip) {
+					layer.clipPath ??= new Path2D(layer.clip);
+					ctx.clip(layer.clipPath);
+				}
 				drawLayers(ctx, layer.layers, base, current, at);
 				ctx.restore();
 			}

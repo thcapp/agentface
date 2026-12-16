@@ -10,7 +10,39 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "peach",
+      "artwork": {
+        "mounts": {"top": -48, "bottom": 77},
+        "layers": [
+          {"type": "path", "d": "M0 -42Q-1 -76 16 -89", "stroke": "#703429", "width": 6},
+          {
+            "type": "group",
+            "move": [0, -51],
+            "rotate": {"lookY": 0.06, "amplitude": -0.08},
+            "layers": [
+              {"type": "path", "d": "M0 0Q-41 8 -67 -38Q-8 -54 0 0", "fill": "#60ac52", "stroke": "#2e553d"},
+              {"type": "path", "d": "M-47 -30L-12 -9", "stroke": "#bfe874"}
+            ]
+          },
+          {
+            "type": "path",
+            "d": "M0 -44C58 -84 101 -20 74 31Q53 72 0 87Q-52 72 -74 31C-101 -20 -58 -84 0 -44",
+            "fill": {"from": -55, "to": 87, "colors": ["#ffdc8e", "base", "#f14d69"]},
+            "stroke": "#8e3044",
+            "width": 4
+          },
+          {"type": "path", "d": "M0 -44Q11 -34 11 -20", "stroke": "#ef705d", "width": 4},
+          {"type": "ellipse", "at": [-47, -29], "radius": [12, 6], "angle": -0.55, "fill": "#fff3bf"},
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "ellipse", "at": [50, 28], "radius": [14, 9], "fill": "#ff6373"},
+              {"type": "ellipse", "at": [46, 26], "radius": [2, 2], "fill": "#fff6dc"},
+              {"type": "ellipse", "at": [54, 29], "radius": [2, 2], "fill": "#fff6dc"}
+            ]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94
     },

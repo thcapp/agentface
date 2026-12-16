@@ -9,7 +9,24 @@
   "geometry": {
     "head": {
       "shape": "rounded",
-      "artwork": "terminal",
+      "artwork": {
+        "mounts": {"top": -73, "bottom": 69},
+        "screen": true,
+        "layers": [
+          {"type": "rect", "at": [-92, -76], "size": [184, 152], "corner": 13, "fill": "base", "stroke": "#92ffc8"},
+          {"type": "path", "d": "M-92 -49H92", "stroke": "#92ffc8", "width": 2},
+          {"type": "ellipse", "at": [-77, -62], "radius": [3, 3], "fill": "#92ffc8"},
+          {"type": "ellipse", "at": [-64, -62], "radius": [3, 3], "fill": "#92ffc8"},
+          {"type": "ellipse", "at": [-51, -62], "radius": [3, 3], "fill": "#92ffc8"},
+          {"type": "path", "d": "M-76 47L-67 54L-76 61M-60 61H-45", "stroke": "#92ffc8", "width": 4},
+          {
+            "type": "group",
+            "repeat": 23,
+            "move": [0, {"index": 5}],
+            "layers": [{"type": "rect", "at": [-88, -43], "size": [176, 1], "fill": "#6affe219"}]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

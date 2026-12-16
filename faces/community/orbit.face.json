@@ -10,7 +10,52 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "orbit",
+      "artwork": {
+        "mounts": {"top": -59, "bottom": 60},
+        "layers": [
+          {
+            "type": "group",
+            "rotate": {"value": -0.29, "lookY": 0.055},
+            "layers": [
+              {"type": "path", "d": "M-90 0A90 44 0 0 1 90 0", "stroke": "#ff875c", "width": 10},
+              {"type": "path", "d": "M-90 0A90 44 0 0 1 90 0", "stroke": "#ffe5a6", "width": 5},
+              {"type": "path", "d": "M-98 0A98 44 0 0 1 98 0", "stroke": "#fff6d9", "width": 2}
+            ]
+          },
+          {
+            "type": "ellipse",
+            "at": [0, 0],
+            "radius": [66, 66],
+            "fill": {"from": -63, "to": 68, "colors": ["#fff5c9", "base", "#ee536a"]},
+            "stroke": "#5e235d"
+          },
+          {
+            "type": "group",
+            "clip": "M66 0A66 66 0 0 1 -66 0A66 66 0 0 1 66 0Z",
+            "layers": [
+              {
+                "type": "group",
+                "rotate": {"value": -0.29, "lookY": 0.055},
+                "layers": [
+                  {"type": "path", "d": "M-66 -43Q0 -31 66 -43M-60 51H60", "stroke": "#e77862", "width": 8},
+                  {"type": "path", "d": "M-66 -34Q0 -22 66 -34", "stroke": "#fff6dc"}
+                ]
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "rotate": {"value": -0.29, "lookY": 0.055},
+            "layers": [
+              {"type": "path", "d": "M90 0A90 44 0 0 1 -90 0", "stroke": "#ff875c", "width": 10},
+              {"type": "path", "d": "M90 0A90 44 0 0 1 -90 0", "stroke": "#ffe5a6", "width": 5},
+              {"type": "path", "d": "M98 0A98 44 0 0 1 -98 0", "stroke": "#fff6d9", "width": 2}
+            ]
+          },
+          {"type": "ellipse", "at": [68, {"value": -67, "breathe": 5}], "radius": [10, 10], "fill": "#99e3ff"},
+          {"type": "path", "d": "M-79 -41V-57M-87 -49H-71M61 57V69M55 63H67", "stroke": "#fff6dc"}
+        ]
+      },
       "width": 0.94,
       "height": 0.94
     },

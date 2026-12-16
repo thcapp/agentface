@@ -10,7 +10,21 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "beacon",
+      "artwork": {
+        "mounts": {"top": -81, "bottom": 86},
+        "layers": [
+          {"type": "ellipse", "at": [0, 0], "radius": [96, 96], "fill": "#201b36"},
+          {"type": "ellipse", "at": [0, 0], "radius": [88, 88], "fill": "base"},
+          {"type": "ellipse", "at": [0, 0], "radius": [74, 74], "fill": "#ffffff", "stroke": "#201b36", "width": 4},
+          {
+            "type": "group",
+            "repeat": 12,
+            "rotate": {"value": 0.5235987755982988, "index": 0.5235987755982988},
+            "layers": [{"type": "rect", "at": [-3, -89], "size": [6, 13], "corner": 1, "fill": "#201b36"}]
+          },
+          {"type": "path", "d": "M-9 -59L0 -72L9 -59Z", "fill": "#201b36"}
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0
