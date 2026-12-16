@@ -1,8 +1,13 @@
-export { WEARABLES, OUTFITS, dressFace, validatePack } from "@openface/renderer";
+export {
+	ACCESSORY_LAYERS, BODY_ARM_STYLES, BODY_SHAPES, BROW_RENDERERS, DECORATION_TYPES,
+	DEFAULT_EMOTION_COLORS, DEFAULT_STATE_COLORS, EMOTIONS, EYE_STYLES, EYELASH_STYLES,
+	EYELID_RENDERERS, HEAD_SHAPES, MOUTH_RENDERERS, MOUTH_STYLES, NOSE_STYLES, OUTFITS,
+	PUPIL_SHAPES, SPECULAR_SHAPES, STATES, WEARABLES, dressFace, validatePack,
+} from "@openface/renderer";
 export { OpenFaceElement } from "./element.js";
 
 // Re-export useful types from renderer
-export type { FaceDefinition, FaceState, FaceEmotion, StateUpdate, StyleVariant } from "@openface/renderer";
+export type { CharacterArt, FaceDefinition, FaceState, FaceEmotion, StateUpdate, StyleVariant } from "@openface/renderer";
 export const OPEN_FACE_BUILD = "2026-12-16-character-art";
 
 // Register the custom element
