@@ -270,6 +270,15 @@
       "description": "A tangerine tabletop TV with tuning knobs that track your gaze.",
       "tags": ["retro", "mechanical"],
       "file": "television.face.json"
+    },
+    {
+      "id": "cactus",
+      "name": "Prickles",
+      "author": "Open Face",
+      "authorType": "team",
+      "description": "A cheerful potted cactus whose flower follows your gaze.",
+      "tags": ["nature", "cozy"],
+      "file": "cactus.face.json"
     }
   ]
 }

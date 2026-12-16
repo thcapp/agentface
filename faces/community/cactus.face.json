@@ -1,0 +1,189 @@
+{
+  "$type": "face",
+  "$version": "1.0.0",
+  "meta": {
+    "name": "Prickles",
+    "author": "Open Face",
+    "license": "MIT",
+    "description": "A cheerful potted cactus whose flower follows your gaze."
+  },
+  "geometry": {
+    "head": {
+      "shape": "oval",
+      "artwork": {
+        "mounts": {"top": -62, "bottom": 62},
+        "layers": [
+          {
+            "type": "group",
+            "move": [-50, 10],
+            "rotate": {"value": 0.02, "breathe": 0.07, "amplitude": 0.16, "lookY": -0.04},
+            "layers": [
+              {
+                "type": "path",
+                "d": "M0 13C-26 16 -38 4 -37 -18C-37 -35 -14 -35 -14 -18C-14 -10 -10 -9 0 -9Z",
+                "fill": {"from": -32, "to": 14, "colors": ["#b5e48c", "base"]},
+                "stroke": "#17402f",
+                "width": 4
+              },
+              {"type": "path", "d": "M-26 -20V-11M-19 1L-12 4", "stroke": "#fff3c4", "width": 3}
+            ]
+          },
+          {
+            "type": "group",
+            "move": [50, -6],
+            "rotate": {"value": -0.02, "breathe": -0.07, "amplitude": -0.16, "lookY": 0.04},
+            "layers": [
+              {
+                "type": "path",
+                "d": "M0 13C28 16 41 2 40 -26C40 -44 16 -44 16 -26C16 -12 11 -9 0 -9Z",
+                "fill": {"from": -40, "to": 14, "colors": ["#b5e48c", "base"]},
+                "stroke": "#17402f",
+                "width": 4
+              },
+              {"type": "path", "d": "M28 -28V-19M21 1L14 4", "stroke": "#fff3c4", "width": 3}
+            ]
+          },
+          {
+            "type": "path",
+            "d": "M0 -70C40 -70 57 -42 57 -6V66H-57V-6C-57 -42 -40 -70 0 -70Z",
+            "fill": {"from": -70, "to": 66, "colors": ["#c3ec8f", "base", "#2c8a5b"]},
+            "stroke": "#17402f",
+            "width": 4
+          },
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "path", "d": "M33 -52Q46 -34 47 -10", "stroke": "#3f9f63", "width": 3},
+              {
+                "type": "path",
+                "d": "M16 -55L19 -48M35 -33L41 -30M46 24L40 27M44 42L38 43",
+                "stroke": "#fff3c4",
+                "width": 3
+              }
+            ]
+          },
+          {"type": "path", "d": "M-45 -26Q-42 -40 -34 -48", "stroke": "#efffd0", "width": 5},
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "ellipse", "at": [41, 24], "radius": [10, 6], "fill": "#ff8f8a"},
+              {"type": "ellipse", "at": [38, 22], "radius": [2, 1.5], "fill": "#ffe3d6"}
+            ]
+          },
+          {
+            "type": "group",
+            "move": [14, -70],
+            "rotate": {"value": 0.2, "lookX": 0.35, "breathe": 0.08},
+            "scale": [{"value": 0.94, "breathe": 0.05, "amplitude": 0.16}, {"value": 0.94, "breathe": 0.05, "amplitude": 0.16}],
+            "layers": [
+              {
+                "type": "group",
+                "repeat": 5,
+                "rotate": {"index": 1.256637},
+                "layers": [
+                  {
+                    "type": "ellipse",
+                    "at": [0, -13],
+                    "radius": [7.5, 12],
+                    "fill": "#ff5f9e",
+                    "stroke": "#8f1f55",
+                    "width": 2.5
+                  }
+                ]
+              },
+              {
+                "type": "ellipse",
+                "at": [0, 0],
+                "radius": [7, 7],
+                "fill": "#ffd24d",
+                "stroke": "#8f1f55",
+                "width": 2.5
+              }
+            ]
+          },
+          {
+            "type": "path",
+            "d": "M-60 64H60L49 97Q48 100 44 100H-44Q-48 100 -49 97Z",
+            "fill": {"from": 60, "to": 100, "colors": ["#e27a4a", "#a8442b"]},
+            "stroke": "#57231d",
+            "width": 4
+          },
+          {
+            "type": "rect",
+            "at": [-68, 50],
+            "size": [136, 19],
+            "corner": 6,
+            "fill": {"from": 50, "to": 69, "colors": ["#ffa873", "#d9683f"]},
+            "stroke": "#57231d",
+            "width": 4
+          },
+          {"type": "path", "d": "M-56 56H-30", "stroke": "#ffd2ae", "width": 3}
+        ]
+      },
+      "width": 0.9,
+      "height": 0.94
+    },
+    "eyes": {
+      "style": "oval",
+      "baseWidth": 0.034,
+      "baseHeight": 0.088,
+      "spacing": 0.108,
+      "verticalPosition": -0.045,
+      "constraints": {"scaleMin": 0.76, "scaleMax": 1.22},
+      "specular": {"enabled": true, "shape": "circle", "size": 0.245, "shiftX": 0.34, "shiftY": 0.3, "lookFollow": 0.08},
+      "pupil": {"enabled": false, "color": "#251436", "size": 0.54, "lookFollow": 0.93}
+    },
+    "mouth": {
+      "style": "curve",
+      "width": 0.1,
+      "verticalPosition": 0.085,
+      "renderer": "line",
+      "rendererByState": {"alert": "fill", "speaking": "fill", "reacting": "fill"},
+      "rendererByEmotion": {"surprised": "fill", "excited": "fill", "happy": "fill"},
+      "constraints": {"openMax": 0.43}
+    },
+    "brows": {"enabled": false, "renderer": "none"},
+    "blush": {"enabled": false}
+  },
+  "palette": {
+    "states": {
+      "idle": "#F2C879",
+      "thinking": "#E5C58F",
+      "speaking": "#F5BE7C",
+      "listening": "#E8CF8A",
+      "reacting": "#F7B978",
+      "puzzled": "#DDBE93",
+      "alert": "#F0A07A",
+      "working": "#DFC98C",
+      "sleeping": "#8FA0CC",
+      "waiting": "#E9CB90",
+      "loading": "#E3C796"
+    },
+    "head": {"fill": "#58B368"},
+    "feature": "#17302B",
+    "specular": "#FFFFFF",
+    "emotionColorBlend": 0.14
+  },
+  "animation": {
+    "breathY": 0.009,
+    "headSway": 0.008,
+    "blinkInterval": [2, 4.5],
+    "doubleBlink": 0.09000000000000001,
+    "lerp": {"mouth": 0.39, "lookAt": 0.13}
+  },
+  "personality": {
+    "energy": 0.5,
+    "warmth": 0.85,
+    "playfulness": 0.62,
+    "stability": 0.6,
+    "expressiveness": 0.8
+  },
+  "states": {
+    "idle": {"happiness": 0.34, "mouth": 0.1},
+    "listening": {"tilt": -0.036},
+    "thinking": {"tilt": 0.042},
+    "reacting": {"tilt": 0.022500000000000003}
+  }
+}

@@ -123,6 +123,10 @@
 		"draws": 32,
 		"gradients": 0
 	},
+	"cactus": {
+		"draws": 42,
+		"gradients": 0
+	},
 	"default--court": {
 		"draws": 35,
 		"gradients": 0

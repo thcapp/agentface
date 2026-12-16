@@ -309,8 +309,8 @@
           }
         },
         "alert": {
-          "restAngle": 70,
-          "restCurve": 0.5459999999999999,
+          "restAngle": 55,
+          "restCurve": 0.4,
           "tipCurl": 0.36,
           "physics": {
             "gravity": 0,
