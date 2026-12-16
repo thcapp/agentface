@@ -5,79 +5,110 @@
 // - TTS server owns audio delivery (chunks via /api/audio)
 // - Viewer owns amplitude (extracted from audio waveform client-side)
 //
-// Install: cp -r packages/plugin ~/.openclaw/plugins/openface
+// Install: see README.md. The built folder bundles @openface/filter.
 
 import { cleanForDisplay, detectFromText, blendEmotions, summarizeToolCall } from "@openface/filter";
 
 const DEFAULT_FACE_URL = "http://localhost:9999";
 const DEFAULT_TTS_URL = "http://localhost:9200";
 const PUSH_TIMEOUT_MS = 2500;
-const PUSH_RETRIES = 1;
 const STATE_PUSH_DEBOUNCE_MS = 5;
+/** Servers return a quiet face to idle after 30 seconds, so refresh during long work. */
+const WORK_REFRESH_MS = 20_000;
+const WORK_REFRESH_LIMIT_MS = 30 * 60_000;
 
-interface SpeakResponse {
-	ok?: boolean;
-	seq?: number;
-}
+type Payload = Record<string, unknown>;
 
-async function postJson(
-	url: string,
-	headers: Record<string, string>,
-	body: Record<string, unknown>,
-	retries = PUSH_RETRIES,
-): Promise<Record<string, unknown> | null> {
-	let attempt = 0;
-	while (attempt <= retries) {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), PUSH_TIMEOUT_MS);
-		try {
-			const res = await fetch(url, {
-				method: "POST",
-				headers,
-				body: JSON.stringify(body),
-				signal: controller.signal,
-			});
-			if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-			return await res.json() as Record<string, unknown>;
-		} catch {
-			if (attempt >= retries) return null;
-			await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
-		} finally {
-			clearTimeout(timer);
-		}
-		attempt++;
+/** One POST. "retry": not handled yet. "refused": handled and rejected. null: no answer in time. */
+async function postJson(url: string, headers: Record<string, string>, body: Payload): Promise<Payload | "retry" | "refused" | null> {
+	try {
+		const res = await fetch(url, {
+			method: "POST",
+			headers,
+			body: JSON.stringify(body),
+			signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
+		});
+		if (res.status === 429 || res.status === 503) return "retry";
+		return res.ok ? await res.json() as Payload : "refused";
+	} catch (error) {
+		// After a timeout the request may already have been handled.
+		return error instanceof Error && error.name === "TimeoutError" ? null : "retry";
 	}
-	return null;
 }
 
-// Non-blocking push adapter with bounded retry/timeout.
+async function postWithRetry(url: string, headers: Record<string, string>, body: Payload, stillWanted: () => boolean): Promise<Payload | null> {
+	const first = await postJson(url, headers, body);
+	if (first === "refused") return null;
+	if (first !== "retry") return first;
+	await new Promise((resolve) => setTimeout(resolve, 150));
+	if (!stillWanted()) return null;
+	const second = await postJson(url, headers, body);
+	return typeof second === "string" ? null : second;
+}
+
+/**
+ * Sends one request at a time, in order. Only the newest waiting state is kept,
+ * so a slow or retried update can never land on top of a later one.
+ */
 function createPusher(faceUrl: string, apiKey: string) {
 	const headers: Record<string, string> = { "Content-Type": "application/json" };
 	if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+	let waiting: Payload | null = null;
+	let tail: Promise<unknown> | null = null;
+
+	const enqueue = <T>(job: () => Promise<T>): Promise<T> => {
+		const result = tail ? tail.then(job) : job();
+		const settled: Promise<unknown> = result.catch(() => {}).then(() => {
+			if (tail === settled) tail = null;
+		});
+		tail = settled;
+		return result;
+	};
 
 	return {
-		state(data: Record<string, unknown>) {
-			void postJson(`${faceUrl}/api/state`, headers, data);
+		state(data: Payload) {
+			const alreadyQueued = waiting !== null;
+			waiting = data;
+			if (alreadyQueued) return;
+			void enqueue(async () => {
+				const next = waiting;
+				waiting = null;
+				if (next) await postWithRetry(`${faceUrl}/api/state`, headers, next, () => waiting === null);
+			});
 		},
-		async speak(data: Record<string, unknown>): Promise<SpeakResponse | null> {
-			const result = await postJson(`${faceUrl}/api/speak`, headers, data);
-			return result as SpeakResponse | null;
+		speak(data: Payload, stillWanted: () => boolean): Promise<Payload | null> {
+			waiting = null;
+			return enqueue(async () => stillWanted() ? postWithRetry(`${faceUrl}/api/speak`, headers, data, stillWanted) : null);
 		},
 	};
 }
 
-// Skip system/cron/operational messages
-function isSystemMessage(text: string): boolean {
-	if (!text || text.length < 5) return true;
-	const t = text.toLowerCase();
-	if (/token synced|token refreshed|cron|heartbeat|health check/i.test(t)) return true;
-	if (/^\s*ok\s*$/i.test(t)) return true;
-	if (/^\s*\{\s*"(name|type|tool_use_id)"\s*:/.test(text)) return true;
-	if (/\.sync-state|discord\/\.|memory_get|message_list/i.test(t)) return true;
-	if (/no errors|ran cleanly|executed successfully|exit code/i.test(t)) return true;
-	if (/^\s*(done|success|completed|finished|saved|updated|synced|sent|deleted|created)\.?\s*$/i.test(t)) return true;
-	return false;
+/** Only hand the face key to a TTS server on this machine or over an encrypted connection. */
+function mayReceiveKey(url: string): boolean {
+	try {
+		const { protocol, hostname } = new URL(url);
+		return protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+	} catch {
+		return false;
+	}
 }
+
+/** Text that is never a reply, whoever started the turn. */
+function isMachineText(text: string): boolean {
+	return !text
+		|| /^(HEARTBEAT_OK|NO_REPLY)\W*$/.test(text)
+		|| /^\s*\{\s*"(name|type|tool_use_id)"\s*:/.test(text);
+}
+
+/** Short operational output. Only applied when nothing shows that a person is waiting for the reply. */
+function isOperationalText(text: string): boolean {
+	if (text.length > 80) return false;
+	return /^\s*(ok|done|success|completed|finished|saved|updated|synced|sent|deleted|created)\.?\s*$/i.test(text)
+		|| /token synced|token refreshed|\bcron\b|heartbeat|health check|\.sync-state|discord\/\.|memory_get|message_list/i.test(text)
+		|| /no errors|ran cleanly|executed successfully|exit code/i.test(text);
+}
+
+const BACKGROUND_TRIGGERS = new Set(["cron", "heartbeat", "memory"]);
 
 // Always-suppress tools — internal ops that shouldn't show on face
 const SUPPRESS_TOOLS = new Set([
@@ -119,6 +150,40 @@ const plugin = {
 		const push = createPusher(faceUrl, apiKey);
 		let suppressedToolActive = false;
 		let lastPushKey = "";
+		// Every new turn invalidates timers and replies left over from the previous one.
+		let turn = 0;
+		let userIsWaiting = false;
+		let idleTimer: ReturnType<typeof setTimeout> | null = null;
+		let refreshTimer: ReturnType<typeof setInterval> | null = null;
+
+		function stopTimers() {
+			if (idleTimer) clearTimeout(idleTimer);
+			if (refreshTimer) clearInterval(refreshTimer);
+			idleTimer = null;
+			refreshTimer = null;
+		}
+
+		function beginTurn() {
+			turn++;
+			stopTimers();
+		}
+
+		/** Keep a long thinking or working stretch from timing out on the server. */
+		function keepWorking() {
+			if (refreshTimer) return;
+			const startedAt = Date.now();
+			refreshTimer = setInterval(() => {
+				if (Date.now() - startedAt > WORK_REFRESH_LIMIT_MS) return stopTimers();
+				if (lastPushKey) push.state(JSON.parse(lastPushKey));
+			}, WORK_REFRESH_MS);
+			refreshTimer.unref?.();
+		}
+
+		function goIdle(emotion = "neutral") {
+			lastPushKey = "";
+			pushState("idle", { emotion }, true);
+		}
+
 		let pendingStatePayload: Record<string, unknown> | null = null;
 		let pendingStateTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -156,6 +221,8 @@ const plugin = {
 
 		// ── User sends message → listening ──
 		api.on("message_received", async (event: any) => {
+			beginTurn();
+			userIsWaiting = true;
 			let userText = "";
 			try {
 				const content = event?.content || event?.message?.content || event?.text || "";
@@ -170,7 +237,11 @@ const plugin = {
 		});
 
 		// ── Agent starts processing → thinking ──
-		api.on("before_agent_start", async () => {
+		api.on("before_agent_start", async (_event: any, ctx: any) => {
+			beginTurn();
+			if (BACKGROUND_TRIGGERS.has(ctx?.trigger)) userIsWaiting = false;
+			else if (ctx?.trigger === "user") userIsWaiting = true;
+			keepWorking();
 			pushState("thinking", { detail: "Processing request..." });
 		});
 
@@ -199,7 +270,12 @@ const plugin = {
 		});
 
 		// ── Agent done — single authority for speaking transition ──
-		api.on("agent_end", async (event: any) => {
+		api.on("agent_end", async (event: any, ctx: any) => {
+			stopTimers();
+			const thisTurn = turn;
+			const current = () => turn === thisTurn;
+			const toPerson = userIsWaiting && !BACKGROUND_TRIGGERS.has(ctx?.trigger);
+			userIsWaiting = false;
 			let rawContent = "";
 			try {
 				const messages = event?.messages || [];
@@ -219,59 +295,63 @@ const plugin = {
 
 			if (!rawContent) rawContent = event?.response || event?.content || event?.output || "";
 			const content = cleanForDisplay(typeof rawContent === "string" ? rawContent : "");
-			const signals = detectFromText(content);
-			const blended = blendEmotions(signals);
 
-			if (isSystemMessage(content)) {
-				lastPushKey = "";
-				pushState("idle", { emotion: "neutral" }, true);
+			if (isMachineText(content) || BACKGROUND_TRIGGERS.has(ctx?.trigger) || (!toPerson && isOperationalText(content))) {
+				goIdle();
 				return;
 			}
 
-			if (content.length <= 3) return;
+			const blended = blendEmotions(detectFromText(content));
+			const speakable = content
+				.replace(/```[\s\S]*?```/g, "")
+				.replace(/\s+/g, " ")
+				.trim()
+				.slice(0, 500);
+			// Only promise audio when there is something for the TTS server to say.
+			const expectAudio = ttsEnabled && /[\p{L}\p{N}]/u.test(speakable);
 
-			const displayText = content.replace(/```[\s\S]*?```/g, "[code]");
+			if (pendingStateTimer) clearTimeout(pendingStateTimer);
+			pendingStateTimer = null;
+			pendingStatePayload = null;
+			lastPushKey = "";
 			const speakRes = await push.speak({
-				text: displayText,
-				// Only claim audio is coming when a TTS provider will actually send it.
-				expectAudio: ttsEnabled,
+				text: content.replace(/```[\s\S]*?```/g, "[code]"),
+				expectAudio,
 				emotion: blended.emotion,
 				intensity: blended.intensity,
 				...(blended.emotionSecondary && { emotionSecondary: blended.emotionSecondary, emotionBlend: blended.emotionBlend }),
-			});
+			}, current);
 
+			// A newer turn owns the face now.
+			if (!current()) return;
 			if (!speakRes?.ok) {
-				lastPushKey = "";
-				pushState("idle", { emotion: "neutral" }, true);
+				goIdle();
 				return;
 			}
 
-			// Fire TTS if enabled (audio chunks should preserve the same seq)
-			if (ttsEnabled) {
-				const speakable = content
-					.replace(/```[\s\S]*?```/g, "")
-					.replace(/\n/g, " ")
-					.replace(/\s+/g, " ")
-					.trim()
-					.slice(0, 500);
-				if (speakable.length >= 3) {
-					const ttsPayload: Record<string, unknown> = {
-						text: speakable,
-						seq: speakRes.seq ?? null,
-						faceUrl,
-					};
-					if (apiKey) ttsPayload.faceApiKey = apiKey;
-					void postJson(`${ttsUrl}/tts/speak`, { "Content-Type": "application/json" }, ttsPayload, 0);
-				}
-				// Do NOT push idle — viewer transitions after audio completion.
-			} else {
-				setTimeout(() => pushState("idle", { emotion: blended.emotion }), 5000);
+			if (expectAudio) {
+				// Audio chunks must carry the sequence this reply was given.
+				const tts = await postJson(`${ttsUrl}/tts/speak`, { "Content-Type": "application/json" }, {
+					text: speakable,
+					seq: speakRes.seq ?? null,
+					faceUrl,
+					...(apiKey && mayReceiveKey(ttsUrl) && { faceApiKey: apiKey }),
+				});
+				// A slow server may still be speaking. Only a clear refusal ends the turn here;
+				// otherwise the viewer leaves the speaking state when the audio is done.
+				if (typeof tts !== "string" || !current()) return;
 			}
+			idleTimer = setTimeout(() => {
+				if (current()) goIdle(blended.emotion);
+			}, 5000);
+			idleTimer.unref?.();
 		});
 
 		// ── Session lifecycle ──
 		api.on("session_start", async () => { pushState("idle", { emotion: "happy" }); });
 		api.on("session_end", async () => {
+			beginTurn();
+			userIsWaiting = false;
 			if (pendingStateTimer) clearTimeout(pendingStateTimer);
 			pendingStateTimer = null;
 			pendingStatePayload = null;

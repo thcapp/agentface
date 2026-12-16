@@ -99,12 +99,12 @@ Blend emotions: `{ "emotion": "happy", "emotionSecondary": "surprised", "emotion
 import { OpenFaceClient } from "@openface/client";
 const face = new OpenFaceClient("http://127.0.0.1:9999");
 await face.setState({ state: "thinking", emotion: "determined" });
-await face.speaking("Hello!");
+await face.speak("Hello!");
 ```
 
 **Filter** — normalizes raw AI output into clean state updates. Provider extractors for Claude, OpenAI, Gemini, Ollama.
 
-**OpenClaw Plugin** — `cp -r packages/plugin ~/.openclaw/plugins/openface`
+**OpenClaw Plugin** — `bun run build:plugin && cp -r packages/plugin/dist ~/.openclaw/plugins/openface` ([details](packages/plugin/README.md))
 
 ## Audio Pipeline
 
