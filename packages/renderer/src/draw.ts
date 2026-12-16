@@ -1,5 +1,5 @@
 import { drawWearable, wearableFrame } from "./wearables.js";
-import { drawArtwork, drawExpressiveMouth } from "./artwork.js";
+import { drawExpressiveMouth } from "./expressive-mouth.js";
 import { drawArt } from "./character-art.js";
 import { dlerp, hexToRGB, rgbToHex, softLimit } from "./math.js";
 import {
@@ -381,12 +381,11 @@ function drawHeadLayer(
 	const hw = Math.max(1, unit * geom.headW);
 	const hh = Math.max(1, unit * geom.headH);
 	const hy = cy + unit * geom.headY + breathY;
-	if (geom.headArt || geom.headArtwork !== "none") {
+	if (geom.headArt) {
 		ctx.save();
 		ctx.translate(cx, hy);
 		ctx.scale(hw / 200, hh / 200);
-		if (geom.headArt) drawArt(ctx, geom.headArt, fillColor, current);
-		else drawArtwork(ctx, geom.headArtwork, fillColor, current);
+		drawArt(ctx, geom.headArt, fillColor, current);
 		ctx.restore();
 		return;
 	}

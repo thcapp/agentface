@@ -1,5 +1,5 @@
 import { compileArt } from "./character-art.js";
-import { HEAD_ARTWORK, WEARABLES } from "./types.js";
+import { WEARABLES } from "./types.js";
 import type {
 	AccessoryDefinition,
 	AccessoryEmotionOverrideMap,
@@ -359,7 +359,6 @@ function normalizePerEyeOverride(raw: unknown): PerEyeOverride {
 export function createDefaultGeometry(): FaceGeometry {
 	return {
 		headShape: "fullscreen",
-		headArtwork: "none",
 		headArt: null,
 		headW: 0.82,
 		headH: 0.82,
@@ -547,8 +546,7 @@ export function applyFaceDefinition(
 	if (g.shape !== undefined) geom.headShape = normalizeHeadShape(String(g.shape));
 	if (headRecord && typeof headRecord === "object") {
 		const head = headRecord as Record<string, unknown>;
-		if (typeof head.artwork === "object" && head.artwork !== null) geom.headArt = compileArt(head.artwork);
-		else geom.headArtwork = HEAD_ARTWORK.find(name => name === head.artwork) ?? "none";
+		if (head.artwork && head.artwork !== "none") geom.headArt = compileArt(head.artwork);
 		if (head.shape !== undefined) geom.headShape = normalizeHeadShape(String(head.shape));
 		if (typeof head.width === "number") geom.headW = head.width;
 		if (typeof head.height === "number") geom.headH = head.height;

@@ -447,7 +447,6 @@ describe("applyFaceDefinition", () => {
 		expect(geom.blushAlpha).toBe(0);
 		applyFaceDefinition(classicDef, geom, stateColors, emotionColors);
 		expect(geom.headArt).toBeNull();
-		expect(geom.headArtwork).toBe("none");
 		expect(geom.mouthStyle).toBe("storybook");
 		const classicStateMap = { ...(geom.mouthRendererByState ?? {}) };
 		expect(Object.keys(classicStateMap).length).toBeGreaterThan(0);

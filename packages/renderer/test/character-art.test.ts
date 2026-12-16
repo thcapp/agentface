@@ -14,7 +14,7 @@ const axolotl = () =>
 
 test("validatePack and outfits report malformed artwork by field", () => {
 	expect(validatePack(axolotl()).ok).toBe(true);
-	for (const artwork of [{}, null, []]) {
+	for (const artwork of [{}, null, [], "robot"]) {
 		const pack = axolotl();
 		pack.geometry.head.artwork = artwork;
 		const result = validatePack(pack);

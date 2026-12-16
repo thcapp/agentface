@@ -77,8 +77,6 @@ export interface CurrentState {
 
 /** Eye rendering style. */
 export type EyeStyle = "oval" | "round" | "rectangle" | "dot" | "almond" | "crescent" | "star" | "heart" | "cat" | "cross" | "diamond" | "semicircle";
-export const HEAD_ARTWORK = ["none", "beacon", "stationery", "visor", "pumpkin", "bunny", "shell", "capsule", "console", "scout", "sun", "pebble", "star", "terminal", "bear", "axolotl", "red-panda", "flapjack", "frog", "owl", "orbit", "storm", "ember", "wisp", "toadstool", "peach", "latte", "onigiri", "tape", "television"] as const;
-export type HeadArtwork = typeof HEAD_ARTWORK[number];
 /** Head/background silhouette style. */
 export type HeadShape = "fullscreen" | "circle" | "rounded" | "oval" | "squircle" | "hexagon" | "diamond" | "egg" | "pill" | "shield" | "cloud" | "octagon";
 /** Brow rendering style. */
@@ -223,8 +221,7 @@ export interface AccessoryPhysicsState {
 /** Geometry parameters derived from face definition. */
 export interface FaceGeometry {
 	headShape: HeadShape;
-	headArtwork: HeadArtwork;
-	/** Artwork supplied by the pack itself; takes precedence over headArtwork. */
+	/** Compiled head drawing from the pack, if it has one. */
 	headArt: CompiledArt | null;
 	headW: number;
 	headH: number;
@@ -428,8 +425,8 @@ export interface FaceDefinition {
 		shape?: HeadShape;
 		head?: {
 			shape?: HeadShape;
-			/** A built-in drawing by name, or the pack's own artwork. */
-			artwork?: HeadArtwork | CharacterArt;
+			/** The pack's own head drawing, or "none" for a plain head shape. */
+			artwork?: "none" | CharacterArt;
 			width?: number;
 			height?: number;
 			verticalPosition?: number;

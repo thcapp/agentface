@@ -1,44 +1,10 @@
 import type {
 	CurrentState,
 	FaceGeometry,
-	HeadArtwork,
 	WearableDefinition,
 	WearableStyle,
 } from "./types.js";
 
-// Mounts in artwork coordinates (half-height = 100). Use the forehead/chin,
-// not the bounding box of ears, stems, antennae or feet.
-export const mounts: Partial<Record<HeadArtwork, [number, number]>> = {
-	beacon: [-81, 86],
-	stationery: [-81, 64],
-	visor: [-50, 71],
-	pumpkin: [-63, 77],
-	bunny: [-44, 80],
-	shell: [-52, 53],
-	capsule: [-64, 56],
-	console: [-87, 79],
-	scout: [-54, 66],
-	sun: [-64, 65],
-	pebble: [-50, 54],
-	star: [-45, 53],
-	terminal: [-73, 69],
-	bear: [-62, 77],
-	axolotl: [-52, 54],
-	"red-panda": [-60, 69],
-	flapjack: [-55, 70],
-	frog: [-51, 64],
-	owl: [-57, 74],
-	orbit: [-59, 60],
-	storm: [-66, 29],
-	ember: [-49, 80],
-	wisp: [-70, 66],
-	toadstool: [-78, 80],
-	peach: [-48, 77],
-	latte: [-34, 70],
-	onigiri: [-59, 74],
-	tape: [-57, 64],
-	television: [-49, 65],
-};
 // Half width, clearance above and below the attachment point (fractions of half width).
 const fit: Record<WearableStyle, [number, number, number]> = {
 	crown: [0.22, 1, 0.18],
@@ -58,7 +24,7 @@ export function wearableFrame(g: FaceGeometry, a: WearableDefinition) {
 	const [w, up, down] = fit[a.style];
 	const top = up > down;
 	const floating = g.headShape !== "fullscreen";
-	const mount = g.headArt?.mounts ?? mounts[g.headArtwork] ?? [-89, 89];
+	const mount = g.headArt?.mounts ?? [-89, 89];
 	const size = w * (a.scale ?? 1) * (floating ? g.headW / 0.94 : 1);
 	const edge = floating
 		? g.headY + (g.headH * mount[top ? 0 : 1]) / 200

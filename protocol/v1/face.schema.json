@@ -34,9 +34,9 @@
           "type": "object",
           "properties": {
             "artwork": {
-              "description": "A built-in drawing by name, or the pack's own artwork.",
+              "description": "The pack's own head drawing, or \"none\" for a plain head shape.",
               "anyOf": [
-                { "type": "string", "enum": ["none", "beacon", "stationery", "visor", "pumpkin", "bunny", "shell", "capsule", "console", "scout", "sun", "pebble", "star", "terminal", "bear", "axolotl", "red-panda", "flapjack", "frog", "owl", "orbit", "storm", "ember", "wisp", "toadstool", "peach", "latte", "onigiri", "tape", "television"] },
+                { "const": "none" },
                 { "$ref": "#/$defs/characterArt" }
               ]
             },

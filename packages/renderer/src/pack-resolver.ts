@@ -80,7 +80,7 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 	}
 
 	const head = isRecord(geometry) ? geometry.head : undefined;
-	if (isRecord(head) && head.artwork !== undefined && typeof head.artwork !== "string") {
+	if (isRecord(head) && head.artwork !== undefined && head.artwork !== "none") {
 		try {
 			compileArt(head.artwork);
 		} catch (err) {
