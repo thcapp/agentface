@@ -8,6 +8,10 @@ import type {
 	TargetState,
 } from "./types.js";
 
+// The loader and emotion mixer must agree on which patch values are numeric.
+export const ACCESSORY_NUMBERS = ["tipSize", "lineWidth", "lensAlpha", "restAngle", "restCurve", "tipCurl"] as const;
+export const PHYSICS_NUMBERS = ["stiffness", "damping", "gravity", "headInfluence"] as const;
+
 function clamp(val: number, min: number, max: number): number {
 	return Math.max(min, Math.min(max, val));
 }
@@ -35,19 +39,11 @@ export function resolveAccessoryPatch(
 	if (secondary && blend > 0) {
 		if (secondary.color && blend >= 0.5) patch.color = secondary.color;
 		if (secondary.tipColor && blend >= 0.5) patch.tipColor = secondary.tipColor;
-		patch.tipSize = blendNumber(patch.tipSize, secondary.tipSize, blend);
-		patch.lineWidth = blendNumber(patch.lineWidth, secondary.lineWidth, blend);
-		patch.lensAlpha = blendNumber(patch.lensAlpha, secondary.lensAlpha, blend);
-		patch.restAngle = blendNumber(patch.restAngle, secondary.restAngle, blend);
-		patch.restCurve = blendNumber(patch.restCurve, secondary.restCurve, blend);
-		patch.tipCurl = blendNumber(patch.tipCurl, secondary.tipCurl, blend);
+		for (const key of ACCESSORY_NUMBERS) patch[key] = blendNumber(patch[key], secondary[key], blend);
 		if (secondary.physics) {
 			const merged = { ...(patch.physics ?? {}) };
 			if (secondary.physics.enabled !== undefined && blend >= 0.5) merged.enabled = secondary.physics.enabled;
-			merged.stiffness = blendNumber(merged.stiffness, secondary.physics.stiffness, blend);
-			merged.damping = blendNumber(merged.damping, secondary.physics.damping, blend);
-			merged.gravity = blendNumber(merged.gravity, secondary.physics.gravity, blend);
-			merged.headInfluence = blendNumber(merged.headInfluence, secondary.physics.headInfluence, blend);
+			for (const key of PHYSICS_NUMBERS) merged[key] = blendNumber(merged[key], secondary.physics[key], blend);
 			patch.physics = merged;
 		}
 	}

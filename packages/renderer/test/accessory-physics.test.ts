@@ -8,6 +8,7 @@ import {
 	simulateAntennaPhysicsStep,
 	type AccessorySimulationFrame,
 } from "../src/accessory-physics.js";
+import { applyFaceDefinition, createDefaultGeometry, createEmotionColors, createStateColors } from "../src/face-loader.js";
 import type { AntennaAccessoryDefinition, TargetState } from "../src/types.js";
 
 function makeTarget(): TargetState {
@@ -85,6 +86,47 @@ function makeAccessory(): AntennaAccessoryDefinition {
 }
 
 describe("resolveAccessoryPatch", () => {
+	test("loads and blends numeric patches while switching colors and physics discretely", () => {
+		const a = makeAccessory();
+		a.stateOverrides = {
+			alert: {
+				color: "#111111", tipColor: "#222222", tipSize: 0.01, lineWidth: 0.02, lensAlpha: 0,
+				restAngle: -10, restCurve: 0, tipCurl: -0.5,
+				physics: { enabled: false, stiffness: 0.25, damping: 0.5, gravity: -1, headInfluence: 0 },
+			},
+		};
+		a.emotionOverrides = {
+			happy: {
+				color: "#333333", tipColor: "#444444", tipSize: 0.03, lineWidth: 0.04, lensAlpha: 1,
+				restAngle: 50, restCurve: 1, tipCurl: 0.5,
+				physics: { enabled: true, stiffness: 0.75, damping: 0.75, gravity: 1, headInfluence: 2 },
+			},
+		};
+		const geom = createDefaultGeometry();
+		applyFaceDefinition({
+			meta: { name: "Mix" },
+			geometry: {
+				eyes: { style: "oval", baseWidth: 0.06, baseHeight: 0.08, spacing: 0.16 },
+				mouth: { width: 0.16, style: "curve" },
+			},
+			palette: { states: {} }, accessories: [a],
+		}, geom, createStateColors(), createEmotionColors());
+		const target = makeTarget();
+		target.emotionSecondary = "happy";
+		target.emotionBlend = 0.25;
+		const early = resolveAccessoryPatch(geom.accessories[0], "alert", target);
+		expect(early.color).toBe("#111111");
+		expect(early.physics?.enabled).toBe(false);
+		target.emotionBlend = 0.5;
+		const { tipSize, ...half } = resolveAccessoryPatch(geom.accessories[0], "alert", target);
+		expect(tipSize).toBeCloseTo(0.02, 10);
+		expect(half).toEqual({
+			color: "#333333", tipColor: "#444444", lineWidth: 0.03, lensAlpha: 0.5,
+			restAngle: 20, restCurve: 0.5, tipCurl: 0,
+			physics: { enabled: true, stiffness: 0.5, damping: 0.625, gravity: 0, headInfluence: 1 },
+		});
+	});
+
 	test("blends secondary emotion antenna shape overrides", () => {
 		const accessory = makeAccessory();
 		accessory.emotionOverrides = {

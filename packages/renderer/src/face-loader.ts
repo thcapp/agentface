@@ -1,3 +1,4 @@
+import { ACCESSORY_NUMBERS, PHYSICS_NUMBERS } from "./accessory-physics.js";
 import { compileArt } from "./character-art.js";
 import {
 	ACCESSORY_LAYERS,
@@ -19,9 +20,7 @@ import {
 import { WEARABLES } from "./types.js";
 import type {
 	AccessoryDefinition,
-	AccessoryEmotionOverrideMap,
 	AccessoryOverridePatch,
-	AccessoryStateOverrideMap,
 	AntennaAccessoryDefinition,
 	FaceDecoration,
 	FaceDefinition,
@@ -49,40 +48,28 @@ function cloneOverridePatch(raw: unknown): AccessoryOverridePatch | undefined {
 	const next: AccessoryOverridePatch = {};
 	if (typeof raw.color === "string") next.color = raw.color;
 	if (typeof raw.tipColor === "string") next.tipColor = raw.tipColor;
-	if (typeof raw.tipSize === "number") next.tipSize = raw.tipSize;
-	if (typeof raw.lineWidth === "number") next.lineWidth = raw.lineWidth;
-	if (typeof raw.lensAlpha === "number") next.lensAlpha = raw.lensAlpha;
-	if (typeof raw.restAngle === "number") next.restAngle = raw.restAngle;
-	if (typeof raw.restCurve === "number") next.restCurve = raw.restCurve;
-	if (typeof raw.tipCurl === "number") next.tipCurl = raw.tipCurl;
+	for (const key of ACCESSORY_NUMBERS) {
+		const value = raw[key];
+		if (typeof value === "number") next[key] = value;
+	}
 	if (isRecord(raw.physics)) {
 		const physics: AccessoryOverridePatch["physics"] = {};
 		if (typeof raw.physics.enabled === "boolean") physics.enabled = raw.physics.enabled;
-		if (typeof raw.physics.stiffness === "number") physics.stiffness = raw.physics.stiffness;
-		if (typeof raw.physics.damping === "number") physics.damping = raw.physics.damping;
-		if (typeof raw.physics.gravity === "number") physics.gravity = raw.physics.gravity;
-		if (typeof raw.physics.headInfluence === "number") physics.headInfluence = raw.physics.headInfluence;
+		for (const key of PHYSICS_NUMBERS) {
+			const value = raw.physics[key];
+			if (typeof value === "number") physics[key] = value;
+		}
 		next.physics = physics;
 	}
 	return Object.keys(next).length > 0 ? next : undefined;
 }
 
-function normalizeStateOverrides(raw: unknown): AccessoryStateOverrideMap | undefined {
+function normalizeAccessoryOverrides<K extends string>(raw: unknown, keys: readonly K[]) {
 	if (!isRecord(raw)) return undefined;
-	const next: AccessoryStateOverrideMap = {};
-	for (const state of STATES) {
-		const patch = cloneOverridePatch(raw[state]);
-		if (patch) next[state] = patch;
-	}
-	return Object.keys(next).length > 0 ? next : undefined;
-}
-
-function normalizeEmotionOverrides(raw: unknown): AccessoryEmotionOverrideMap | undefined {
-	if (!isRecord(raw)) return undefined;
-	const next: AccessoryEmotionOverrideMap = {};
-	for (const emotion of EMOTIONS) {
-		const patch = cloneOverridePatch(raw[emotion]);
-		if (patch) next[emotion] = patch;
+	const next: Partial<Record<K, AccessoryOverridePatch>> = {};
+	for (const key of keys) {
+		const patch = cloneOverridePatch(raw[key]);
+		if (patch) next[key] = patch;
 	}
 	return Object.keys(next).length > 0 ? next : undefined;
 }
@@ -111,8 +98,8 @@ function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 			: "front",
 		anchor: { x: raw.anchor.x, y: raw.anchor.y },
 		color: typeof raw.color === "string" ? raw.color : undefined,
-		stateOverrides: normalizeStateOverrides(raw.stateOverrides),
-		emotionOverrides: normalizeEmotionOverrides(raw.emotionOverrides),
+		stateOverrides: normalizeAccessoryOverrides(raw.stateOverrides, STATES),
+		emotionOverrides: normalizeAccessoryOverrides(raw.emotionOverrides, EMOTIONS),
 	} as const;
 
 	if (type === "wearable") {
