@@ -6,7 +6,7 @@ import type { FaceDefinition } from "../src/types.js";
 const validPack = {
 	meta: { name: "Test Face" },
 	geometry: { eyes: { style: "oval", baseWidth: 0.04, baseHeight: 0.12, spacing: 0.16 }, mouth: { style: "curve", width: 0.12 } },
-	palette: { feature: "#111111" },
+	palette: { feature: "#111111", states: { idle: "#4FC3F7" } },
 };
 
 const source = (opts: { builtin?: unknown; gallery?: unknown; throws?: boolean } = {}) => ({
@@ -151,11 +151,19 @@ describe("a valid face can be drawn", () => {
 		for (const pack of [
 			{ ...validPack, geometry: noMouth },
 			{ ...validPack, geometry: { ...noMouth, mouth: { ...mouth, speakingFill: true } } },
-			{ ...validPack, palette: { highlight: "#FFFFFF" } },
+			{ ...validPack, palette: { ...validPack.palette, highlight: "#FFFFFF" } },
 		]) {
 			expect(validatePack(pack).ok).toBe(false);
 			expect(() => load(pack)).toThrow();
 		}
 		expect(() => load(validPack)).not.toThrow();
 	});
+});
+
+test("state colors are required, as in the published schema", () => {
+	for (const states of [undefined, null, [], { idle: "blue" }, { idle: 5 }]) {
+		const result = validatePack({ ...validPack, palette: { ...validPack.palette, states } });
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.errors.join()).toContain("palette.states");
+	}
 });

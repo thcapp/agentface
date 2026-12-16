@@ -89,5 +89,5 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 export const PACK = {
 	meta: { name: "Paper Lantern" },
 	geometry: { eyes: { style: "oval", baseWidth: 0.1, baseHeight: 0.1, spacing: 0.2 }, mouth: { style: "curve", width: 0.12 } },
-	palette: { feature: "#E87C42" },
+	palette: { feature: "#E87C42", states: { idle: "#4FC3F7" } },
 };

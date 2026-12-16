@@ -60,7 +60,13 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 
 	const palette = input.palette;
 	if (!isRecord(palette)) errors.push("palette is required");
-	else if ("highlight" in palette) errors.push("palette.highlight has been removed; use palette.specular");
+	else {
+		if ("highlight" in palette) errors.push("palette.highlight has been removed; use palette.specular");
+		if (!isRecord(palette.states)) errors.push("palette.states is required");
+		else for (const [state, color] of Object.entries(palette.states)) {
+			if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) errors.push(`palette.states.${state} must be a color like #4FC3F7`);
+		}
+	}
 
 	const geometry = input.geometry;
 	if (!isRecord(geometry)) {

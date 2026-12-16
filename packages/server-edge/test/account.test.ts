@@ -119,7 +119,7 @@ test("only the author or an admin can remove a published face", async () => {
 
 test("a face that cannot be drawn is refused with a reason", async () => {
 	const cloud = fakeCloudflare();
-	for (const pack of [{ meta: {}, geometry: {}, palette: {} }, null, "x"]) {
+	for (const pack of [{ meta: {}, geometry: {}, palette: {} }, { ...PACK, palette: { feature: "#E87C42" } }, null, "x"]) {
 		const res = await cloud.call("POST", "/api/gallery", { body: { name: "Bad", author: "Artist", tags: ["cute"], pack } });
 		expect(res.status).toBe(400);
 		expect(res.body.error).toContain("cannot be published");
