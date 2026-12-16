@@ -7,7 +7,7 @@ import { extractClaude, extractOpenAI, extractGemini, extractOllama, extractAuto
 import { classify } from "./classify.js";
 import { detectFromText, detectFromTools, faceStateFromTools, blendEmotions } from "./emotion.js";
 import { summarizeToolCall, summarizeToolCalls } from "./summarize.js";
-import { cleanForDisplay, cleanForDetail } from "./clean.js";
+import { cleanForDisplay, cleanForDetail, truncateSentence, truncateWord } from "./clean.js";
 import type {
 	Provider, FilterConfig, FilterResult, StateUpdate,
 	NormalizedMessage, ContentCategory, FaceState,
@@ -34,8 +34,9 @@ export type {
 const DEFAULT_CONFIG: Required<FilterConfig> = {
 	provider: "claude",
 	showThinking: false,
-	maxBubbleLength: 200,
-	maxDetailLength: 500,
+	// Full text by default; displays handle overflow. Set a number to limit it here.
+	maxBubbleLength: Number.POSITIVE_INFINITY,
+	maxDetailLength: Number.POSITIVE_INFINITY,
 	maxStatusLength: 80,
 };
 
@@ -86,7 +87,7 @@ export class FilterPipeline {
 			faceState = toolState;
 		}
 
-		// 5. Build display text (full content, no truncation)
+		// 5. Build display text
 		let displayText: string | null = null;
 		if (classified.displayText) {
 			displayText = cleanForDisplay(classified.displayText);
@@ -94,16 +95,18 @@ export class FilterPipeline {
 			displayText = cleanForDisplay(msg.thinking);
 		}
 
+		if (displayText) displayText = truncateSentence(displayText, this.config.maxBubbleLength);
+
 		// 6. Build status / detail text
 		let statusText: string | null = classified.statusText;
 		if (classified.category === "summarizable" && msg.toolCalls.length > 0) {
 			statusText = summarizeToolCalls(msg.toolCalls, this.config.maxStatusLength);
 		}
 
-		// 7. Build detail (full content preserved)
+		// 7. Build detail
 		let detail: string | null = null;
 		if (msg.text) {
-			detail = cleanForDetail(msg.text);
+			detail = truncateWord(cleanForDetail(msg.text), this.config.maxDetailLength);
 		}
 
 		// 8. Assemble StateUpdate

@@ -27,13 +27,14 @@ const EMOTIONS = [
 	"frustrated", "skeptical", "determined", "embarrassed", "proud",
 ] as const;
 
-async function facePost(body: Record<string, unknown>): Promise<unknown> {
+async function facePost(body: Record<string, unknown>, path = "/api/state"): Promise<unknown> {
 	const headers: Record<string, string> = { "Content-Type": "application/json" };
 	if (FACE_API_KEY) headers.Authorization = `Bearer ${FACE_API_KEY}`;
 
-	const res = await fetch(`${FACE_URL}/api/state`, {
+	const res = await fetch(`${FACE_URL}${path}`, {
 		method: "POST",
 		headers,
+		signal: AbortSignal.timeout(10_000),
 		body: JSON.stringify(body),
 	});
 
@@ -46,7 +47,7 @@ async function facePost(body: Record<string, unknown>): Promise<unknown> {
 }
 
 async function faceGet(): Promise<unknown> {
-	const res = await fetch(`${FACE_URL}/api/state`);
+	const res = await fetch(`${FACE_URL}/api/state`, { signal: AbortSignal.timeout(10_000) });
 	if (!res.ok) {
 		const text = await res.text().catch(() => "");
 		throw new Error(`Face API error ${res.status}: ${text}`);
@@ -90,7 +91,7 @@ server.tool(
 	"Control eye gaze direction",
 	{
 		x: z.number().min(-1).max(1).describe("Horizontal gaze (-1 left, 1 right)"),
-		y: z.number().min(-1).max(1).describe("Vertical gaze (-1 down, 1 up)"),
+		y: z.number().min(-1).max(1).describe("Vertical gaze (-1 up, 1 down)"),
 	},
 	async ({ x, y }) => {
 		const result = await facePost({ lookAt: { x, y } });
@@ -121,19 +122,26 @@ server.tool(
 	},
 );
 
+let spokenLine = 0;
+
 server.tool(
 	"face_speak",
-	"Display text on the face (speech bubble) and set speaking state",
+	"Say a line: shows the text, sets the speaking state and replaces any earlier speech. The face returns to idle after the duration.",
 	{
 		text: z.string().max(500).describe("Text to display"),
 		duration: z.number().min(500).max(30000).default(3000).describe("Display duration in ms"),
 	},
 	async ({ text, duration }) => {
-		const result = await facePost({
-			state: "speaking",
-			text,
-			textDuration: duration,
-		});
+		const line = ++spokenLine;
+		const result = await facePost({ text, textDuration: duration, expectAudio: false }, "/api/speak");
+		setTimeout(async () => {
+			try {
+				// Leave the face alone if anything else has changed it since.
+				if (line !== spokenLine) return;
+				const now = await faceGet() as { state?: string };
+				if (now.state === "speaking") await facePost({ state: "idle" });
+			} catch { /* fire-and-forget */ }
+		}, duration);
 		return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
 	},
 );

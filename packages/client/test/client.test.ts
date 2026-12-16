@@ -2,6 +2,10 @@ import { describe, test, expect, beforeEach, mock, afterEach } from "bun:test";
 import { OpenFaceClient } from "../src/index.js";
 import type { StateUpdate, ClientOptions } from "../src/index.js";
 
+// Other test files in the same run talk to real servers.
+const realFetch = globalThis.fetch;
+afterEach(() => { globalThis.fetch = realFetch; });
+
 // ── Mock fetch ──
 
 let fetchMock: ReturnType<typeof mock>;
@@ -202,5 +206,25 @@ describe("abort timeout", () => {
 		expect(result).toEqual({ ok: true });
 		// Confirm signal was passed
 		expect(lastFetchInit.signal).toBeInstanceOf(AbortSignal);
+	});
+});
+
+describe("speech", () => {
+	test("speak starts a line without promising audio", async () => {
+		setupFetch({ ok: true, seq: 12 });
+		const client = new OpenFaceClient("http://localhost:9999");
+		expect((await client.speak("Hello", { emotion: "happy", intensity: 0.5 })).seq).toBe(12);
+		expect(lastFetchUrl).toBe("http://localhost:9999/api/speak");
+		expect(JSON.parse(lastFetchInit.body as string)).toEqual({ expectAudio: false, emotion: "happy", intensity: 0.5, text: "Hello" });
+	});
+
+	test("audio calls carry the line's sequence", async () => {
+		setupFetch({ ok: true, seq: 12 });
+		const client = new OpenFaceClient("http://localhost:9999");
+		await client.sendAudio("UklGRg==", 12);
+		expect(JSON.parse(lastFetchInit.body as string)).toEqual({ data: "UklGRg==", seq: 12 });
+		await client.audioDone(12);
+		expect(lastFetchUrl).toBe("http://localhost:9999/api/audio-done");
+		expect(JSON.parse(lastFetchInit.body as string)).toEqual({ seq: 12 });
 	});
 });

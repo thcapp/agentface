@@ -1029,3 +1029,14 @@ describe("createFilter", () => {
 		expect(filter).toBeInstanceOf(FilterPipeline);
 	});
 });
+
+describe("configured limits", () => {
+	const raw = { role: "assistant", content: [{ type: "text", text: "A first sentence here. A second sentence that is longer. And a third one to finish." }] };
+	test("text is complete unless a limit is set", () => {
+		const full = createFilter().process(raw).stateUpdate;
+		expect(full.text).toContain("And a third one to finish.");
+		const short = createFilter({ maxBubbleLength: 40, maxDetailLength: 20 }).process(raw).stateUpdate;
+		expect(short.text!.length).toBeLessThanOrEqual(40);
+		expect(short.detail!.length).toBeLessThanOrEqual(20);
+	});
+});

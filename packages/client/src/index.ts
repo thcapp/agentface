@@ -16,6 +16,13 @@
 export interface StateUpdate {
 	state?: string;
 	emotion?: string;
+	/** Second emotion to mix in, weighted by emotionBlend (0-1). */
+	emotionSecondary?: string;
+	emotionBlend?: number;
+	/** Strength of the emotion, 0-1. */
+	intensity?: number;
+	/** Completion of working or loading, 0-1, or null for unknown. */
+	progress?: number | null;
 	amplitude?: number;
 	lookAt?: { x: number; y: number };
 	color?: string | null;
@@ -25,6 +32,17 @@ export interface StateUpdate {
 	textDuration?: number;
 	detail?: string | null;
 	type?: "state" | "reset";
+}
+
+export interface SpeakOptions extends Omit<StateUpdate, "type" | "text"> {
+	/** Set true only if you will send audio for this line with sendAudio(). Default false. */
+	expectAudio?: boolean;
+}
+
+export interface SpeakResult {
+	ok: boolean;
+	/** Identifies this line. Pass it to sendAudio() and audioDone(). */
+	seq: number;
 }
 
 export interface ClientOptions {
@@ -67,6 +85,21 @@ export class OpenFaceClient {
 		return this.get("/health");
 	}
 
+	/** Start a new line of speech. Viewers drop any audio left from the previous one. */
+	async speak(text: string, options: SpeakOptions = {}): Promise<SpeakResult> {
+		return await this.post("/api/speak", { expectAudio: false, ...options, text }) as SpeakResult;
+	}
+
+	/** Send one base64 WAV chunk for the line started by speak(). */
+	async sendAudio(base64Wav: string, seq: number): Promise<SpeakResult> {
+		return await this.post("/api/audio", { data: base64Wav, seq }) as SpeakResult;
+	}
+
+	/** Tell viewers that no more audio follows for this line. */
+	async audioDone(seq: number): Promise<SpeakResult> {
+		return await this.post("/api/audio-done", { seq }) as SpeakResult;
+	}
+
 	// --- Convenience methods ---
 
 	/** Set face to thinking state. */
@@ -74,7 +107,7 @@ export class OpenFaceClient {
 		return this.setState({ state: "thinking", emotion: emotion ?? undefined });
 	}
 
-	/** Set face to speaking with optional text. */
+	/** Set the speaking state directly. Use speak() for a new line. */
 	async speaking(text?: string, amplitude = 0.6): Promise<{ ok: boolean }> {
 		return this.setState({ state: "speaking", amplitude, text: text ?? undefined });
 	}
