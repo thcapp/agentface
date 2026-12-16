@@ -9,7 +9,12 @@
 
 import { RateLimiter } from "./rate-limit.js";
 import { checkAuth, getClientIp } from "./auth.js";
-import { createDefaultState, mergeState, publicState } from "./state.js";
+import {
+	DEFAULT_MAX_AUDIO_B64_CHARS, DEFAULT_MAX_AUDIO_BYTES, PlaybackClock,
+	base64DurationMs, binaryDurationMs, encodeBase64, nextAudioSeq, readAudioSeq,
+} from "./audio.js";
+import { DEFAULT_CHAT_TIMEOUT_MS, DEFAULT_MAX_CHAT_CHARS, relayChat } from "./gateway.js";
+import { clearEphemeral, createDefaultState, holdsWithoutTimeout, mergeState, publicState } from "./state.js";
 import type { FaceStateData } from "./state.js";
 
 const PORT = parseInt(process.env.FACE_PORT || "9999");
@@ -22,16 +27,18 @@ const MAX_VIEWERS = parseInt(process.env.FACE_MAX_VIEWERS || "50");
 const MAX_AGENTS = parseInt(process.env.FACE_MAX_AGENTS || "5");
 const MAX_MSG_BYTES = 4096;
 const RATE_LIMIT_PER_SEC = parseInt(process.env.FACE_RATE_LIMIT || "60");
-const MAX_CHAT_CHARS = parseInt(process.env.FACE_CHAT_MAX_CHARS || "4000");
-const MAX_AUDIO_BYTES = parseInt(process.env.FACE_AUDIO_MAX_BYTES || String(1024 * 1024));
-const MAX_AUDIO_B64_CHARS = parseInt(process.env.FACE_AUDIO_MAX_B64_CHARS || String(2 * 1024 * 1024));
+const MAX_CHAT_CHARS = parseInt(process.env.FACE_CHAT_MAX_CHARS || String(DEFAULT_MAX_CHAT_CHARS));
+const CHAT_TIMEOUT_MS = parseInt(process.env.FACE_CHAT_TIMEOUT || String(DEFAULT_CHAT_TIMEOUT_MS));
+const MAX_AUDIO_BYTES = parseInt(process.env.FACE_AUDIO_MAX_BYTES || String(DEFAULT_MAX_AUDIO_BYTES));
+const MAX_AUDIO_B64_CHARS = parseInt(process.env.FACE_AUDIO_MAX_B64_CHARS || String(DEFAULT_MAX_AUDIO_B64_CHARS));
 
 // --- State ---
 
 const viewers = new Set<WebSocket>();
 const agents = new Set<WebSocket>();
 const currentState: FaceStateData = createDefaultState();
-let audioSeq = 0; // monotonic sequence for audio streams
+let audioSeq = 0; // rising sequence for audio streams
+const playback = new PlaybackClock();
 
 // State history — ring buffer for late-joining viewers
 const MAX_HISTORY = 200;
@@ -56,7 +63,7 @@ function log(event: string, detail = "") {
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 function resetIdleTimer() {
 	if (idleTimer) clearTimeout(idleTimer);
-	if (currentState.state === "sleeping") return;
+	if (holdsWithoutTimeout(currentState.state)) return;
 	idleTimer = setTimeout(() => {
 		currentState.state = "idle";
 		currentState.emotion = "neutral";
@@ -65,7 +72,7 @@ function resetIdleTimer() {
 		currentState._ts = Date.now();
 		broadcastState();
 		log("IDLE_TIMEOUT", "Auto-returned to idle");
-	}, IDLE_TIMEOUT_MS);
+	}, IDLE_TIMEOUT_MS + playback.remaining());
 }
 
 let sleepTimer: ReturnType<typeof setTimeout> | null = null;
@@ -118,8 +125,7 @@ function handleStateUpdate(partial: Record<string, unknown>) {
 	broadcastState();
 
 	// Clear ephemeral fields after broadcast so they don't re-send on next state change
-	if (currentState.text) currentState.text = null;
-	if ((currentState as any).detail) (currentState as any).detail = null;
+	clearEphemeral(currentState);
 }
 
 // --- Rate Limiting ---
@@ -169,7 +175,7 @@ export const server = Bun.serve<WsData>({
 			if (!checkAuth(API_KEY, req)) {
 				return Response.json({ error: "Unauthorized" }, { status: 401, headers: CORS_HEADERS });
 			}
-			const ip = req.headers.get("x-forwarded-for") || req.headers.get("cf-connecting-ip") || "unknown";
+			const ip = getClientIp(req);
 			if (!rateLimiter.checkIp(ip)) {
 				errorCount++;
 				return Response.json({ error: "Rate limited" }, { status: 429, headers: CORS_HEADERS });
@@ -204,6 +210,7 @@ export const server = Bun.serve<WsData>({
 				const contentType = req.headers.get("content-type") || "";
 				let b64: string;
 				let seq = audioSeq;
+				let durationMs = 0;
 
 				if (contentType.includes("audio/") || contentType.includes("octet-stream")) {
 					// Raw binary — convert to base64 for WebSocket broadcast
@@ -211,20 +218,27 @@ export const server = Bun.serve<WsData>({
 					if (raw.byteLength > MAX_AUDIO_BYTES) {
 						return Response.json({ error: "Audio payload too large" }, { status: 413, headers: CORS_HEADERS });
 					}
-					b64 = Buffer.from(raw).toString("base64");
+					b64 = encodeBase64(raw);
+					durationMs = binaryDurationMs(raw);
 					log("AUDIO", `binary ${(raw.byteLength / 1024).toFixed(0)}KB seq=${seq} → ${viewers.size} viewers`);
 				} else {
 					// JSON with base64 data
 					const body = await req.json() as { data?: string; seq?: number };
-					if (!body.data) return Response.json({ error: "data field required" }, { status: 400, headers: CORS_HEADERS });
+					if (typeof body?.data !== "string" || !body.data) return Response.json({ error: "data field required" }, { status: 400, headers: CORS_HEADERS });
 					b64 = body.data;
 					if (b64.length > MAX_AUDIO_B64_CHARS) {
 						return Response.json({ error: "Audio payload too large" }, { status: 413, headers: CORS_HEADERS });
 					}
-					if (body.seq !== undefined) seq = body.seq;
+					seq = readAudioSeq(body.seq, audioSeq);
+					durationMs = base64DurationMs(b64);
 					log("AUDIO", `json ${(b64.length / 1024).toFixed(0)}KB seq=${seq} → ${viewers.size} viewers`);
 				}
 
+				// Speech longer than the idle timeout must not be interrupted by it.
+				if (seq >= audioSeq) {
+					playback.add(durationMs);
+					resetIdleTimer();
+				}
 				const msg = JSON.stringify({ type: "audio", data: b64, format: "wav", seq });
 				for (const ws of viewers) ws.send(msg);
 				return Response.json({ ok: true, seq }, { headers: CORS_HEADERS });
@@ -244,7 +258,7 @@ export const server = Bun.serve<WsData>({
 			let seq = audioSeq;
 			try {
 				const body = await req.json() as { seq?: number };
-				if (typeof body.seq === "number" && Number.isFinite(body.seq)) seq = body.seq;
+				seq = readAudioSeq(body?.seq, audioSeq);
 			} catch {
 				// Body is optional; default to latest seq
 			}
@@ -269,13 +283,14 @@ export const server = Bun.serve<WsData>({
 				// viewers then fall back to speech synthesis immediately instead of waiting.
 				const expectAudio = data.expectAudio !== false;
 				delete data.expectAudio;
-				audioSeq++;
+				audioSeq = nextAudioSeq(audioSeq);
+				playback.restart();
 				data.state = data.state || "speaking";
 				handleStateUpdate(data);
 				// Broadcast seq so viewers can flush old audio queue
 				const seqMsg = JSON.stringify({ type: "audio-seq", seq: audioSeq, expectAudio });
 				for (const ws of viewers) ws.send(seqMsg);
-				log("SPEAK", `seq=${audioSeq} text="${String(data.text || "").slice(0, 50)}"`);
+				log("SPEAK", `seq=${audioSeq} chars=${typeof data.text === "string" ? data.text.length : 0}`);
 				return Response.json({ ok: true, seq: audioSeq, state: publicState(currentState) }, { headers: CORS_HEADERS });
 			} catch {
 				return Response.json({ error: "Invalid request" }, { status: 400, headers: CORS_HEADERS });
@@ -290,31 +305,12 @@ export const server = Bun.serve<WsData>({
 				errorCount++;
 				return Response.json({ error: "Rate limited" }, { status: 429, headers: CORS_HEADERS });
 			}
-			if (!GATEWAY_URL) {
-				return Response.json({ error: "No gateway configured" }, { status: 503, headers: CORS_HEADERS });
-			}
-			try {
-				const { message } = await req.json() as { message?: string };
-				if (!message || typeof message !== "string") {
-					return Response.json({ error: "message required" }, { status: 400, headers: CORS_HEADERS });
-				}
-				if (message.length > MAX_CHAT_CHARS) {
-					return Response.json({ error: "message too long" }, { status: 413, headers: CORS_HEADERS });
-				}
-				const headers: Record<string, string> = { "Content-Type": "application/json" };
-				if (GATEWAY_TOKEN) headers.Authorization = `Bearer ${GATEWAY_TOKEN}`;
-
-				const res = await fetch(`${GATEWAY_URL}/api/message`, {
-					method: "POST",
-					headers,
-					body: JSON.stringify({ message, sessionKey: GATEWAY_SESSION }),
-				});
-				const result = await res.json();
-				log("CHAT", `"${message.slice(0, 50)}" → gateway ${res.status}`);
-				return Response.json(result, { headers: CORS_HEADERS });
-			} catch {
-				return Response.json({ error: "Gateway unavailable" }, { status: 502, headers: CORS_HEADERS });
-			}
+			const reply = await relayChat({
+				url: GATEWAY_URL, token: GATEWAY_TOKEN, sessionKey: GATEWAY_SESSION,
+				timeoutMs: CHAT_TIMEOUT_MS, maxChars: MAX_CHAT_CHARS,
+			}, req);
+			log("CHAT", `gateway ${reply.status}`);
+			return Response.json(reply.body, { status: reply.status, headers: CORS_HEADERS });
 		}
 
 		// GET /api/state

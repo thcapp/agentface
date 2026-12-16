@@ -3,7 +3,12 @@
  * Uses WebSocket Hibernation API so idle faces cost nothing.
  */
 
-import { createDefaultState, mergeState, publicState } from "@openface/server/state";
+import {
+	DEFAULT_MAX_AUDIO_B64_CHARS, DEFAULT_MAX_AUDIO_BYTES, PlaybackClock,
+	base64DurationMs, binaryDurationMs, encodeBase64, nextAudioSeq, readAudioSeq,
+} from "@openface/server/audio";
+import { relayChat } from "@openface/server/gateway";
+import { clearEphemeral, createDefaultState, holdsWithoutTimeout, mergeState, publicState } from "@openface/server/state";
 import type { FaceStateData } from "@openface/server/state";
 
 export interface FaceRoomEnv {
@@ -32,6 +37,7 @@ export class FaceRoom implements DurableObject {
 	private idleTimer: ReturnType<typeof setTimeout> | null = null;
 	private sleepTimer: ReturnType<typeof setTimeout> | null = null;
 	private audioSeq = 0;
+	private playback = new PlaybackClock();
 
 	constructor(ctx: DurableObjectState, env: FaceRoomEnv) {
 		this.ctx = ctx;
@@ -110,17 +116,31 @@ export class FaceRoom implements DurableObject {
 				const contentType = request.headers.get("content-type") || "";
 				let b64: string;
 				let seq = this.audioSeq;
+				let durationMs = 0;
 
 				if (contentType.includes("audio/") || contentType.includes("octet-stream")) {
 					const raw = new Uint8Array(await request.arrayBuffer());
-					b64 = btoa(String.fromCharCode(...raw));
+					if (raw.byteLength > DEFAULT_MAX_AUDIO_BYTES) {
+						return Response.json({ error: "Audio payload too large" }, { status: 413, headers: corsHeaders() });
+					}
+					b64 = encodeBase64(raw);
+					durationMs = binaryDurationMs(raw);
 				} else {
 					const body = await request.json() as { data?: string; seq?: number };
-					if (!body.data) return Response.json({ error: "data field required" }, { status: 400, headers: corsHeaders() });
+					if (typeof body?.data !== "string" || !body.data) return Response.json({ error: "data field required" }, { status: 400, headers: corsHeaders() });
 					b64 = body.data;
-					if (body.seq !== undefined) seq = body.seq;
+					if (b64.length > DEFAULT_MAX_AUDIO_B64_CHARS) {
+						return Response.json({ error: "Audio payload too large" }, { status: 413, headers: corsHeaders() });
+					}
+					seq = readAudioSeq(body.seq, this.audioSeq);
+					durationMs = base64DurationMs(b64);
 				}
 
+				// Speech longer than the idle timeout must not be interrupted by it.
+				if (seq >= this.audioSeq) {
+					this.playback.add(durationMs);
+					this.resetIdleTimer();
+				}
 				const msg = JSON.stringify({ type: "audio", data: b64, format: "wav", seq });
 				this.broadcastToViewers(msg);
 				return Response.json({ ok: true, seq }, { headers: corsHeaders() });
@@ -131,9 +151,12 @@ export class FaceRoom implements DurableObject {
 
 		// POST /api/audio-done
 		if (url.pathname === "/api/audio-done" && request.method === "POST") {
-			const msg = JSON.stringify({ type: "audio-done", seq: this.audioSeq });
-			this.broadcastToViewers(msg);
-			return Response.json({ ok: true, seq: this.audioSeq }, { headers: corsHeaders() });
+			let seq = this.audioSeq;
+			try {
+				seq = readAudioSeq((await request.json() as { seq?: number } | null)?.seq, seq);
+			} catch { /* Body is optional; default to the latest sequence. */ }
+			this.broadcastToViewers(JSON.stringify({ type: "audio-done", seq }));
+			return Response.json({ ok: true, seq }, { headers: corsHeaders() });
 		}
 
 		// POST /api/speak
@@ -145,7 +168,8 @@ export class FaceRoom implements DurableObject {
 				// viewers fall back to speech synthesis without a dead wait.
 				const expectAudio = data.expectAudio !== false;
 				delete data.expectAudio;
-				this.audioSeq++;
+				this.audioSeq = nextAudioSeq(this.audioSeq);
+				this.playback.restart();
 				data.state = data.state || "speaking";
 				mergeState(this.current, data);
 				this.resetIdleTimer();
@@ -160,29 +184,12 @@ export class FaceRoom implements DurableObject {
 
 		// POST /api/chat
 		if (url.pathname === "/api/chat" && request.method === "POST") {
-			const gatewayUrl = this.env.OPENCLAW_GATEWAY_URL;
-			if (!gatewayUrl) {
-				return Response.json({ error: "No gateway configured" }, { status: 503, headers: corsHeaders() });
-			}
-			try {
-				const { message } = await request.json() as { message?: string };
-				if (!message || typeof message !== "string") {
-					return Response.json({ error: "message required" }, { status: 400, headers: corsHeaders() });
-				}
-				const headers: Record<string, string> = { "Content-Type": "application/json" };
-				if (this.env.OPENCLAW_GATEWAY_TOKEN) headers.Authorization = `Bearer ${this.env.OPENCLAW_GATEWAY_TOKEN}`;
-
-				const sessionKey = this.env.OPENCLAW_SESSION_KEY || "agent:main";
-				const res = await fetch(`${gatewayUrl}/api/message`, {
-					method: "POST",
-					headers,
-					body: JSON.stringify({ message, sessionKey }),
-				});
-				const result = await res.json();
-				return Response.json(result, { headers: corsHeaders() });
-			} catch {
-				return Response.json({ error: "Gateway unavailable" }, { status: 502, headers: corsHeaders() });
-			}
+			const reply = await relayChat({
+				url: this.env.OPENCLAW_GATEWAY_URL,
+				token: this.env.OPENCLAW_GATEWAY_TOKEN,
+				sessionKey: this.env.OPENCLAW_SESSION_KEY,
+			}, request);
+			return Response.json(reply.body, { status: reply.status, headers: corsHeaders() });
 		}
 
 		// GET /api/state
@@ -205,7 +212,7 @@ export class FaceRoom implements DurableObject {
 
 	// ── Hibernation WebSocket handlers ──
 
-	async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
+	async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
 		const tags = this.ctx.getTags(ws);
 		const role = tags.includes("agent") ? "agent" : "viewer";
 		const msg = typeof message === "string" ? message : new TextDecoder().decode(message);
@@ -225,14 +232,14 @@ export class FaceRoom implements DurableObject {
 		} catch { /* ignore malformed */ }
 	}
 
-	async webSocketClose(ws: WebSocket, code: number, reason: string, wasClean: boolean): void {
+	async webSocketClose(ws: WebSocket, code: number, reason: string, wasClean: boolean): Promise<void> {
 		const tags = this.ctx.getTags(ws);
 		if (tags.includes("agent")) {
 			this.checkAgentPresence();
 		}
 	}
 
-	async webSocketError(ws: WebSocket, error: unknown): void {
+	async webSocketError(ws: WebSocket, error: unknown): Promise<void> {
 		// Clean up on error — same as close
 		const tags = this.ctx.getTags(ws);
 		if (tags.includes("agent")) {
@@ -245,6 +252,7 @@ export class FaceRoom implements DurableObject {
 	private broadcast(): void {
 		const msg = JSON.stringify({ type: "state", ...this.current });
 		this.broadcastToViewers(msg);
+		clearEphemeral(this.current);
 	}
 
 	private broadcastToViewers(msg: string): void {
@@ -255,7 +263,7 @@ export class FaceRoom implements DurableObject {
 
 	private resetIdleTimer(): void {
 		if (this.idleTimer) clearTimeout(this.idleTimer);
-		if (this.current.state === "sleeping") return;
+		if (holdsWithoutTimeout(this.current.state)) return;
 		this.idleTimer = setTimeout(() => {
 			this.current.state = "idle";
 			this.current.emotion = "neutral";
@@ -263,7 +271,7 @@ export class FaceRoom implements DurableObject {
 			this.current.text = null;
 			this.current._ts = Date.now();
 			this.broadcast();
-		}, 30000);
+		}, 30000 + this.playback.remaining());
 	}
 
 	private checkAgentPresence(): void {

@@ -1236,15 +1236,24 @@
       // the face key — an unauthenticated chat route is not an acceptable fix.
       var chatPath = faceUser ? "/" + encodeURIComponent(faceUser) + "/api/chat" : "/api/chat";
       var chatUrl = new URL(chatPath, apiBase);
-      if (chatToken) chatUrl.searchParams.set("token", chatToken);
+      var headers = { "Content-Type": "application/json" };
+      if (faceToken) headers.Authorization = "Bearer " + faceToken;
+      var failed = function(reason) {
+        addChat("system", "Message not sent. " + reason);
+        addEv("err", "Chat failed: " + reason);
+        if (!chatIn.value) chatIn.value = text;
+      };
       fetch(chatUrl.toString(), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: headers,
         body: JSON.stringify({ message: text })
       }).then(function(res) {
-        if (!res.ok) addEv("err", "Chat failed: " + res.status);
+        if (res.ok) return;
+        return res.json().catch(function() { return {}; }).then(function(body) {
+          failed(res.status === 401 ? "This face needs its access key." : (body.error || "Error " + res.status) + ".");
+        });
       }).catch(function() {
-        addEv("err", "Gateway unreachable");
+        failed("The face server could not be reached.");
       });
     });
 

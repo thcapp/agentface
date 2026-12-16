@@ -1,0 +1,160 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { FaceRoom, type FaceRoomEnv } from "../src/durable-object.js";
+
+// One conversation, run against the real Bun server process and the edge relay.
+interface Relay {
+	post(path: string, body: unknown, type?: string): Promise<Response>;
+	messages(): Promise<any[]>;
+}
+
+let gatewayMode = "ok";
+const gateway = Bun.serve({
+	hostname: "127.0.0.1", port: 0,
+	async fetch() {
+		if (gatewayMode === "reject") return Response.json({ error: "bad token" }, { status: 401 });
+		if (gatewayMode === "empty") return new Response("");
+		if (gatewayMode === "slow") await Bun.sleep(1500);
+		return Response.json({ ok: true, id: "m1" });
+	},
+});
+const gatewayUrl = `http://127.0.0.1:${gateway.port}`;
+
+function edge(env: FaceRoomEnv = { OPENCLAW_GATEWAY_URL: gatewayUrl }): Relay {
+	const sent: any[] = [];
+	const viewer = { send: (message: string) => sent.push(JSON.parse(message)) };
+	const ctx = { getWebSockets: (tag: string) => tag === "viewer" ? [viewer] : [] };
+	const room = new FaceRoom(ctx as unknown as DurableObjectState, env);
+	return {
+		post: (path, body, type = "application/json") => room.fetch(new Request(`https://face.test${path}`, {
+			method: "POST", headers: { "Content-Type": type }, body: type === "application/json" ? JSON.stringify(body) : body as BodyInit,
+		})),
+		messages: async () => sent,
+	};
+}
+
+let child: ReturnType<typeof Bun.spawn>;
+let base = "";
+let socket: WebSocket;
+const bunMessages: any[] = [];
+beforeAll(async () => {
+	const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
+	const port = probe.port;
+	probe.stop(true);
+	base = `http://127.0.0.1:${port}`;
+	child = Bun.spawn(["bun", `${import.meta.dir}/../../server/src/index.ts`], {
+		env: { ...process.env, FACE_PORT: String(port), FACE_API_KEY: "", FACE_RATE_LIMIT: "1000", FACE_CHAT_TIMEOUT: "400", FACE_IDLE_TIMEOUT: "300", OPENCLAW_GATEWAY_URL: gatewayUrl },
+		stdout: "ignore", stderr: "ignore",
+	});
+	for (let i = 0; i < 100; i++) {
+		if (await fetch(`${base}/health`).then(r => r.ok, () => false)) break;
+		await Bun.sleep(50);
+	}
+	socket = new WebSocket(`ws://127.0.0.1:${port}/ws/viewer`);
+	socket.onmessage = event => bunMessages.push(JSON.parse(event.data));
+	await new Promise((resolve, reject) => {
+		socket.onopen = resolve;
+		socket.onerror = () => reject(new Error("Viewer could not connect to the test server"));
+	});
+	await Bun.sleep(30);
+});
+afterAll(() => {
+	socket?.close();
+	child?.kill();
+	gateway.stop(true);
+});
+function selfHosted(): Relay {
+	bunMessages.length = 0;
+	return {
+		post: (path, body, type = "application/json") => fetch(base + path, {
+			method: "POST", headers: { "Content-Type": type }, body: type === "application/json" ? JSON.stringify(body) : body as BodyInit,
+		}),
+		messages: async () => { await Bun.sleep(40); return bunMessages; },
+	};
+}
+
+/** A silent 8 kHz, 8-bit WAV. */
+function wav(ms: number): Uint8Array {
+	const data = ms * 8;
+	const bytes = new Uint8Array(44 + data).fill(128, 44);
+	const view = new DataView(bytes.buffer);
+	const text = (at: number, value: string) => { for (let i = 0; i < value.length; i++) bytes[at + i] = value.charCodeAt(i); };
+	text(0, "RIFF"); view.setUint32(4, 36 + data, true); text(8, "WAVEfmt ");
+	view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+	view.setUint32(24, 8000, true); view.setUint32(28, 8000, true);
+	view.setUint16(32, 1, true); view.setUint16(34, 8, true); text(36, "data"); view.setUint32(40, data, true);
+	return bytes;
+}
+
+for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as const) {
+	describe(name, () => {
+		test("sequences rise past the clock, so viewers survive a restart", async () => {
+			const relay = open();
+			const before = Date.now();
+			const first = await (await relay.post("/api/speak", { text: "One" })).json() as { seq: number };
+			const second = await (await relay.post("/api/speak", { text: "Two" })).json() as { seq: number };
+			expect(first.seq).toBeGreaterThanOrEqual(before);
+			expect(second.seq).toBeGreaterThan(first.seq);
+		});
+
+		test("text is sent once and not repeated by later updates", async () => {
+			const relay = open();
+			await relay.post("/api/speak", { text: "Only once", detail: "note", expectAudio: false });
+			await relay.post("/api/state", { amplitude: 0.5 });
+			const states = (await relay.messages()).filter(m => m.type === "state");
+			expect(states.map(m => m.text)).toEqual(["Only once", null]);
+			expect(states.map(m => m.detail)).toEqual(["note", null]);
+		});
+
+		test("a late audio-done names the line it belongs to", async () => {
+			const relay = open();
+			const first = await (await relay.post("/api/speak", { text: "One" })).json() as { seq: number };
+			await relay.post("/api/speak", { text: "Two" });
+			await relay.post("/api/audio-done", { seq: first.seq });
+			expect((await relay.messages()).find(m => m.type === "audio-done").seq).toBe(first.seq);
+		});
+
+		test("relays large binary audio intact and rejects oversized or malformed audio", async () => {
+			const relay = open();
+			const clip = wav(40_000);
+			expect((await relay.post("/api/audio", clip, "audio/wav")).status).toBe(200);
+			const relayed = (await relay.messages()).find(m => m.type === "audio");
+			expect(Buffer.from(relayed.data, "base64").equals(Buffer.from(clip))).toBe(true);
+			expect((await relay.post("/api/audio", new Uint8Array(1024 * 1024 + 1), "audio/wav")).status).toBe(413);
+			expect((await relay.post("/api/audio", { data: 5 })).status).toBe(400);
+		});
+
+		test("chat reports gateway failures instead of success", async () => {
+			const relay = open();
+			const chat = async (mode: string, body: unknown = { message: "hello" }) => {
+				gatewayMode = mode;
+				const res = await relay.post("/api/chat", body);
+				return [res.status, await res.json()];
+			};
+			expect(await chat("ok")).toEqual([200, { ok: true, id: "m1" }]);
+			expect(await chat("empty")).toEqual([200, { ok: true }]);
+			expect(await chat("reject")).toEqual([502, { error: "Gateway returned 401", gatewayStatus: 401 }]);
+			expect((await chat("ok", { message: 5 }))[0]).toBe(400);
+			expect((await chat("ok", null))[0]).toBe(400);
+			expect((await chat("ok", { message: "x".repeat(4001) }))[0]).toBe(413);
+		});
+	});
+}
+
+test("self-hosted chat stops waiting for a silent gateway", async () => {
+	gatewayMode = "slow";
+	expect((await selfHosted().post("/api/chat", { message: "hello" })).status).toBe(504);
+});
+
+test("the idle timeout waits for audio to finish, and never ends waiting", async () => {
+	const relay = selfHosted();
+	const state = async () => (await (await fetch(`${base}/api/state`)).json() as { state: string }).state;
+	await relay.post("/api/speak", { text: "Long line" });
+	await relay.post("/api/audio", wav(900), "audio/wav");
+	await Bun.sleep(600);
+	expect(await state()).toBe("speaking");
+	await Bun.sleep(900);
+	expect(await state()).toBe("idle");
+	await relay.post("/api/state", { state: "waiting" });
+	await Bun.sleep(500);
+	expect(await state()).toBe("waiting");
+});

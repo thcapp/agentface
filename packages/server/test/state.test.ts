@@ -293,3 +293,27 @@ describe("publicState", () => {
 		expect(pub.emotionBlend).toBe(0.5);
 	});
 });
+
+describe("malformed values", () => {
+	const bad = ["0.5", "", "abc", {}, [], [1], true, Number.NaN, Number.POSITIVE_INFINITY];
+
+	test("never change a number or make it invalid", () => {
+		for (const field of ["amplitude", "emotionBlend", "intensity", "progress", "winkLeft", "winkRight"] as const) {
+			for (const value of bad) {
+				const s = createDefaultState();
+				mergeState(s, { [field]: 0.25 });
+				mergeState(s, { [field]: value });
+				expect(s[field]).toBe(0.25);
+			}
+		}
+		const s = createDefaultState();
+		for (const value of [...bad, null]) mergeState(s, { lookAt: { x: value, y: value } });
+		expect(s.lookAt).toEqual({ x: 0, y: 0 });
+	});
+
+	test("color must be a string", () => {
+		const s = createDefaultState();
+		mergeState(s, { color: ["#FF0000"] });
+		expect(s.color).toBeNull();
+	});
+});

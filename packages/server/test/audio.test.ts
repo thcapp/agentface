@@ -1,0 +1,41 @@
+import { expect, test } from "bun:test";
+import { PlaybackClock, base64DurationMs, binaryDurationMs, encodeBase64, nextAudioSeq } from "../src/audio.js";
+
+function wav(bytesPerSecond: number, dataBytes: number): Uint8Array {
+	const bytes = new Uint8Array(44 + dataBytes);
+	bytes.set([82, 73, 70, 70]);
+	new DataView(bytes.buffer).setUint32(28, bytesPerSecond, true);
+	return bytes;
+}
+
+test("reads the same playing time from binary and base64", () => {
+	const clip = wav(16_000, 32_000);
+	expect(binaryDurationMs(clip)).toBe(2000);
+	expect(base64DurationMs(encodeBase64(clip))).toBeCloseTo(2000, 0);
+});
+
+test("unreadable audio adds no time", () => {
+	expect(binaryDurationMs(new Uint8Array(10))).toBe(0);
+	expect(binaryDurationMs(wav(0, 100))).toBe(0);
+	expect(base64DurationMs("not base64!")).toBe(0);
+});
+
+test("a misleading header cannot hold the face or overflow a timer", () => {
+	const clock = new PlaybackClock();
+	for (let i = 0; i < 5; i++) clock.add(binaryDurationMs(wav(1, 1_000_000)), 1000);
+	expect(clock.remaining(1000)).toBe(600_000);
+});
+
+test("queued clips add up and a new line starts over", () => {
+	const clock = new PlaybackClock();
+	clock.add(2000, 1000);
+	clock.add(3000, 1500);
+	expect(clock.remaining(1500)).toBe(4500);
+	clock.restart();
+	expect(clock.remaining(1500)).toBe(0);
+});
+
+test("sequences keep rising when the clock moves backwards", () => {
+	expect(nextAudioSeq(0, 500)).toBe(500);
+	expect(nextAudioSeq(900, 500)).toBe(901);
+});

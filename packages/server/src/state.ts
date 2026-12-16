@@ -52,6 +52,11 @@ export function createDefaultState(): FaceStateData {
 	};
 }
 
+/** Clamp a real number. Strings, objects and non-finite values leave the state alone. */
+function number(value: unknown, min: number, max: number, fallback: number): number {
+	return typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+}
+
 /** Merge a partial update into current state with validation. */
 export function mergeState(current: FaceStateData, partial: Record<string, unknown>): void {
 	if (partial.type === "reset") {
@@ -62,37 +67,27 @@ export function mergeState(current: FaceStateData, partial: Record<string, unkno
 	if (partial.state !== undefined && VALID_STATES.has(partial.state as string)) {
 		current.state = partial.state as string;
 	}
-	if (partial.amplitude !== undefined) {
-		current.amplitude = Math.max(0, Math.min(1, Number(partial.amplitude)));
-	}
+	current.amplitude = number(partial.amplitude, 0, 1, current.amplitude);
 	if (partial.emotion !== undefined && VALID_EMOTIONS.has(partial.emotion as string)) {
 		current.emotion = partial.emotion as string;
 	}
 	if (partial.emotionSecondary !== undefined && VALID_EMOTIONS.has(partial.emotionSecondary as string)) {
 		current.emotionSecondary = partial.emotionSecondary as string;
 	}
-	if (partial.emotionBlend !== undefined) {
-		current.emotionBlend = Math.max(0, Math.min(1, Number(partial.emotionBlend)));
-	}
-	if (partial.intensity !== undefined) {
-		current.intensity = Math.max(0, Math.min(1, Number(partial.intensity)));
-	}
+	current.emotionBlend = number(partial.emotionBlend, 0, 1, current.emotionBlend);
+	current.intensity = number(partial.intensity, 0, 1, current.intensity);
 	if (partial.progress !== undefined) {
-		current.progress = partial.progress === null
-			? null
-			: Math.max(0, Math.min(1, Number(partial.progress)));
+		const progress = number(partial.progress, 0, 1, -1);
+		if (partial.progress === null) current.progress = null;
+		else if (progress >= 0) current.progress = progress;
 	}
 	if (partial.lookAt !== undefined && typeof partial.lookAt === "object" && partial.lookAt !== null) {
 		const la = partial.lookAt as { x?: unknown; y?: unknown };
-		const x = Number(la.x);
-		const y = Number(la.y);
-		if (!isNaN(x)) current.lookAt.x = Math.max(-1, Math.min(1, x));
-		if (!isNaN(y)) current.lookAt.y = Math.max(-1, Math.min(1, y));
+		current.lookAt.x = number(la.x, -1, 1, current.lookAt.x);
+		current.lookAt.y = number(la.y, -1, 1, current.lookAt.y);
 	}
-	if (partial.color !== undefined) {
-		current.color = (partial.color === null || HEX_COLOR_RE.test(partial.color as string))
-			? (partial.color as string | null)
-			: current.color;
+	if (partial.color === null || (typeof partial.color === "string" && HEX_COLOR_RE.test(partial.color))) {
+		current.color = partial.color;
 	}
 	if (partial.text !== undefined) {
 		current.text = typeof partial.text === "string" ? partial.text : null;
@@ -101,16 +96,23 @@ export function mergeState(current: FaceStateData, partial: Record<string, unkno
 		current.detail = typeof partial.detail === "string" ? partial.detail : null;
 	}
 	if (partial.textDuration !== undefined) {
-		current.textDuration = Math.max(500, Math.min(30000, Number(partial.textDuration) || 3000));
+		current.textDuration = number(partial.textDuration, 500, 30000, 3000);
 	}
-	if (partial.winkLeft !== undefined) {
-		current.winkLeft = Math.max(0, Math.min(1, Number(partial.winkLeft)));
-	}
-	if (partial.winkRight !== undefined) {
-		current.winkRight = Math.max(0, Math.min(1, Number(partial.winkRight)));
-	}
+	current.winkLeft = number(partial.winkLeft, 0, 1, current.winkLeft);
+	current.winkRight = number(partial.winkRight, 0, 1, current.winkRight);
 
 	current._ts = Date.now();
+}
+
+/** States an agent may hold indefinitely without being returned to idle. */
+export function holdsWithoutTimeout(state: string): boolean {
+	return state === "sleeping" || state === "waiting";
+}
+
+/** Text and detail belong to one update. Clear them once sent so later updates do not repeat them. */
+export function clearEphemeral(current: FaceStateData): void {
+	current.text = null;
+	current.detail = null;
 }
 
 /** Return state without internal fields. */

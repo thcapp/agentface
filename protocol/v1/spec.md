@@ -198,17 +198,19 @@ Auth: `Authorization: Bearer <key>` header when `FACE_API_KEY` is set.
 
 Returns `{"ok": true, "seq": <int>}`.
 
-**POST /api/audio-done** signals end of the current audio stream. Takes no body. Returns `{"ok": true, "seq": <int>}`.
+**POST /api/audio-done** signals end of an audio stream. The optional body `{"seq": <int>}` names the line that finished and defaults to the current one; viewers ignore a sequence that is no longer current. Returns `{"ok": true, "seq": <int>}`.
 
 **POST /api/speak** is an atomic operation that:
-1. Increments the server's audio sequence number
+1. Raises the server's audio sequence number. Sequences always rise, also across server restarts, but are not consecutive
 2. Sets state to `"speaking"` (or the `state` value in the body)
 3. Merges any additional state fields from the JSON body
 4. Broadcasts an `audio-seq` message so viewers flush stale audio
 
+Set `"expectAudio": false` when no audio will follow, so viewers with built-in speech start at once instead of waiting.
+
 Returns `{"ok": true, "seq": <int>, "state": {...}}`.
 
-**POST /api/chat** proxies a user message to the OpenClaw gateway. Body: `{"message": "<string>"}`. Requires `OPENCLAW_GATEWAY_URL` env var. Returns the gateway response.
+**POST /api/chat** proxies a user message to the OpenClaw gateway. Body: `{"message": "<string>"}`. Requires `OPENCLAW_GATEWAY_URL` env var. Returns the gateway response, or an `error` with status 502 when the gateway fails and 504 when it does not answer in time (`FACE_CHAT_TIMEOUT`, 60000 ms by default).
 
 ### WebSocket
 
@@ -228,7 +230,7 @@ Agent auth: `?token=<key>` query parameter.
 | `state` | (all state fields) | Full state broadcast |
 | `audio` | `data` (base64), `format` ("wav"), `seq` (int) | Audio chunk for playback |
 | `audio-done` | `seq` (int) | End of audio stream — viewer should play remaining buffer then stop |
-| `audio-seq` | `seq` (int) | New speech started — viewer should flush old audio queue |
+| `audio-seq` | `seq` (int), `expectAudio` (bool) | New speech started — viewer should flush old audio queue |
 | `pong` | — | Keepalive response |
 | `error` | `message` (string) | Error notification (e.g., rate limited) |
 
@@ -302,7 +304,7 @@ This provides a zero-config speech path for agents that don't have a TTS server.
 ## Server Behaviors
 
 ### Idle Timeout
-If no state update for 30s, auto-transitions to `idle` + `neutral`. The `sleeping` and `waiting` states are exempt.
+If no state update for 30s, auto-transitions to `idle` + `neutral`. The wait is extended by the playing time of WAV audio already sent. The `sleeping` and `waiting` states are exempt.
 
 ### Auto-Sleep
 When last agent disconnects → `sleeping` after 5s. When first agent connects → `idle`.
