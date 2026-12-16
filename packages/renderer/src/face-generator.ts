@@ -1404,6 +1404,9 @@ function blendRemaining(target: object, a: object, b: object, t: number, skip: s
  */
 export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number): FaceDefinition {
 	t = clamp(t, 0, 1);
+	// At either end there is nothing to blend, so keep that parent exactly, credits included.
+	if (t === 0) return structuredClone(a);
+	if (t === 1) return structuredClone(b);
 
 	const lerpN = (va: number | undefined, vb: number | undefined, fallback: number): number => {
 		return lerp(va ?? fallback, vb ?? fallback, t);

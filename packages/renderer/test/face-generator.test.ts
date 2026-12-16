@@ -287,6 +287,17 @@ describe("interpolatePacks", () => {
 		}
 	});
 
+	test("returns an independent copy of a parent at either end", () => {
+		const a = community("axolotl");
+		const b = community("robot");
+		for (const [t, parent] of [[0, a], [1, b], [-1, a], [2, b]] as const) {
+			const copy = interpolatePacks(a, b, t);
+			expect(copy).toEqual(parent);
+			expect(copy).not.toBe(parent);
+			expect(copy.geometry.eyes).not.toBe(parent.geometry.eyes);
+		}
+	});
+
 	test("takes artwork whole from the nearer parent", () => {
 		const axolotl = community("axolotl");
 		const robot = community("robot");
