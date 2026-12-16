@@ -1,3 +1,4 @@
+import type { CharacterArt, CompiledArt } from "./character-art.js";
 /** Valid face states (activities). */
 export const STATES = [
 	"idle", "thinking", "speaking", "listening",
@@ -223,6 +224,8 @@ export interface AccessoryPhysicsState {
 export interface FaceGeometry {
 	headShape: HeadShape;
 	headArtwork: HeadArtwork;
+	/** Artwork supplied by the pack itself; takes precedence over headArtwork. */
+	headArt: CompiledArt | null;
 	headW: number;
 	headH: number;
 	headY: number;
@@ -425,7 +428,8 @@ export interface FaceDefinition {
 		shape?: HeadShape;
 		head?: {
 			shape?: HeadShape;
-			artwork?: HeadArtwork;
+			/** A built-in drawing by name, or the pack's own artwork. */
+			artwork?: HeadArtwork | CharacterArt;
 			width?: number;
 			height?: number;
 			verticalPosition?: number;

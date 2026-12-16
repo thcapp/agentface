@@ -33,7 +33,13 @@
         "head": {
           "type": "object",
           "properties": {
-            "artwork": { "type": "string", "enum": ["none", "beacon", "stationery", "visor", "pumpkin", "bunny", "shell", "capsule", "console", "scout", "sun", "pebble", "star", "terminal", "bear", "axolotl", "red-panda", "flapjack", "frog", "owl", "orbit", "storm", "ember", "wisp", "toadstool", "peach", "latte", "onigiri", "tape", "television"] },
+            "artwork": {
+              "description": "A built-in drawing by name, or the pack's own artwork.",
+              "anyOf": [
+                { "type": "string", "enum": ["none", "beacon", "stationery", "visor", "pumpkin", "bunny", "shell", "capsule", "console", "scout", "sun", "pebble", "star", "terminal", "bear", "axolotl", "red-panda", "flapjack", "frog", "owl", "orbit", "storm", "ember", "wisp", "toadstool", "peach", "latte", "onigiri", "tape", "television"] },
+                { "$ref": "#/$defs/characterArt" }
+              ]
+            },
             "shape": {
               "type": "string",
               "enum": ["fullscreen", "circle", "rounded", "oval", "squircle", "hexagon", "diamond", "egg", "pill", "shield", "cloud", "octagon"]
@@ -594,5 +600,356 @@
       }
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "artColor": {
+      "type": "string",
+      "pattern": "^(base|#([0-9a-fA-F]{6}|[0-9a-fA-F]{8}))$",
+      "description": "Hex colour, or \"base\" for the pack's head fill."
+    },
+    "artPaint": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/artColor"
+        },
+        {
+          "type": "object",
+          "required": [
+            "from",
+            "to",
+            "colors"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "to": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "colors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/artColor"
+              },
+              "minItems": 2,
+              "maxItems": 6
+            }
+          }
+        }
+      ]
+    },
+    "artNumber": {
+      "description": "A constant, or value plus each signal times its factor. index counts copies of the nearest repeating group from 0. Angles are radians, clockwise.",
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "index": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "lookX": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "lookY": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "breathe": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "amplitude": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "browLeft": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "browRight": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            }
+          }
+        }
+      ]
+    },
+    "artLayer": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "d"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "fill"
+              ]
+            },
+            {
+              "required": [
+                "stroke"
+              ]
+            }
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "path"
+            },
+            "fill": {
+              "$ref": "#/$defs/artPaint"
+            },
+            "stroke": {
+              "$ref": "#/$defs/artColor"
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 100
+            },
+            "d": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "at",
+            "radius"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "fill"
+              ]
+            },
+            {
+              "required": [
+                "stroke"
+              ]
+            }
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "ellipse"
+            },
+            "fill": {
+              "$ref": "#/$defs/artPaint"
+            },
+            "stroke": {
+              "$ref": "#/$defs/artColor"
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 100
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/artNumber"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "radius": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/artNumber"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "angle": {
+              "$ref": "#/$defs/artNumber"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "at",
+            "size"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "fill"
+              ]
+            },
+            {
+              "required": [
+                "stroke"
+              ]
+            }
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "rect"
+            },
+            "fill": {
+              "$ref": "#/$defs/artPaint"
+            },
+            "stroke": {
+              "$ref": "#/$defs/artColor"
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 100
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "size": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "corner": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "layers"
+          ],
+          "additionalProperties": false,
+          "description": "Applied in order: mirror, repeat, move, rotate, scale.",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "mirror": {
+              "type": "boolean"
+            },
+            "repeat": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            "move": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/artNumber"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "rotate": {
+              "$ref": "#/$defs/artNumber"
+            },
+            "scale": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/artNumber"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/artLayer"
+              },
+              "minItems": 1
+            }
+          }
+        }
+      ]
+    },
+    "characterArt": {
+      "type": "object",
+      "description": "Head artwork in a -100..100 space on both axes; +y is down. The renderer also limits nesting, layer count and drawing steps.",
+      "required": [
+        "mounts",
+        "layers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mounts": {
+          "type": "object",
+          "required": [
+            "top",
+            "bottom"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "top": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "bottom": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            }
+          }
+        },
+        "screen": {
+          "type": "boolean"
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artLayer"
+          },
+          "minItems": 1
+        }
+      }
+    }
+  }
 }

@@ -41,7 +41,7 @@
 	},
 	"robot": {
 		"draws": 35,
-		"gradients": 2
+		"gradients": 0
 	},
 	"warm": {
 		"draws": 44,
@@ -65,7 +65,7 @@
 	},
 	"axolotl": {
 		"draws": 33,
-		"gradients": 1
+		"gradients": 0
 	},
 	"red-panda": {
 		"draws": 24,
@@ -121,7 +121,7 @@
 	},
 	"television": {
 		"draws": 32,
-		"gradients": 1
+		"gradients": 0
 	},
 	"default--court": {
 		"draws": 35,
@@ -149,50 +149,50 @@
 	},
 	"robot--court": {
 		"draws": 56,
-		"gradients": 2
+		"gradients": 0
 	},
 	"robot--snow": {
 		"draws": 53,
-		"gradients": 2
+		"gradients": 0
 	},
 	"robot--magic": {
 		"draws": 54,
-		"gradients": 2
+		"gradients": 0
 	},
 	"robot--studio": {
 		"draws": 53,
-		"gradients": 2
+		"gradients": 0
 	},
 	"robot--sea": {
 		"draws": 52,
-		"gradients": 2
+		"gradients": 0
 	},
 	"robot--bloom": {
 		"draws": 92,
-		"gradients": 2
+		"gradients": 0
 	},
 	"axolotl--court": {
 		"draws": 54,
-		"gradients": 1
+		"gradients": 0
 	},
 	"axolotl--snow": {
 		"draws": 51,
-		"gradients": 1
+		"gradients": 0
 	},
 	"axolotl--magic": {
 		"draws": 52,
-		"gradients": 1
+		"gradients": 0
 	},
 	"axolotl--studio": {
 		"draws": 51,
-		"gradients": 1
+		"gradients": 0
 	},
 	"axolotl--sea": {
 		"draws": 50,
-		"gradients": 1
+		"gradients": 0
 	},
 	"axolotl--bloom": {
 		"draws": 90,
-		"gradients": 1
+		"gradients": 0
 	}
 }

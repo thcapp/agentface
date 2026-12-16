@@ -10,7 +10,56 @@
   "geometry": {
     "head": {
       "shape": "rounded",
-      "artwork": "television",
+      "artwork": {
+        "mounts": {"top": -49, "bottom": 65},
+        "screen": true,
+        "layers": [
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "path", "d": "M0 -47L45 -87", "stroke": "#201b36", "width": 5},
+              {"type": "ellipse", "at": [45, -87], "radius": [6, 6], "fill": "#fff6dc", "stroke": "#201b36"},
+              {"type": "rect", "at": [41, 64], "size": [17, 18], "corner": 3, "fill": "#201b36"}
+            ]
+          },
+          {
+            "type": "rect",
+            "at": [-92, -53],
+            "size": [184, 124],
+            "corner": 20,
+            "fill": {"from": -53, "to": 71, "colors": ["#ffd492", "base", "#ba4e2a"]},
+            "stroke": "#201b36",
+            "width": 4
+          },
+          {
+            "type": "rect",
+            "at": [-82, -42],
+            "size": [137, 101],
+            "corner": 21,
+            "fill": "#16343c",
+            "stroke": "#201b36",
+            "width": 4
+          },
+          {"type": "path", "d": "M-68 -21Q-66 -32 -51 -32", "stroke": "#63838c", "width": 4},
+          {
+            "type": "group",
+            "repeat": 2,
+            "move": [72, {"value": -22, "index": 28}],
+            "rotate": {"index": 1, "lookX": 1},
+            "layers": [
+              {"type": "ellipse", "at": [0, 0], "radius": [10, 10], "fill": "#fff6dc", "stroke": "#201b36"},
+              {"type": "path", "d": "M0 -7V7", "stroke": "#201b36", "width": 3}
+            ]
+          },
+          {
+            "type": "group",
+            "repeat": 5,
+            "move": [0, {"index": 6}],
+            "layers": [{"type": "rect", "at": [62, 28], "size": [20, 3], "corner": 1, "fill": "#201b36"}]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94
     },

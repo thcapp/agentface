@@ -16,6 +16,7 @@
  * recoverable; the wrong face presented as the right one is not.
  */
 
+import { compileArt } from "./character-art.js";
 import type { FaceDefinition } from "./types.js";
 
 export type PackRef =
@@ -75,6 +76,15 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 					errors.push(`geometry.eyes.${k} must be a finite number`);
 				}
 			}
+		}
+	}
+
+	const head = isRecord(geometry) ? geometry.head : undefined;
+	if (isRecord(head) && head.artwork !== undefined && typeof head.artwork !== "string") {
+		try {
+			compileArt(head.artwork);
+		} catch (err) {
+			errors.push((err as Error).message.replace("[openface] ", ""));
 		}
 	}
 

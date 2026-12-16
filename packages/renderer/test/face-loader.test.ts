@@ -442,10 +442,11 @@ describe("applyFaceDefinition", () => {
 		const emotionColors = createEmotionColors();
 
 		applyFaceDefinition(robotDef, geom, stateColors, emotionColors);
-		expect(geom.headArtwork).toBe("scout");
+		expect(geom.headArt?.screen).toBe(true);
 		expect(geom.mouthStyle).toBe("equalizer");
 		expect(geom.blushAlpha).toBe(0);
 		applyFaceDefinition(classicDef, geom, stateColors, emotionColors);
+		expect(geom.headArt).toBeNull();
 		expect(geom.headArtwork).toBe("none");
 		expect(geom.mouthStyle).toBe("storybook");
 		const classicStateMap = { ...(geom.mouthRendererByState ?? {}) };

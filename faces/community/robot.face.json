@@ -9,7 +9,65 @@
   "geometry": {
     "head": {
       "shape": "rounded",
-      "artwork": "scout",
+      "artwork": {
+        "mounts": {"top": -54, "bottom": 66},
+        "screen": true,
+        "layers": [
+          {"type": "path", "d": "M10 -50L29 -86", "stroke": "#201b36", "width": 5},
+          {"type": "ellipse", "at": [29, -86], "radius": [10, 10], "fill": "#ff4738", "stroke": "#201b36"},
+          {"type": "ellipse", "at": [26, -89], "radius": [3, 3], "fill": "#fff6dc"},
+          {
+            "type": "rect",
+            "at": [-39, 54],
+            "size": [78, 27],
+            "corner": 11,
+            "fill": "#535466",
+            "stroke": "#201b36",
+            "width": 4
+          },
+          {
+            "type": "group",
+            "repeat": 6,
+            "move": [{"index": 10}, 0],
+            "layers": [{"type": "rect", "at": [-27, 69], "size": [4, 8], "corner": 2, "fill": "#201b36"}]
+          },
+          {
+            "type": "rect",
+            "at": [-98, -22],
+            "size": [196, 59],
+            "corner": 14,
+            "fill": "#ed7722",
+            "stroke": "#201b36",
+            "width": 4
+          },
+          {
+            "type": "rect",
+            "at": [-85, -59],
+            "size": [170, 128],
+            "corner": 39,
+            "fill": {"from": -59, "to": 69, "colors": ["#fff39d", "base", "base", "#ea7922"]},
+            "stroke": "#201b36",
+            "width": 4
+          },
+          {"type": "path", "d": "M-72 -36Q-63 -52 -44 -52H9", "stroke": "#fff6dc", "width": 4},
+          {
+            "type": "rect",
+            "at": [-74, -39],
+            "size": [148, 94],
+            "corner": 31,
+            "fill": {"from": -39, "to": 55, "colors": ["#304156", "#0b1228", "#19243b"]},
+            "stroke": "#201b36"
+          },
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "rect", "at": [47, 19], "size": [16, 5], "corner": 2.5, "fill": "#ff805c"},
+              {"type": "ellipse", "at": [68, -41], "radius": [2, 2], "fill": "#201b36"}
+            ]
+          }
+        ]
+      },
       "width": 0.94,
       "height": 0.94,
       "verticalPosition": 0

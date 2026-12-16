@@ -1,3 +1,4 @@
+import { compileArt } from "./character-art.js";
 import { mounts } from "./wearables.js";
 import type { AccessoryDefinition, FaceDefinition, WearableStyle } from "./types.js";
 
@@ -94,9 +95,13 @@ export function dressFace(face: FaceDefinition, id: string): FaceDefinition {
 		},
 	];
 	const eyes = copy.geometry.eyes;
+	const artwork = copy.geometry.head?.artwork;
+	// Compiling also reports malformed pack art before anything is built on top of it.
+	const art = artwork && typeof artwork === "object" ? compileArt(artwork) : undefined;
+	const builtin = typeof artwork === "string" ? artwork : "none";
 	if (extra === "feelers") {
 		const head = copy.geometry.head;
-		const forehead = head?.artwork ? mounts[head.artwork]?.[0] : undefined;
+		const forehead = (art?.mounts ?? mounts[builtin])?.[0];
 		const top =
 			head?.shape && head.shape !== "fullscreen"
 				? (head.verticalPosition ?? 0) - (head.height ?? 0.82) * (-(forehead ?? -84) / 200 - 0.06)
@@ -121,9 +126,8 @@ export function dressFace(face: FaceDefinition, id: string): FaceDefinition {
 			stateOverrides: { sleeping: { restAngle: 69 }, alert: { restAngle: 22 } },
 		});
 	} else if (extra) {
-		const screen = ["scout", "visor", "terminal", "capsule", "television", "tape"].includes(
-			copy.geometry.head?.artwork ?? "",
-		);
+		const screen =
+			art?.screen ?? ["scout", "visor", "terminal", "capsule", "television", "tape"].includes(builtin);
 		const width = Math.min(eyes.spacing * 0.88, Math.max(0.086, eyes.baseWidth * 1.62));
 		const height = eyes.baseHeight * (eyes.style === "oval" ? 0.48 : 1);
 		pieces.push({

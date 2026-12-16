@@ -10,7 +10,50 @@
   "geometry": {
     "head": {
       "shape": "oval",
-      "artwork": "axolotl",
+      "artwork": {
+        "mounts": {"top": -52, "bottom": 54},
+        "layers": [
+          {
+            "type": "group",
+            "mirror": true,
+            "move": [52, -4],
+            "scale": [1, 1.42],
+            "layers": [
+              {
+                "type": "group",
+                "repeat": 3,
+                "rotate": {"value": -1.05, "index": 0.97, "lookY": 0.105, "amplitude": -0.14, "breathe": 0.16},
+                "layers": [
+                  {
+                    "type": "path",
+                    "d": "M0 -6L14 -13L17 -9L24 -16L25 -10L35 -14L32 -7Q53 0 32 7L35 14L25 10L24 16L17 9L14 13L0 6Z",
+                    "fill": "#ff4381",
+                    "stroke": "#822555",
+                    "width": 2.6
+                  },
+                  {"type": "path", "d": "M4 0H32", "stroke": "#ffb1bd", "width": 3}
+                ]
+              }
+            ]
+          },
+          {
+            "type": "path",
+            "d": "M0 -57C46 -57 66 -31 66 8Q66 60 0 60T-66 8C-66 -31 -46 -57 0 -57Z",
+            "fill": {"from": -57, "to": 60, "colors": ["#ffffff", "base", "#ff9bb8"]},
+            "stroke": "#822555",
+            "width": 3.5
+          },
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
+              {"type": "ellipse", "at": [47, 14], "radius": [12, 7], "fill": "#ff7496"},
+              {"type": "ellipse", "at": [44, 12], "radius": [2, 1.5], "fill": "#ffffff"}
+            ]
+          },
+          {"type": "path", "d": "M-28 -35L-22 -38M-13 -40L-9 -41", "stroke": "#ffffff", "width": 4}
+        ]
+      },
       "width": 0.94,
       "height": 0.94
     },

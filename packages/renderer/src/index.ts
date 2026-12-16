@@ -1,5 +1,6 @@
 export { OUTFITS, dressFace } from "./wardrobe.js";
 export { WEARABLES, type WearableDefinition, type WearableStyle } from "./types.js";
+export type { ArtLayer, ArtNumber, ArtPaint, ArtPair, CharacterArt } from "./character-art.js";
 export type {
 	AccessoryDefinition,
 	AccessoryLayer,

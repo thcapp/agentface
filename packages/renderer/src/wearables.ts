@@ -58,7 +58,7 @@ export function wearableFrame(g: FaceGeometry, a: WearableDefinition) {
 	const [w, up, down] = fit[a.style];
 	const top = up > down;
 	const floating = g.headShape !== "fullscreen";
-	const mount = mounts[g.headArtwork] ?? [-89, 89];
+	const mount = g.headArt?.mounts ?? mounts[g.headArtwork] ?? [-89, 89];
 	const size = w * (a.scale ?? 1) * (floating ? g.headW / 0.94 : 1);
 	const edge = floating
 		? g.headY + (g.headH * mount[top ? 0 : 1]) / 200
