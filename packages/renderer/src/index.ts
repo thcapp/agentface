@@ -26,6 +26,7 @@ export type {
 } from "./types.js";
 
 export { STATES, EMOTIONS, DEFAULT_STATE_COLORS, DEFAULT_EMOTION_COLORS } from "./types.js";
+export { renderFaceStill, type StillFocus, type StillOptions } from "./still.js";
 export { dlerp, hexToRGB, rgbToHex } from "./math.js";
 export { createDefaultGeometry, applyFaceDefinition, createStateColors, createEmotionColors } from "./face-loader.js";
 export { parsePackRef, resolvePack, serializePackRef, validatePack } from "./pack-resolver.js";
@@ -66,7 +67,7 @@ import { hexToRGB } from "./math.js";
 import type { ColorState } from "./draw.js";
 import { FramePacer } from "./frame-pacing.js";
 import { applyFaceDefinition, createDefaultGeometry, createEmotionColors, createStateColors, normalizeFaceDefinition } from "./face-loader.js";
-import { interpolate } from "./interpolation.js";
+import { createCurrentState, createTargetState, interpolate } from "./interpolation.js";
 import type { InterpolationContext } from "./interpolation.js";
 import type {
 	AccessoryPhysicsState,
@@ -147,20 +148,8 @@ export class FaceRenderer {
 		// Context attributes cannot change after creation; all styles support switching to an overlay.
 		this.ctx = this.canvas.getContext("2d", { alpha: true })!;
 
-		this.target = {
-			state: "idle", emotion: "neutral",
-			emotionSecondary: "neutral", emotionBlend: 0, intensity: 1.0,
-			amplitude: 0, lookX: 0, lookY: 0, color: null,
-			winkLeft: 0, winkRight: 0, progress: null,
-		};
-		this.current = {
-			amplitude: 0, lookX: 0, lookY: 0, mouthOpen: 0,
-			browLeft: 0, browRight: 0, lidTop: 1, shake: 0,
-			breathe: 0, pulse: 0, happiness: 0, confusion: 0,
-			eyeScaleL: 1, eyeScaleR: 1, tilt: 0, bounce: 1,
-			blushAlpha: 0, winkL: 0, winkR: 0,
-			squint: 0, mouthWidth: 0, mouthAsymmetry: 0, eyeSlopeL: 0, eyeSlopeR: 0,
-		};
+		this.target = createTargetState();
+		this.current = createCurrentState();
 		this.interpCtx = {
 			activeState: "idle",
 			activeEmotion: "neutral",

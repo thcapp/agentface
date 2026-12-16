@@ -63,6 +63,17 @@
 - `loadFaceDefinition(def)` — load a face definition object directly
 - `setText(text, duration?)` — show/hide text overlay imperatively
 
+## Still pictures
+
+`renderFaceStill(canvas, definition, options?)` draws one settled frame, for thumbnails and previews. It fills the canvas at its current pixel size, starts no animation and throws if the definition is invalid.
+
+```js
+import { dressFace, renderFaceStill } from "https://openface.live/open-face.js";
+renderFaceStill(canvas, dressFace(definition, "snow"), { focus: "eyes", emotion: "happy" });
+```
+
+Options: `focus` (`face`, `eyes` or `mouth`), `state`, `emotion`, and `style` (`classic` for a full background, `minimal` for a transparent one).
+
 ## Audio
 
 When `audio-enabled` is set, the element handles audio natively:

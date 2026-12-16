@@ -17,6 +17,26 @@ export interface InterpolationContext {
 	anticipation: AnticipationState;
 }
 
+export function createTargetState(): TargetState {
+	return {
+		state: "idle", emotion: "neutral",
+		emotionSecondary: "neutral", emotionBlend: 0, intensity: 1.0,
+		amplitude: 0, lookX: 0, lookY: 0, color: null,
+		winkLeft: 0, winkRight: 0, progress: null,
+	};
+}
+
+export function createCurrentState(): CurrentState {
+	return {
+		amplitude: 0, lookX: 0, lookY: 0, mouthOpen: 0,
+		browLeft: 0, browRight: 0, lidTop: 1, shake: 0,
+		breathe: 0, pulse: 0, happiness: 0, confusion: 0,
+		eyeScaleL: 1, eyeScaleR: 1, tilt: 0, bounce: 1,
+		blushAlpha: 0, winkL: 0, winkR: 0,
+		squint: 0, mouthWidth: 0, mouthAsymmetry: 0, eyeSlopeL: 0, eyeSlopeR: 0,
+	};
+}
+
 interface EmotionDeltas {
 	happiness: number;
 	browL: number;
