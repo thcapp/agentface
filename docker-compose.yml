@@ -11,6 +11,9 @@ services:
       FACE_MAX_VIEWERS: 50
       FACE_MAX_AGENTS: 5
       FACE_RATE_LIMIT: 60
+      OPENCLAW_GATEWAY_URL: ${OPENCLAW_GATEWAY_URL:-}
+      OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN:-}
+      OPENCLAW_SESSION_KEY: ${OPENCLAW_SESSION_KEY:-agent:main}
     deploy:
       resources:
         limits:

@@ -1,13 +1,17 @@
-FROM oven/bun:1-alpine
-
+# Build the element and face packs here, so the image never depends on local build output.
+FROM oven/bun:1-alpine AS build
 WORKDIR /app
+COPY package.json bun.lock* tsconfig*.json ./
+COPY packages/ packages/
+COPY faces/ faces/
+RUN bun install --ignore-scripts && bun run build:element && bun run build:server
 
-COPY package.json bun.lock* ./
-COPY packages/server/package.json packages/server/
-RUN bun install --production --frozen-lockfile 2>/dev/null || bun install --production
-
-COPY packages/server/src/ packages/server/src/
-COPY packages/server/public/ packages/server/public/
+# The server itself has no runtime dependencies.
+FROM oven/bun:1-alpine
+WORKDIR /app
+COPY --from=build /app/packages/server/package.json packages/server/
+COPY --from=build /app/packages/server/src/ packages/server/src/
+COPY --from=build /app/packages/server/public/ packages/server/public/
 
 EXPOSE 9999
 

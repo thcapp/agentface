@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+packages/server/public/open-face.js
+packages/server/public/faces
+packages/server-edge/public
+packages/server-edge/.wrangler
+docs
+scratch
+site
