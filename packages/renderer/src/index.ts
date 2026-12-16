@@ -252,10 +252,18 @@ export class FaceRenderer {
 
 	/** Load a face definition (from parsed .face.json). */
 	loadFace(def: FaceDefinition): void {
-		normalizeFaceDefinition(def);
-		// Reset pack-derived config so previous face traits cannot leak across swaps.
-		this.resetFaceConfig();
-		applyFaceDefinition(def, this.geom, this.stateColors, this.emotionColors);
+		// Pack normalization adds defaults. Keep drafts and cached definitions intact,
+		// and don't disturb the live scene if artwork or geometry fails to load.
+		const candidate = structuredClone(def);
+		const geom = createDefaultGeometry();
+		const states = createStateColors();
+		const emotions = createEmotionColors();
+		normalizeFaceDefinition(candidate);
+		applyFaceDefinition(candidate, geom, states, emotions);
+		const [r, g, b] = hexToRGB(states.idle || "#4FC3F7");
+		this.geom = geom;
+		this.stateColors = states;
+		this.emotionColors = emotions;
 
 		// Reset interpolated state — snap to neutral so old pack values don't linger
 		this.current.lookX = 0;
@@ -279,8 +287,6 @@ export class FaceRenderer {
 		this.current.eyeSlopeR = 0;
 
 		// Snap color to new pack's idle color
-		const idleColor = this.stateColors.idle || "#4FC3F7";
-		const [r, g, b] = hexToRGB(idleColor);
 		this.colorState.r = r;
 		this.colorState.g = g;
 		this.colorState.b = b;
