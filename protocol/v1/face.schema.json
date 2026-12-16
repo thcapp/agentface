@@ -33,6 +33,7 @@
         "head": {
           "type": "object",
           "properties": {
+            "artwork": { "type": "string", "enum": ["none", "beacon", "stationery", "visor", "pumpkin", "bunny", "shell", "capsule", "console", "scout", "sun", "pebble", "star", "terminal", "bear", "axolotl", "red-panda", "flapjack", "frog", "owl", "orbit", "storm", "ember", "wisp", "toadstool", "peach", "latte", "onigiri", "tape", "television"] },
             "shape": {
               "type": "string",
               "enum": ["fullscreen", "circle", "rounded", "oval", "squircle", "hexagon", "diamond", "egg", "pill", "shield", "cloud", "octagon"]
@@ -154,7 +155,7 @@
             "verticalPosition": { "type": "number" },
             "style": {
               "type": "string",
-              "enum": ["curve", "cat", "slit", "zigzag", "pixel", "circle", "fang", "smirk", "wave", "none"]
+              "enum": ["curve", "cat", "slit", "zigzag", "pixel", "circle", "fang", "storybook", "equalizer", "smirk", "wave", "none"]
             },
             "speakingBase": { "type": "number" },
             "renderer": { "type": "string", "enum": ["fill", "line"] },
@@ -412,7 +413,7 @@
         "required": ["id", "type", "anchor"],
         "properties": {
           "id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "type": { "type": "string", "enum": ["antenna", "glasses"] },
+          "type": { "type": "string", "enum": ["antenna", "glasses", "wearable"] },
           "enabled": { "type": "boolean" },
           "layer": { "type": "string", "enum": ["back", "mid", "front", "overlay"] },
           "anchor": {
@@ -490,6 +491,17 @@
         },
         "allOf": [
           {
+            "if": { "properties": { "type": { "const": "wearable" } } },
+            "then": {
+              "required": ["style"],
+              "properties": {
+                "style": { "type": "string", "enum": ["crown", "beanie", "wizard", "beret", "sailor", "flowers", "bow", "scarf", "pendant", "kerchief", "collar", "garland"] },
+                "scale": { "type": "number", "minimum": 0.4, "maximum": 1.6 },
+                "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+              }
+            }
+          },
+          {
             "if": { "properties": { "type": { "const": "antenna" } } },
             "then": {
               "required": ["segments", "segmentLength"],
@@ -542,7 +554,7 @@
             }
           }
         ],
-        "additionalProperties": false
+        "unevaluatedProperties": false
       }
     },
 

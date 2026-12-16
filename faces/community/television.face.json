@@ -1,0 +1,128 @@
+{
+  "$type": "face",
+  "$version": "1.0.0",
+  "meta": {
+    "name": "Rabbit Ears",
+    "author": "Open Face",
+    "license": "MIT",
+    "description": "A tangerine tabletop TV with tuning knobs that track your gaze."
+  },
+  "geometry": {
+    "head": {
+      "shape": "rounded",
+      "artwork": "television",
+      "width": 0.94,
+      "height": 0.94
+    },
+    "eyes": {
+      "style": "rectangle",
+      "baseWidth": 0.031,
+      "baseHeight": 0.052,
+      "spacing": 0.135,
+      "verticalPosition": -0.016,
+      "constraints": {
+        "scaleMin": 0.76,
+        "scaleMax": 1.12
+      },
+      "specular": {
+        "enabled": false,
+        "shape": "circle",
+        "size": 0.245,
+        "shiftX": 0.34,
+        "shiftY": 0.3,
+        "lookFollow": 0.08
+      },
+      "pupil": {
+        "enabled": false,
+        "color": "#251436",
+        "size": 0.54,
+        "lookFollow": 0.93
+      }
+    },
+    "mouth": {
+      "style": "pixel",
+      "width": 0.119,
+      "verticalPosition": 0.12,
+      "renderer": "fill",
+      "rendererByState": {
+        "alert": "fill",
+        "speaking": "fill",
+        "reacting": "fill"
+      },
+      "rendererByEmotion": {
+        "surprised": "fill",
+        "excited": "fill",
+        "happy": "fill"
+      },
+      "constraints": {
+        "openMax": 0.61
+      }
+    },
+    "brows": {
+      "enabled": true,
+      "renderer": "flat",
+      "range": 0.026,
+      "baseThickness": 0.25,
+      "verticalOffset": 1.5
+    },
+    "blush": {
+      "enabled": false
+    }
+  },
+  "palette": {
+    "states": {
+      "idle": "#64B9AB",
+      "thinking": "#62A6A7",
+      "speaking": "#7DB4A0",
+      "listening": "#62C0AC",
+      "reacting": "#7CAD9D",
+      "puzzled": "#70ADB3",
+      "alert": "#968F8A",
+      "working": "#5CB4B3",
+      "sleeping": "#3B6670",
+      "waiting": "#63B1A8",
+      "loading": "#62AEA8"
+    },
+    "head": {
+      "fill": "#FF893E"
+    },
+    "feature": "#B5FFC7",
+    "specular": "#FFFFFF",
+    "emotionColorBlend": 0.14
+  },
+  "animation": {
+    "breathY": 0.002,
+    "headSway": 0.001,
+    "blinkInterval": [
+      5,
+      10
+    ],
+    "doubleBlink": 0.098,
+    "lerp": {
+      "mouth": 0.39,
+      "lookAt": 0.13
+    }
+  },
+  "personality": {
+    "energy": 0.49,
+    "warmth": 0.38,
+    "playfulness": 0.49,
+    "stability": 0.65,
+    "expressiveness": 0.5
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.34,
+      "mouth": 0.1
+    },
+    "listening": {
+      "tilt": -0.036
+    },
+    "thinking": {
+      "tilt": 0.042
+    },
+    "reacting": {
+      "tilt": 0.0245
+    }
+  }
+}

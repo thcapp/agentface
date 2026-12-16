@@ -1,0 +1,125 @@
+{
+  "$type": "face",
+  "$version": "1.0.0",
+  "meta": {
+    "name": "Axolotl",
+    "author": "Open Face",
+    "license": "MIT",
+    "description": "Six raspberry gills flutter with its voice."
+  },
+  "geometry": {
+    "head": {
+      "shape": "oval",
+      "artwork": "axolotl",
+      "width": 0.94,
+      "height": 0.94
+    },
+    "eyes": {
+      "style": "oval",
+      "baseWidth": 0.046,
+      "baseHeight": 0.132,
+      "spacing": 0.155,
+      "verticalPosition": -0.022,
+      "constraints": {
+        "scaleMin": 0.76,
+        "scaleMax": 1.22
+      },
+      "specular": {
+        "enabled": true,
+        "shape": "circle",
+        "size": 0.245,
+        "shiftX": 0.34,
+        "shiftY": 0.3,
+        "lookFollow": 0.08
+      },
+      "pupil": {
+        "enabled": false,
+        "color": "#251436",
+        "size": 0.54,
+        "lookFollow": 0.93
+      }
+    },
+    "mouth": {
+      "style": "curve",
+      "width": 0.128,
+      "verticalPosition": 0.068,
+      "renderer": "line",
+      "rendererByState": {
+        "alert": "fill",
+        "speaking": "fill",
+        "reacting": "fill"
+      },
+      "rendererByEmotion": {
+        "surprised": "fill",
+        "excited": "fill",
+        "happy": "fill"
+      },
+      "constraints": {
+        "openMax": 0.61
+      }
+    },
+    "brows": {
+      "enabled": false,
+      "renderer": "none"
+    },
+    "blush": {
+      "enabled": false
+    }
+  },
+  "palette": {
+    "states": {
+      "idle": "#34ACC0",
+      "thinking": "#399BB9",
+      "speaking": "#54A9B1",
+      "listening": "#39B5BE",
+      "reacting": "#54A2AF",
+      "puzzled": "#48A2C4",
+      "alert": "#758698",
+      "working": "#34A9C4",
+      "sleeping": "#235F7A",
+      "waiting": "#3BA6BA",
+      "loading": "#39A3B9"
+    },
+    "head": {
+      "fill": "#FFD3E2"
+    },
+    "feature": "#491434",
+    "specular": "#FFFFFF",
+    "emotionColorBlend": 0.14
+  },
+  "animation": {
+    "breathY": 0.009,
+    "headSway": 0.012299999999999998,
+    "blinkInterval": [
+      2,
+      4.5
+    ],
+    "doubleBlink": 0.164,
+    "lerp": {
+      "mouth": 0.39,
+      "lookAt": 0.13
+    }
+  },
+  "personality": {
+    "energy": 0.82,
+    "warmth": 0.76,
+    "playfulness": 0.82,
+    "stability": 0.65,
+    "expressiveness": 0.78
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.34,
+      "mouth": 0.1
+    },
+    "listening": {
+      "tilt": -0.036
+    },
+    "thinking": {
+      "tilt": 0.042
+    },
+    "reacting": {
+      "tilt": 0.041
+    }
+  }
+}

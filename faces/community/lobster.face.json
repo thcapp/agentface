@@ -6,27 +6,25 @@
     "name": "Lobster",
     "author": "Open Face",
     "license": "MIT",
-    "description": "Full crustacean mode — deep red shell, long sweeping antennae, twitchy underwater motion"
+    "description": "A red reef dweller with restless feelers and snapping claws."
   },
   "geometry": {
-    "shape": "fullscreen",
     "head": {
-      "shape": "rounded",
-      "width": 0.82,
-      "height": 0.64,
-      "verticalPosition": -0.085,
-      "radius": 0.18,
-      "strokeWidth": 0.0045
+      "shape": "oval",
+      "artwork": "shell",
+      "width": 0.94,
+      "height": 0.94,
+      "verticalPosition": 0
     },
     "eyes": {
       "style": "dot",
-      "baseWidth": 0.036,
-      "baseHeight": 0.036,
-      "spacing": 0.205,
-      "verticalPosition": -0.06,
+      "baseWidth": 0.048,
+      "baseHeight": 0.051,
+      "spacing": 0.137,
+      "verticalPosition": -0.04,
       "constraints": {
-        "scaleMin": 0.85,
-        "scaleMax": 1.32
+        "scaleMin": 0.72,
+        "scaleMax": 1.22
       },
       "stateScales": {
         "idle": [
@@ -75,18 +73,24 @@
         ]
       },
       "specular": {
+        "enabled": true,
+        "size": 0.236,
+        "shiftX": 0.33,
+        "shiftY": 0.31,
+        "lookFollow": 0.08,
+        "alpha": 1
+      },
+      "pupil": {
         "enabled": false,
-        "size": 0,
-        "shiftX": 0.5,
-        "shiftY": 0.5,
-        "lookFollow": 0,
-        "alpha": 0
+        "size": 0.58,
+        "color": "#181138",
+        "lookFollow": 0.95
       }
     },
     "mouth": {
-      "width": 0.11,
-      "verticalPosition": 0.132,
-      "style": "slit",
+      "width": 0.097,
+      "verticalPosition": 0.072,
+      "style": "curve",
       "renderer": "line",
       "rendererByState": {
         "speaking": "fill",
@@ -96,92 +100,39 @@
       "speakingBase": 0.07,
       "constraints": {
         "openMin": 0,
-        "openMax": 0.58,
-        "widthMin": -0.22,
-        "widthMax": 0.18
+        "openMax": 0.62,
+        "widthMin": -0.24,
+        "widthMax": 0.24
+      },
+      "rendererByEmotion": {
+        "excited": "fill",
+        "surprised": "fill",
+        "happy": "fill"
       }
     },
     "brows": {
       "enabled": false,
-      "renderer": "none",
-      "constraints": {
-        "min": 0,
-        "max": 0
-      }
+      "renderer": "none"
     },
     "blush": {
-      "enabled": false,
-      "maxAlpha": 0,
-      "size": 0.45
-    },
-    "body": {
-      "enabled": true,
-      "anchor": {
-        "x": 0,
-        "y": 0.355
-      },
-      "shape": "roundedRect",
-      "width": 0.38,
-      "height": 0.26,
-      "radius": 0.08,
-      "neck": {
-        "enabled": false,
-        "width": 0.1,
-        "height": 0.04,
-        "offsetY": -0.16
-      },
-      "shoulders": {
-        "enabled": false,
-        "width": 0.52,
-        "slope": 0.08,
-        "thickness": 0.06
-      },
-      "arms": {
-        "enabled": true,
-        "style": "arc",
-        "spread": 0.34,
-        "drop": 0.24,
-        "bend": 0.22,
-        "thickness": 0.034
-      },
-      "motion": {
-        "breathFollow": 0.46,
-        "tiltFollow": 0.34,
-        "weightShift": 0.32,
-        "idleSway": 0.16,
-        "idleSwayRate": 1.05,
-        "speakingBob": 0.1
-      },
-      "constraints": {
-        "maxTilt": 0.038,
-        "maxShiftX": 0.042,
-        "maxShiftY": 0.036
-      }
+      "enabled": false
     }
   },
   "palette": {
-    "feature": "#111111",
+    "feature": "#270F20",
     "blush": "#7A2A20",
-    "body": {
-      "fill": "#8A1D1D",
-      "stroke": "#5A1212",
-      "neck": "#5A1212",
-      "arms": "#671616",
-      "shadow": "#170505",
-      "shadowAlpha": 0.24
-    },
     "states": {
-      "idle": "#8E1F1F",
-      "thinking": "#7B1A1A",
-      "speaking": "#9A2420",
-      "listening": "#96261E",
-      "reacting": "#AA2C22",
-      "puzzled": "#742020",
-      "alert": "#5E1616",
-      "working": "#832121",
-      "sleeping": "#4A1313",
-      "waiting": "#6D1E1E",
-      "loading": "#601919"
+      "idle": "#FFAB65",
+      "thinking": "#CF774A",
+      "speaking": "#DB7A4C",
+      "listening": "#D97B4B",
+      "reacting": "#E07D4D",
+      "puzzled": "#CD794C",
+      "alert": "#C57549",
+      "working": "#D2794D",
+      "sleeping": "#BE7447",
+      "waiting": "#CA784B",
+      "loading": "#C6764A"
     },
     "emotions": {
       "neutral": null,
@@ -198,11 +149,10 @@
       "embarrassed": "#7D3028",
       "proud": "#B4422F"
     },
-    "emotionColorBlend": 0.5,
+    "emotionColorBlend": 0.17,
     "specular": "#FFFFFF",
     "head": {
-      "fill": "#A52424",
-      "stroke": "#5A1212"
+      "fill": "#EC3125"
     }
   },
   "animation": {
@@ -265,22 +215,22 @@
       "type": "antenna",
       "layer": "front",
       "anchor": {
-        "x": 0.2,
-        "y": -0.235
+        "x": 0.139,
+        "y": -0.215
       },
       "segments": 8,
-      "segmentLength": 0.14,
-      "restAngle": 62,
-      "restCurve": 0.62,
-      "tipCurl": 1,
+      "segmentLength": 0.066,
+      "restAngle": 35,
+      "restCurve": 0.29,
+      "tipCurl": 0.52,
       "thickness": {
         "base": 0.014,
         "tip": 0.0036
       },
       "tipShape": "circle",
       "tipSize": 0.0075,
-      "color": "#5E1B12",
-      "tipColor": "#742217",
+      "color": "#751328",
+      "tipColor": "#A32B24",
       "symmetry": "mirrorX",
       "physics": {
         "enabled": true,
@@ -291,8 +241,8 @@
       },
       "stateOverrides": {
         "thinking": {
-          "restCurve": 0.7,
-          "tipCurl": 1,
+          "restCurve": 0.48999999999999994,
+          "tipCurl": 0.36,
           "physics": {
             "stiffness": 0.86,
             "damping": 0.84
@@ -300,8 +250,8 @@
         },
         "sleeping": {
           "restAngle": 56,
-          "restCurve": 0.58,
-          "tipCurl": 0.92,
+          "restCurve": 0.40599999999999997,
+          "tipCurl": 0.3312,
           "physics": {
             "gravity": 0.03,
             "stiffness": 0.6,
@@ -310,8 +260,8 @@
         },
         "alert": {
           "restAngle": 70,
-          "restCurve": 0.78,
-          "tipCurl": 1,
+          "restCurve": 0.5459999999999999,
+          "tipCurl": 0.36,
           "physics": {
             "gravity": 0,
             "stiffness": 0.92,
@@ -335,8 +285,8 @@
   ],
   "states": {
     "idle": {
-      "mouth": 0.03,
-      "happiness": 0,
+      "mouth": 0.13,
+      "happiness": 0.37,
       "lid": 0.95
     },
     "thinking": {

@@ -76,6 +76,8 @@ export interface CurrentState {
 
 /** Eye rendering style. */
 export type EyeStyle = "oval" | "round" | "rectangle" | "dot" | "almond" | "crescent" | "star" | "heart" | "cat" | "cross" | "diamond" | "semicircle";
+export const HEAD_ARTWORK = ["none", "beacon", "stationery", "visor", "pumpkin", "bunny", "shell", "capsule", "console", "scout", "sun", "pebble", "star", "terminal", "bear", "axolotl", "red-panda", "flapjack", "frog", "owl", "orbit", "storm", "ember", "wisp", "toadstool", "peach", "latte", "onigiri", "tape", "television"] as const;
+export type HeadArtwork = typeof HEAD_ARTWORK[number];
 /** Head/background silhouette style. */
 export type HeadShape = "fullscreen" | "circle" | "rounded" | "oval" | "squircle" | "hexagon" | "diamond" | "egg" | "pill" | "shield" | "cloud" | "octagon";
 /** Brow rendering style. */
@@ -89,7 +91,7 @@ export type EyelidRenderer = "none" | "cover";
 /** Body silhouette style. */
 export type BodyShape = "capsule" | "trapezoid" | "roundedRect" | "blob";
 /** Mouth shape style. */
-export type MouthStyle = "curve" | "cat" | "slit" | "zigzag" | "pixel" | "circle" | "fang" | "smirk" | "wave" | "none";
+export type MouthStyle = "storybook" | "equalizer" | "curve" | "cat" | "slit" | "zigzag" | "pixel" | "circle" | "fang" | "smirk" | "wave" | "none";
 /** Specular highlight shape. */
 export type SpecularShape = "circle" | "star" | "crescent" | "dual" | "line" | "cross" | "ring" | "none";
 /** Pupil shape. */
@@ -120,7 +122,7 @@ export interface FaceDecoration {
 /** Accessory render layer. */
 export type AccessoryLayer = "back" | "mid" | "front" | "overlay";
 /** Accessory type. */
-export type AccessoryType = "antenna" | "glasses";
+export type AccessoryType = "antenna" | "glasses" | "wearable";
 
 export interface AccessoryOverridePatch {
 	color?: string;
@@ -192,7 +194,17 @@ export interface GlassesAccessoryDefinition extends AccessoryDefinitionBase {
 	lensAlpha?: number;
 }
 
-export type AccessoryDefinition = AntennaAccessoryDefinition | GlassesAccessoryDefinition;
+export const WEARABLES = ["crown", "beanie", "wizard", "beret", "sailor", "flowers", "bow", "scarf", "pendant", "kerchief", "collar", "garland"] as const;
+export type WearableStyle = typeof WEARABLES[number];
+
+export interface WearableDefinition extends AccessoryDefinitionBase {
+	type: "wearable";
+	style: WearableStyle;
+	scale?: number;
+	accent?: string;
+}
+
+export type AccessoryDefinition = AntennaAccessoryDefinition | GlassesAccessoryDefinition | WearableDefinition;
 
 export interface AccessoryPhysicsPoint {
 	x: number;
@@ -210,6 +222,7 @@ export interface AccessoryPhysicsState {
 /** Geometry parameters derived from face definition. */
 export interface FaceGeometry {
 	headShape: HeadShape;
+	headArtwork: HeadArtwork;
 	headW: number;
 	headH: number;
 	headY: number;
@@ -412,6 +425,7 @@ export interface FaceDefinition {
 		shape?: HeadShape;
 		head?: {
 			shape?: HeadShape;
+			artwork?: HeadArtwork;
 			width?: number;
 			height?: number;
 			verticalPosition?: number;

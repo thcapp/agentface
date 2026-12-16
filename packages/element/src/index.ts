@@ -1,8 +1,9 @@
+export { WEARABLES, OUTFITS, dressFace } from "@openface/renderer";
 export { OpenFaceElement } from "./element.js";
 
 // Re-export useful types from renderer
 export type { FaceDefinition, FaceState, FaceEmotion, StateUpdate, StyleVariant } from "@openface/renderer";
-export const OPEN_FACE_BUILD = "2026-04-01-research-backed-packs";
+export const OPEN_FACE_BUILD = "2026-12-16-wardrobe";
 
 // Register the custom element
 import { OpenFaceElement } from "./element.js";

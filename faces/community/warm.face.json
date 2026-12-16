@@ -4,23 +4,22 @@
   "meta": {
     "name": "Warm",
     "author": "Agent Face",
-    "description": "Round, friendly, bouncy — big eyes, warm palette, expressive"
+    "description": "A little sunrise with tangerine rays and warm, freckled cheeks."
   },
   "geometry": {
-    "shape": "fullscreen",
     "head": {
-      "shape": "circle",
-      "width": 0.76,
-      "height": 0.76,
-      "verticalPosition": -0.075,
-      "strokeWidth": 0.0035
+      "shape": "oval",
+      "artwork": "sun",
+      "width": 0.94,
+      "height": 0.94,
+      "verticalPosition": 0
     },
     "eyes": {
-      "style": "round",
-      "baseWidth": 0.07,
-      "baseHeight": 0.09,
-      "spacing": 0.17,
-      "verticalPosition": -0.07,
+      "style": "oval",
+      "baseWidth": 0.038,
+      "baseHeight": 0.105,
+      "spacing": 0.153,
+      "verticalPosition": -0.038,
       "stateScales": {
         "idle": [
           1,
@@ -68,126 +67,74 @@
         ]
       },
       "pupil": {
-        "enabled": true,
-        "size": 0.2,
-        "shiftX": 0.46,
-        "shiftY": 0.42,
-        "lookFollow": 0.82
-      },
-      "eyelid": {
-        "renderer": "cover",
-        "strength": 0.25
+        "enabled": false,
+        "size": 0.58,
+        "color": "#181138",
+        "lookFollow": 0.95
       },
       "constraints": {
-        "scaleMin": 0.75,
-        "scaleMax": 1.5
+        "scaleMin": 0.72,
+        "scaleMax": 1.22
       },
       "specular": {
         "enabled": true,
-        "size": 0.25,
-        "shiftX": 0.35,
-        "shiftY": 0.3,
-        "lookFollow": 0.16,
+        "size": 0.236,
+        "shiftX": 0.33,
+        "shiftY": 0.31,
+        "lookFollow": 0.08,
         "alpha": 1
       }
     },
     "mouth": {
-      "width": 0.18,
-      "verticalPosition": 0.125,
+      "width": 0.132,
+      "verticalPosition": 0.07,
       "style": "curve",
       "speakingBase": 0.12,
       "constraints": {
-        "openMin": 0.02,
-        "openMax": 0.95,
-        "widthMin": -0.3,
-        "widthMax": 0.4
+        "openMin": 0,
+        "openMax": 0.62,
+        "widthMin": -0.24,
+        "widthMax": 0.24
+      },
+      "renderer": "line",
+      "rendererByState": {
+        "speaking": "fill",
+        "reacting": "fill",
+        "alert": "fill"
+      },
+      "rendererByEmotion": {
+        "excited": "fill",
+        "surprised": "fill",
+        "happy": "fill"
       }
     },
     "brows": {
       "enabled": true,
-      "baseThickness": 0.2,
-      "range": 0.06,
-      "curveRange": 0.03,
-      "verticalOffset": 1.15,
-      "renderer": "line",
-      "constraints": {
-        "min": -0.7,
-        "max": 0.9
-      }
+      "renderer": "arch",
+      "baseThickness": 0.27,
+      "range": 0.033,
+      "curveRange": 0.019,
+      "verticalOffset": 1
     },
     "blush": {
-      "enabled": true,
-      "maxAlpha": 0.25,
-      "size": 0.7
-    },
-    "body": {
-      "enabled": true,
-      "anchor": {
-        "x": 0,
-        "y": 0.33
-      },
-      "shape": "blob",
-      "width": 0.35,
-      "height": 0.25,
-      "radius": 0.1,
-      "neck": {
-        "enabled": false,
-        "width": 0.11,
-        "height": 0.06,
-        "offsetY": -0.2
-      },
-      "shoulders": {
-        "enabled": false,
-        "width": 0.48,
-        "slope": 0.08,
-        "thickness": 0.05
-      },
-      "arms": {
-        "enabled": true,
-        "style": "arc",
-        "spread": 0.19,
-        "drop": 0.12,
-        "bend": 0.09,
-        "thickness": 0.02
-      },
-      "motion": {
-        "breathFollow": 0.58,
-        "tiltFollow": 0.42,
-        "weightShift": 0.28,
-        "idleSway": 0.14,
-        "idleSwayRate": 0.9,
-        "speakingBob": 0.12
-      },
-      "constraints": {
-        "maxTilt": 0.038,
-        "maxShiftX": 0.04,
-        "maxShiftY": 0.034
-      }
+      "enabled": false
     }
   },
   "palette": {
-    "feature": "#2D2D2D",
+    "feature": "#732F21",
     "blush": "#FF9E80",
-    "body": {
-      "fill": "#F3BC9E",
-      "stroke": "#3A312E",
-      "neck": "#3A312E",
-      "arms": "#3A312E",
-      "shadow": "#694536",
-      "shadowAlpha": 0.16
-    },
     "states": {
-      "idle": "#FFAB91",
-      "thinking": "#CE93D8",
-      "speaking": "#FFAB91",
-      "listening": "#A5D6A7",
-      "reacting": "#FFE082",
-      "puzzled": "#FFCC80",
-      "alert": "#EF9A9A",
-      "working": "#90CAF9",
-      "sleeping": "#B39DDB",
-      "waiting": "#CFD8DC",
-      "loading": "#B0BEC5"
+      "idle": "#F98470",
+      "thinking": "#EA8995",
+      "speaking": "#FB927C",
+      "listening": "#DBA284",
+      "reacting": "#FBA576",
+      "puzzled": "#FB9E76",
+      "alert": "#F58C7F",
+      "working": "#D39DA1",
+      "sleeping": "#E08D97",
+      "waiting": "#EAA297",
+      "loading": "#DF998F"
     },
     "emotions": {
       "neutral": null,
@@ -207,8 +154,7 @@
     "emotionColorBlend": 0.7,
     "specular": "#FFFFFF",
     "head": {
-      "fill": "#F8C5AB",
-      "stroke": "#8A5F4F"
+      "fill": "#FFD54B"
     }
   },
   "animation": {
@@ -264,5 +210,11 @@
     "warmth": 0.95,
     "stability": 0.5,
     "playfulness": 0.7
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.37,
+      "mouth": 0.13
+    }
   }
 }

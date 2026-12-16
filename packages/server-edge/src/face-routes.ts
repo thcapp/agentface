@@ -62,7 +62,7 @@ export async function checkFaceAuth(request: Request, url: URL, username: string
 /** The parts of a stored face record that decide what the viewer renders. */
 interface FaceAppearanceRecord {
 	face?: string;
-	config?: { pack?: unknown };
+	config?: { pack?: unknown; outfit?: unknown };
 }
 
 /** Serve the face viewer HTML with the username's WebSocket URL injected */
@@ -87,13 +87,14 @@ export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors
 	});
 
 	// An appearance applied through the config API wins over the claim-time choice.
+	const outfit = typeof record?.config?.outfit === "string" ? record.config.outfit : undefined;
 	const ref = parsePackRef(record?.config?.pack ?? record?.face ?? "default");
 
 	// Bundled packs are fetched by the element itself, so they need no inlining and
 	// keep their shared cache. Only gallery and custom appearances are resolved here —
 	// those are the ones the viewer previously could not express and rendered as Default.
 	if (!ref || ref.kind === "builtin") {
-		return page(renderViewerHtml(username, ref?.id ?? "default", host));
+		return page(renderViewerHtml(username, ref?.id ?? "default", host, { outfit }));
 	}
 
 	const resolved = await resolvePack(ref, {
@@ -114,7 +115,7 @@ export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors
 		}));
 	}
 
-	return page(renderViewerHtml(username, "default", host, { pack: resolved.pack }));
+	return page(renderViewerHtml(username, "default", host, { pack: resolved.pack, outfit }));
 }
 
 /** Serve dashboard pointing at a specific face */

@@ -4,23 +4,22 @@
   "meta": {
     "name": "Halloween",
     "author": "Agent Face",
-    "description": "Spooky jack-o-lantern vibes — glowing dots in the dark, eerie and playful"
+    "description": "A ribbed jack-o'-lantern with a crooked stem and a single fang."
   },
   "geometry": {
-    "shape": "fullscreen",
     "head": {
-      "shape": "circle",
-      "width": 0.88,
-      "height": 0.88,
-      "verticalPosition": 0,
-      "strokeWidth": 0.004
+      "shape": "oval",
+      "artwork": "pumpkin",
+      "width": 0.94,
+      "height": 0.94,
+      "verticalPosition": 0
     },
     "eyes": {
-      "style": "dot",
-      "baseWidth": 0.04,
-      "baseHeight": 0.04,
-      "spacing": 0.14,
-      "verticalPosition": -0.06,
+      "style": "diamond",
+      "baseWidth": 0.073,
+      "baseHeight": 0.082,
+      "spacing": 0.17,
+      "verticalPosition": -0.03,
       "stateScales": {
         "idle": [
           1,
@@ -68,60 +67,73 @@
         ]
       },
       "constraints": {
-        "scaleMin": 0.75,
-        "scaleMax": 1.75
+        "scaleMin": 0.72,
+        "scaleMax": 1.22
       },
       "specular": {
-        "enabled": true,
-        "size": 0.18,
-        "shiftX": 0.25,
-        "shiftY": 0.2,
-        "lookFollow": 0.16,
+        "enabled": false,
+        "size": 0.236,
+        "shiftX": 0.33,
+        "shiftY": 0.31,
+        "lookFollow": 0.08,
         "alpha": 1
+      },
+      "pupil": {
+        "enabled": false,
+        "size": 0.58,
+        "color": "#181138",
+        "lookFollow": 0.95
       }
     },
     "mouth": {
-      "width": 0.16,
-      "verticalPosition": 0.13,
-      "style": "curve",
+      "width": 0.228,
+      "verticalPosition": 0.088,
+      "style": "fang",
       "speakingBase": 0.11,
       "constraints": {
         "openMin": 0,
-        "openMax": 0.95,
-        "widthMin": -0.4,
-        "widthMax": 0.4
+        "openMax": 0.62,
+        "widthMin": -0.24,
+        "widthMax": 0.24
+      },
+      "renderer": "fill",
+      "rendererByState": {
+        "speaking": "fill",
+        "reacting": "fill",
+        "alert": "fill"
+      },
+      "rendererByEmotion": {
+        "excited": "fill",
+        "surprised": "fill",
+        "happy": "fill"
       }
     },
     "brows": {
       "enabled": true,
-      "baseThickness": 0.2,
-      "range": 0.05,
-      "curveRange": 0.025,
-      "verticalOffset": 1.2,
-      "renderer": "block",
-      "constraints": {
-        "min": -0.4,
-        "max": 0.7
-      }
+      "renderer": "angled",
+      "baseThickness": 0.27,
+      "range": 0.033,
+      "curveRange": 0.019,
+      "verticalOffset": 1.57
     },
     "blush": {
       "enabled": false
     }
   },
   "palette": {
-    "feature": "#FF8800",
+    "feature": "#34142A",
     "states": {
-      "idle": "#1A0E00",
-      "thinking": "#180028",
-      "speaking": "#1A0E00",
-      "listening": "#0D1A0A",
-      "reacting": "#2A1500",
-      "puzzled": "#1A1000",
-      "alert": "#2A0000",
-      "working": "#1A1200",
-      "sleeping": "#0A0505",
-      "waiting": "#1A0D05",
-      "loading": "#120A05"
+      "idle": "#382253",
+      "thinking": "#2C1644",
+      "speaking": "#2D1B35",
+      "listening": "#291F39",
+      "reacting": "#331D35",
+      "puzzled": "#2D1C35",
+      "alert": "#331635",
+      "working": "#2D1C35",
+      "sleeping": "#271837",
+      "waiting": "#2D1A37",
+      "loading": "#2A1937"
     },
     "emotions": {
       "neutral": null,
@@ -139,10 +151,9 @@
       "proud": "#CC8800"
     },
     "emotionColorBlend": 0.3,
-    "specular": "#FFDD44",
+    "specular": "#FFFFFF",
     "head": {
-      "fill": "#241103",
-      "stroke": "#FF8800"
+      "fill": "#FF8024"
     }
   },
   "animation": {
@@ -201,8 +212,8 @@
   },
   "states": {
     "idle": {
-      "mouth": 0.1,
-      "happiness": 0.05,
+      "mouth": 0.13,
+      "happiness": 0.08,
       "brows": [
         -0.1,
         -0.1

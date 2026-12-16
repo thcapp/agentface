@@ -1,0 +1,125 @@
+{
+  "$type": "face",
+  "$version": "1.0.0",
+  "meta": {
+    "name": "Night Shift",
+    "author": "Open Face",
+    "license": "MIT",
+    "description": "A violet night owl with a watchful gaze and folded wings."
+  },
+  "geometry": {
+    "head": {
+      "shape": "oval",
+      "artwork": "owl",
+      "width": 0.94,
+      "height": 0.94
+    },
+    "eyes": {
+      "style": "dot",
+      "baseWidth": 0.084,
+      "baseHeight": 0.087,
+      "spacing": 0.15,
+      "verticalPosition": -0.042,
+      "constraints": {
+        "scaleMin": 0.76,
+        "scaleMax": 1.22
+      },
+      "specular": {
+        "enabled": true,
+        "shape": "circle",
+        "size": 0.245,
+        "shiftX": 0.34,
+        "shiftY": 0.3,
+        "lookFollow": 0.08
+      },
+      "pupil": {
+        "enabled": false,
+        "color": "#251436",
+        "size": 0.54,
+        "lookFollow": 0.93
+      }
+    },
+    "mouth": {
+      "style": "curve",
+      "width": 0.078,
+      "verticalPosition": 0.147,
+      "renderer": "line",
+      "rendererByState": {
+        "alert": "fill",
+        "speaking": "fill",
+        "reacting": "fill"
+      },
+      "rendererByEmotion": {
+        "surprised": "fill",
+        "excited": "fill",
+        "happy": "fill"
+      },
+      "constraints": {
+        "openMax": 0.43
+      }
+    },
+    "brows": {
+      "enabled": false,
+      "renderer": "none"
+    },
+    "blush": {
+      "enabled": false
+    }
+  },
+  "palette": {
+    "states": {
+      "idle": "#141538",
+      "thinking": "#1F1C47",
+      "speaking": "#3A2A3F",
+      "listening": "#1E364C",
+      "reacting": "#39243D",
+      "puzzled": "#2D2452",
+      "alert": "#5F1F3C",
+      "working": "#192A52",
+      "sleeping": "#131436",
+      "waiting": "#202748",
+      "loading": "#1F2447"
+    },
+    "head": {
+      "fill": "#654997"
+    },
+    "feature": "#231833",
+    "specular": "#FFFFFF",
+    "emotionColorBlend": 0.14
+  },
+  "animation": {
+    "breathY": 0.014,
+    "headSway": 0.003,
+    "blinkInterval": [
+      4,
+      7
+    ],
+    "doubleBlink": 0.04000000000000001,
+    "lerp": {
+      "mouth": 0.22,
+      "lookAt": 0.055
+    }
+  },
+  "personality": {
+    "energy": 0.2,
+    "warmth": 0.76,
+    "playfulness": 0.2,
+    "stability": 0.9,
+    "expressiveness": 0.78
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.21,
+      "mouth": 0.1
+    },
+    "listening": {
+      "tilt": 0.046
+    },
+    "thinking": {
+      "tilt": -0.028
+    },
+    "reacting": {
+      "tilt": 0.010000000000000002
+    }
+  }
+}

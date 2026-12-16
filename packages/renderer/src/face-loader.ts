@@ -1,3 +1,4 @@
+import { HEAD_ARTWORK, WEARABLES } from "./types.js";
 import type {
 	AccessoryDefinition,
 	AccessoryEmotionOverrideMap,
@@ -78,7 +79,7 @@ function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 		throw new Error(`[openface] accessories[${index}].id must be a non-empty string.`);
 	}
 	const type = raw.type;
-	if (type !== "antenna" && type !== "glasses") {
+	if (type !== "antenna" && type !== "glasses" && type !== "wearable") {
 		throw new Error(`[openface] accessories[${index}].type "${String(type)}" is unsupported.`);
 	}
 	if (!isRecord(raw.anchor) || typeof raw.anchor.x !== "number" || typeof raw.anchor.y !== "number") {
@@ -96,6 +97,16 @@ function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 		stateOverrides: normalizeStateOverrides(raw.stateOverrides),
 		emotionOverrides: normalizeEmotionOverrides(raw.emotionOverrides),
 	} as const;
+
+	if (type === "wearable") {
+		const style = WEARABLES.find(value => value === raw.style);
+		if (!style) throw new Error("[openface] Unsupported wearable style.");
+		const scale = raw.scale ?? 1;
+		if (typeof scale !== "number" || !Number.isFinite(scale) || scale < 0.4 || scale > 1.6) {
+			throw new Error("[openface] Wearable scale must be between 0.4 and 1.6.");
+		}
+		return { ...common, type, style, scale, accent: typeof raw.accent === "string" ? raw.accent : undefined };
+	}
 
 	if (type === "antenna") {
 		if (typeof raw.segments !== "number" || !Number.isInteger(raw.segments)) {
@@ -285,6 +296,8 @@ function normalizeMouthStyle(style: string): FaceGeometry["mouthStyle"] {
 		case "pixel":
 		case "circle":
 		case "fang":
+		case "storybook":
+		case "equalizer":
 		case "smirk":
 		case "wave":
 		case "none":
@@ -345,6 +358,7 @@ function normalizePerEyeOverride(raw: unknown): PerEyeOverride {
 export function createDefaultGeometry(): FaceGeometry {
 	return {
 		headShape: "fullscreen",
+		headArtwork: "none",
 		headW: 0.82,
 		headH: 0.82,
 		headY: 0,
@@ -531,6 +545,7 @@ export function applyFaceDefinition(
 	if (g.shape !== undefined) geom.headShape = normalizeHeadShape(String(g.shape));
 	if (headRecord && typeof headRecord === "object") {
 		const head = headRecord as Record<string, unknown>;
+		geom.headArtwork = HEAD_ARTWORK.find(name => name === head.artwork) ?? "none";
 		if (head.shape !== undefined) geom.headShape = normalizeHeadShape(String(head.shape));
 		if (typeof head.width === "number") geom.headW = head.width;
 		if (typeof head.height === "number") geom.headH = head.height;
@@ -672,7 +687,8 @@ export function applyFaceDefinition(
 
 	// Blush
 	if (bl) {
-		if (bl.maxAlpha !== undefined) geom.blushAlpha = bl.maxAlpha;
+		if (bl.enabled === false) geom.blushAlpha = 0;
+		else if (bl.maxAlpha !== undefined) geom.blushAlpha = bl.maxAlpha;
 		if (bl.size !== undefined) geom.blushSize = bl.size;
 	}
 

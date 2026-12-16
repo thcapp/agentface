@@ -4,24 +4,22 @@
   "meta": {
     "name": "Corporate",
     "author": "Agent Face",
-    "description": "Professional and composed — navy slate palette, minimal features, smooth motion"
+    "description": "Folded stationery, tortoiseshell specs and a tie for the nine-to-five."
   },
   "geometry": {
-    "shape": "fullscreen",
     "head": {
       "shape": "rounded",
-      "width": 0.78,
-      "height": 0.68,
-      "verticalPosition": -0.02,
-      "radius": 0.06,
-      "strokeWidth": 0.0045
+      "artwork": "stationery",
+      "width": 0.94,
+      "height": 0.94,
+      "verticalPosition": 0
     },
     "eyes": {
       "style": "oval",
-      "baseWidth": 0.055,
-      "baseHeight": 0.072,
-      "spacing": 0.16,
-      "verticalPosition": -0.05,
+      "baseWidth": 0.039,
+      "baseHeight": 0.108,
+      "spacing": 0.142,
+      "verticalPosition": -0.025,
       "stateScales": {
         "idle": [
           1,
@@ -69,70 +67,69 @@
         ]
       },
       "pupil": {
-        "enabled": true,
-        "size": 0.12,
-        "shiftX": 0.5,
-        "shiftY": 0.45,
-        "lookFollow": 0.82
-      },
-      "eyelid": {
-        "renderer": "cover",
-        "strength": 0.3
+        "enabled": false,
+        "size": 0.58,
+        "color": "#181138",
+        "lookFollow": 0.95
       },
       "constraints": {
-        "scaleMin": 0.8,
-        "scaleMax": 1.2
+        "scaleMin": 0.72,
+        "scaleMax": 1.22
       },
       "specular": {
         "enabled": true,
-        "size": 0.2,
-        "shiftX": 0.4,
-        "shiftY": 0.35,
-        "lookFollow": 0.16,
+        "size": 0.236,
+        "shiftX": 0.33,
+        "shiftY": 0.31,
+        "lookFollow": 0.08,
         "alpha": 1
       }
     },
     "mouth": {
-      "width": 0.12,
-      "verticalPosition": 0.13,
+      "width": 0.118,
+      "verticalPosition": 0.104,
       "style": "curve",
       "speakingBase": 0.08,
       "constraints": {
         "openMin": 0,
-        "openMax": 0.5,
-        "widthMin": -0.15,
-        "widthMax": 0.2
+        "openMax": 0.62,
+        "widthMin": -0.24,
+        "widthMax": 0.24
+      },
+      "renderer": "line",
+      "rendererByState": {
+        "speaking": "fill",
+        "reacting": "fill",
+        "alert": "fill"
+      },
+      "rendererByEmotion": {
+        "excited": "fill",
+        "surprised": "fill",
+        "happy": "fill"
       }
     },
     "brows": {
       "enabled": false,
-      "renderer": "none",
-      "constraints": {
-        "min": 0,
-        "max": 0
-      }
+      "renderer": "none"
     },
     "blush": {
       "enabled": false
-    },
-    "locks": {
-      "brows": true
     }
   },
   "palette": {
-    "feature": "#1A2744",
+    "feature": "#191833",
     "states": {
-      "idle": "#283B5B",
-      "thinking": "#344868",
-      "speaking": "#2C4060",
-      "listening": "#2E4A48",
-      "reacting": "#4A4030",
-      "puzzled": "#3D3D50",
-      "alert": "#4A2B2B",
-      "working": "#2A3E60",
-      "sleeping": "#1E2A40",
-      "waiting": "#3A3F50",
-      "loading": "#2F3545"
+      "idle": "#779EE6",
+      "thinking": "#5F7FB9",
+      "speaking": "#5C7CB6",
+      "listening": "#5D80AD",
+      "reacting": "#677CA4",
+      "puzzled": "#627BB0",
+      "alert": "#6775A3",
+      "working": "#5B7BB6",
+      "sleeping": "#5774AA",
+      "waiting": "#617CB0",
+      "loading": "#5D78AC"
     },
     "emotions": {
       "neutral": null,
@@ -150,10 +147,9 @@
       "proud": "#6A6A40"
     },
     "emotionColorBlend": 0.3,
-    "specular": "#C8D4E0",
+    "specular": "#FFFFFF",
     "head": {
-      "fill": "#304768",
-      "stroke": "#1A2744"
+      "fill": "#FFF4D8"
     }
   },
   "animation": {
@@ -217,16 +213,16 @@
       "layer": "overlay",
       "anchor": {
         "x": 0,
-        "y": -0.01
+        "y": 0
       },
       "shape": "rect",
-      "frameWidth": 0.055,
-      "frameHeight": 0.042,
+      "frameWidth": 0.103,
+      "frameHeight": 0.079,
       "bridgeWidth": 0.018,
-      "lineWidth": 0.008,
+      "lineWidth": 0.013,
       "followEyes": 0.45,
       "lensAlpha": 0.07,
-      "color": "#1A2744",
+      "color": "#362035",
       "stateOverrides": {
         "listening": {
           "lensAlpha": 0.1
@@ -240,8 +236,8 @@
   ],
   "states": {
     "idle": {
-      "mouth": 0.06,
-      "happiness": 0,
+      "mouth": 0.13,
+      "happiness": 0.37,
       "brows": [
         0,
         0

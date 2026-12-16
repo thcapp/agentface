@@ -1,0 +1,125 @@
+{
+  "$type": "face",
+  "$version": "1.0.0",
+  "meta": {
+    "name": "Pond Pop",
+    "author": "Open Face",
+    "license": "MIT",
+    "description": "A lime-green frog with a voice that puffs out its throat."
+  },
+  "geometry": {
+    "head": {
+      "shape": "oval",
+      "artwork": "frog",
+      "width": 0.94,
+      "height": 0.94
+    },
+    "eyes": {
+      "style": "dot",
+      "baseWidth": 0.067,
+      "baseHeight": 0.068,
+      "spacing": 0.188,
+      "verticalPosition": -0.145,
+      "constraints": {
+        "scaleMin": 0.76,
+        "scaleMax": 1.22
+      },
+      "specular": {
+        "enabled": true,
+        "shape": "circle",
+        "size": 0.245,
+        "shiftX": 0.34,
+        "shiftY": 0.3,
+        "lookFollow": 0.08
+      },
+      "pupil": {
+        "enabled": false,
+        "color": "#251436",
+        "size": 0.54,
+        "lookFollow": 0.93
+      }
+    },
+    "mouth": {
+      "style": "curve",
+      "width": 0.207,
+      "verticalPosition": 0.061,
+      "renderer": "line",
+      "rendererByState": {
+        "alert": "fill",
+        "speaking": "fill",
+        "reacting": "fill"
+      },
+      "rendererByEmotion": {
+        "surprised": "fill",
+        "excited": "fill",
+        "happy": "fill"
+      },
+      "constraints": {
+        "openMax": 0.61
+      }
+    },
+    "brows": {
+      "enabled": false,
+      "renderer": "none"
+    },
+    "blush": {
+      "enabled": false
+    }
+  },
+  "palette": {
+    "states": {
+      "idle": "#30786B",
+      "thinking": "#366F72",
+      "speaking": "#517D6A",
+      "listening": "#368976",
+      "reacting": "#517768",
+      "puzzled": "#45777D",
+      "alert": "#72635E",
+      "working": "#317E7D",
+      "sleeping": "#214550",
+      "waiting": "#387A73",
+      "loading": "#367772"
+    },
+    "head": {
+      "fill": "#9CDF46"
+    },
+    "feature": "#143A31",
+    "specular": "#FFFFFF",
+    "emotionColorBlend": 0.14
+  },
+  "animation": {
+    "breathY": 0.009,
+    "headSway": 0.0132,
+    "blinkInterval": [
+      2,
+      4.5
+    ],
+    "doubleBlink": 0.17600000000000002,
+    "lerp": {
+      "mouth": 0.39,
+      "lookAt": 0.13
+    }
+  },
+  "personality": {
+    "energy": 0.88,
+    "warmth": 0.76,
+    "playfulness": 0.88,
+    "stability": 0.65,
+    "expressiveness": 0.78
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.34,
+      "mouth": 0.1
+    },
+    "listening": {
+      "tilt": -0.036
+    },
+    "thinking": {
+      "tilt": 0.042
+    },
+    "reacting": {
+      "tilt": 0.044000000000000004
+    }
+  }
+}

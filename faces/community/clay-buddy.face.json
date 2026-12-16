@@ -4,23 +4,22 @@
   "meta": {
     "name": "Clay Buddy",
     "author": "Agent Face",
-    "description": "Soft clay-like companion — rounded features, gentle lids, plush motion"
+    "description": "A terracotta bear with a honey muzzle and thumbprint ears."
   },
   "geometry": {
-    "shape": "fullscreen",
     "head": {
-      "shape": "circle",
-      "width": 0.8,
-      "height": 0.8,
-      "verticalPosition": -0.04,
-      "strokeWidth": 0.0035
+      "shape": "oval",
+      "artwork": "bear",
+      "width": 0.94,
+      "height": 0.94,
+      "verticalPosition": 0
     },
     "eyes": {
-      "style": "round",
-      "baseWidth": 0.078,
-      "baseHeight": 0.095,
-      "spacing": 0.165,
-      "verticalPosition": -0.05,
+      "style": "dot",
+      "baseWidth": 0.044,
+      "baseHeight": 0.046,
+      "spacing": 0.164,
+      "verticalPosition": -0.019,
       "stateScales": {
         "idle": [
           1,
@@ -68,82 +67,74 @@
         ]
       },
       "pupil": {
-        "enabled": true,
-        "size": 0.22,
-        "shiftX": 0.46,
-        "shiftY": 0.43,
-        "color": "#3A2E2A",
-        "lookFollow": 0.82
-      },
-      "eyelid": {
-        "renderer": "cover",
-        "strength": 0.35,
-        "color": "#3A2E2A"
+        "enabled": false,
+        "size": 0.58,
+        "color": "#181138",
+        "lookFollow": 0.95
       },
       "constraints": {
-        "scaleMin": 0.78,
-        "scaleMax": 1.5
+        "scaleMin": 0.72,
+        "scaleMax": 1.22
       },
       "specular": {
         "enabled": true,
-        "size": 0.24,
-        "shiftX": 0.36,
-        "shiftY": 0.3,
-        "lookFollow": 0.16,
+        "size": 0.236,
+        "shiftX": 0.33,
+        "shiftY": 0.31,
+        "lookFollow": 0.08,
         "alpha": 1
       }
     },
     "mouth": {
-      "width": 0.19,
-      "verticalPosition": 0.145,
+      "width": 0.091,
+      "verticalPosition": 0.155,
       "style": "curve",
       "speakingBase": 0.12,
       "constraints": {
-        "openMin": 0.02,
-        "openMax": 0.95,
-        "widthMin": -0.28,
-        "widthMax": 0.42
+        "openMin": 0,
+        "openMax": 0.62,
+        "widthMin": -0.24,
+        "widthMax": 0.24
       },
-      "renderer": "fill",
+      "renderer": "line",
       "rendererByState": {
         "speaking": "fill",
         "reacting": "fill",
         "alert": "fill"
+      },
+      "rendererByEmotion": {
+        "excited": "fill",
+        "surprised": "fill",
+        "happy": "fill"
       }
     },
     "brows": {
       "enabled": true,
-      "baseThickness": 0.17,
-      "range": 0.055,
-      "curveRange": 0.03,
-      "verticalOffset": 1.18,
-      "renderer": "line",
-      "constraints": {
-        "min": -0.7,
-        "max": 0.9
-      }
+      "renderer": "arch",
+      "baseThickness": 0.27,
+      "range": 0.033,
+      "curveRange": 0.019,
+      "verticalOffset": 1.57
     },
     "blush": {
-      "enabled": true,
-      "maxAlpha": 0.25,
-      "size": 0.7
+      "enabled": false
     }
   },
   "palette": {
-    "feature": "#3A2E2A",
+    "feature": "#451C23",
     "blush": "#FFB6A2",
     "states": {
-      "idle": "#E8B99A",
-      "thinking": "#D8B7D8",
-      "speaking": "#E7B08E",
-      "listening": "#C8DDBF",
-      "reacting": "#F0C48E",
-      "puzzled": "#DDB7A1",
-      "alert": "#D89A90",
-      "working": "#C2CFE7",
-      "sleeping": "#C7B8D7",
-      "waiting": "#D8CFC6",
-      "loading": "#CFC7BC"
+      "idle": "#8CCED4",
+      "thinking": "#A7C6D5",
+      "speaking": "#ADC3BB",
+      "listening": "#A2D3CC",
+      "reacting": "#B0CABB",
+      "puzzled": "#A9C6C2",
+      "alert": "#A7BBBC",
+      "working": "#9FCEDB",
+      "sleeping": "#A1C6D5",
+      "waiting": "#A7CECF",
+      "loading": "#A4CBCB"
     },
     "emotions": {
       "neutral": null,
@@ -163,8 +154,7 @@
     "emotionColorBlend": 0.6,
     "specular": "#FFFFFF",
     "head": {
-      "fill": "#EEC4A8",
-      "stroke": "#8E6959"
+      "fill": "#DB7147"
     }
   },
   "animation": {
@@ -220,5 +210,11 @@
     "warmth": 0.95,
     "stability": 0.55,
     "playfulness": 0.7
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.37,
+      "mouth": 0.13
+    }
   }
 }

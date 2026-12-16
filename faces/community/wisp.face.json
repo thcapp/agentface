@@ -1,0 +1,125 @@
+{
+  "$type": "face",
+  "$version": "1.0.0",
+  "meta": {
+    "name": "Wisp",
+    "author": "Open Face",
+    "license": "MIT",
+    "description": "A floating ghost with a gold star and a shy smile."
+  },
+  "geometry": {
+    "head": {
+      "shape": "oval",
+      "artwork": "wisp",
+      "width": 0.94,
+      "height": 0.94
+    },
+    "eyes": {
+      "style": "oval",
+      "baseWidth": 0.048,
+      "baseHeight": 0.129,
+      "spacing": 0.138,
+      "verticalPosition": -0.012,
+      "constraints": {
+        "scaleMin": 0.76,
+        "scaleMax": 1.22
+      },
+      "specular": {
+        "enabled": true,
+        "shape": "star",
+        "size": 0.245,
+        "shiftX": 0.34,
+        "shiftY": 0.3,
+        "lookFollow": 0.08
+      },
+      "pupil": {
+        "enabled": false,
+        "color": "#251436",
+        "size": 0.54,
+        "lookFollow": 0.93
+      }
+    },
+    "mouth": {
+      "style": "cat",
+      "width": 0.095,
+      "verticalPosition": 0.094,
+      "renderer": "line",
+      "rendererByState": {
+        "alert": "fill",
+        "speaking": "fill",
+        "reacting": "fill"
+      },
+      "rendererByEmotion": {
+        "surprised": "fill",
+        "excited": "fill",
+        "happy": "fill"
+      },
+      "constraints": {
+        "openMax": 0.61
+      }
+    },
+    "brows": {
+      "enabled": false,
+      "renderer": "none"
+    },
+    "blush": {
+      "enabled": false
+    }
+  },
+  "palette": {
+    "states": {
+      "idle": "#3D306C",
+      "thinking": "#413373",
+      "speaking": "#5C416B",
+      "listening": "#414D77",
+      "reacting": "#5C3A68",
+      "puzzled": "#503A7E",
+      "alert": "#7B325F",
+      "working": "#3C417E",
+      "sleeping": "#272150",
+      "waiting": "#433E74",
+      "loading": "#413B73"
+    },
+    "head": {
+      "fill": "#E6EAFF"
+    },
+    "feature": "#361D5E",
+    "specular": "#FFFFFF",
+    "emotionColorBlend": 0.14
+  },
+  "animation": {
+    "breathY": 0.014,
+    "headSway": 0.0057,
+    "blinkInterval": [
+      4,
+      7
+    ],
+    "doubleBlink": 0.07600000000000001,
+    "lerp": {
+      "mouth": 0.22,
+      "lookAt": 0.055
+    }
+  },
+  "personality": {
+    "energy": 0.38,
+    "warmth": 0.76,
+    "playfulness": 0.38,
+    "stability": 0.9,
+    "expressiveness": 0.78
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.21,
+      "mouth": 0.1
+    },
+    "listening": {
+      "tilt": 0.046
+    },
+    "thinking": {
+      "tilt": -0.028
+    },
+    "reacting": {
+      "tilt": 0.019000000000000003
+    }
+  }
+}

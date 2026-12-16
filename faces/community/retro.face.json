@@ -4,24 +4,22 @@
   "meta": {
     "name": "Retro",
     "author": "Agent Face",
-    "description": "Classic terminal green-on-black with an 8-bit soul"
+    "description": "A handheld with a pea-green screen, raspberry buttons and a pixel smile."
   },
   "geometry": {
-    "shape": "fullscreen",
     "head": {
       "shape": "rounded",
-      "width": 0.84,
-      "height": 0.62,
-      "verticalPosition": -0.045,
-      "radius": 0.035,
-      "strokeWidth": 0.004
+      "artwork": "console",
+      "width": 0.94,
+      "height": 0.94,
+      "verticalPosition": 0
     },
     "eyes": {
       "style": "rectangle",
-      "baseWidth": 0.055,
-      "baseHeight": 0.065,
-      "spacing": 0.15,
-      "verticalPosition": -0.06,
+      "baseWidth": 0.032,
+      "baseHeight": 0.047,
+      "spacing": 0.115,
+      "verticalPosition": -0.169,
       "stateScales": {
         "idle": [
           1,
@@ -69,63 +67,69 @@
         ]
       },
       "constraints": {
-        "scaleMin": 0.8,
-        "scaleMax": 1.35
+        "scaleMin": 0.72,
+        "scaleMax": 1.22
       },
       "specular": {
-        "enabled": true,
-        "size": 0.2,
-        "shiftX": 0.38,
-        "shiftY": 0.32,
-        "lookFollow": 0.16,
+        "enabled": false,
+        "size": 0.236,
+        "shiftX": 0.33,
+        "shiftY": 0.31,
+        "lookFollow": 0.08,
         "alpha": 1
+      },
+      "pupil": {
+        "enabled": false,
+        "size": 0.58,
+        "color": "#181138",
+        "lookFollow": 0.95
       }
     },
     "mouth": {
-      "width": 0.13,
-      "verticalPosition": 0.12,
+      "width": 0.108,
+      "verticalPosition": -0.046,
       "style": "pixel",
       "speakingBase": 0.1,
       "constraints": {
         "openMin": 0,
-        "openMax": 0.7,
-        "widthMin": -0.2,
-        "widthMax": 0.2
+        "openMax": 0.62,
+        "widthMin": -0.24,
+        "widthMax": 0.24
+      },
+      "renderer": "fill",
+      "rendererByState": {
+        "speaking": "fill",
+        "reacting": "fill",
+        "alert": "fill"
+      },
+      "rendererByEmotion": {
+        "excited": "fill",
+        "surprised": "fill",
+        "happy": "fill"
       }
     },
     "brows": {
-      "enabled": true,
-      "baseThickness": 0.2,
-      "range": 0.04,
-      "curveRange": 0.02,
-      "verticalOffset": 1.15,
-      "renderer": "block",
-      "constraints": {
-        "min": -0.35,
-        "max": 0.35
-      }
+      "enabled": false,
+      "renderer": "none"
     },
     "blush": {
       "enabled": false
-    },
-    "locks": {
-      "brows": true
     }
   },
   "palette": {
-    "feature": "#33FF33",
+    "feature": "#293638",
     "states": {
-      "idle": "#0A1A0A",
-      "thinking": "#0D200D",
-      "speaking": "#0A1A0A",
-      "listening": "#0D1F0D",
-      "reacting": "#1A2E0A",
-      "puzzled": "#1A1A00",
-      "alert": "#2A0A0A",
-      "working": "#0A1A10",
-      "sleeping": "#050F05",
-      "waiting": "#0D150D",
-      "loading": "#0A100A"
+      "idle": "#508D87",
+      "thinking": "#38665B",
+      "speaking": "#37645A",
+      "listening": "#38655B",
+      "reacting": "#3D6B5A",
+      "puzzled": "#3D6456",
+      "alert": "#425E5A",
+      "working": "#37645C",
+      "sleeping": "#356058",
+      "waiting": "#38625B",
+      "loading": "#37605A"
     },
     "emotions": {
       "neutral": null,
@@ -142,11 +146,10 @@
       "embarrassed": "#99FF66",
       "proud": "#CCFF00"
     },
-    "emotionColorBlend": 0.3,
-    "specular": "#AAFFAA",
+    "emotionColorBlend": 0.17,
+    "specular": "#FFFFFF",
     "head": {
-      "fill": "#0E220E",
-      "stroke": "#33FF33"
+      "fill": "#E0DCEE"
     }
   },
   "animation": {
@@ -205,8 +208,8 @@
   },
   "states": {
     "idle": {
-      "mouth": 0.07,
-      "happiness": 0,
+      "mouth": 0.13,
+      "happiness": 0.08,
       "brows": [
         0,
         0

@@ -6,29 +6,27 @@
     "name": "Classic",
     "author": "Agent Face",
     "license": "MIT",
-    "description": "The original — clean stroked lines, bold curves, the MVP look"
+    "description": "Full-screen color, tiny ink eyes and a wide, talking storybook grin."
   },
   "geometry": {
-    "shape": "fullscreen",
     "head": {
       "shape": "fullscreen"
     },
     "eyes": {
       "style": "oval",
-      "baseWidth": 0.046,
-      "baseHeight": 0.115,
-      "spacing": 0.155,
-      "verticalPosition": -0.045,
+      "baseWidth": 0.044,
+      "baseHeight": 0.137,
+      "spacing": 0.205,
+      "verticalPosition": -0.18,
       "pupil": {
-        "enabled": true,
-        "size": 0.18,
-        "shiftX": 0.5,
-        "shiftY": 0.42,
-        "lookFollow": 0.82
+        "enabled": false,
+        "size": 0.58,
+        "color": "#181138",
+        "lookFollow": 0.95
       },
       "constraints": {
-        "scaleMin": 0.7,
-        "scaleMax": 1.45
+        "scaleMin": 0.72,
+        "scaleMax": 1.48
       },
       "stateScales": {
         "idle": [
@@ -78,17 +76,17 @@
       },
       "specular": {
         "enabled": true,
-        "size": 0.22,
-        "shiftX": 0.4,
-        "shiftY": 0.35,
-        "lookFollow": 0.16,
+        "size": 0.236,
+        "shiftX": 0.68,
+        "shiftY": 0.31,
+        "lookFollow": 0.08,
         "alpha": 1
       }
     },
     "mouth": {
-      "width": 0.16,
-      "verticalPosition": 0.13,
-      "style": "curve",
+      "width": 0.45,
+      "verticalPosition": 0.155,
+      "style": "storybook",
       "speakingBase": 0.1,
       "renderer": "line",
       "rendererByState": {
@@ -99,39 +97,31 @@
       "rendererByEmotion": {
         "excited": "fill",
         "surprised": "fill",
+        "happy": "fill",
         "frustrated": "fill",
         "embarrassed": "fill",
         "proud": "fill"
       },
       "constraints": {
         "openMin": 0,
-        "openMax": 0.9,
-        "widthMin": -0.35,
-        "widthMax": 0.35
+        "openMax": 0.92,
+        "widthMin": -0.24,
+        "widthMax": 0.24
       }
     },
     "brows": {
-      "enabled": true,
-      "baseThickness": 0.18,
-      "range": 0.05,
-      "curveRange": 0.025,
-      "verticalOffset": 1.2,
-      "constraints": {
-        "min": -0.9,
-        "max": 0.9
-      }
+      "enabled": false,
+      "renderer": "none"
     },
     "blush": {
-      "enabled": true,
-      "maxAlpha": 0.2,
-      "size": 0.6
+      "enabled": false
     }
   },
   "palette": {
-    "feature": "#111111",
+    "feature": "#16121D",
     "blush": "#FF8A80",
     "states": {
-      "idle": "#4FC3F7",
+      "idle": "#48C9FD",
       "thinking": "#CE93D8",
       "speaking": "#4FC3F7",
       "listening": "#81C784",
@@ -161,8 +151,7 @@
     "emotionColorBlend": 0.5,
     "specular": "#FFFFFF",
     "head": {
-      "fill": "#5EC8F6",
-      "stroke": "#111111"
+      "fill": "#48C9FD"
     }
   },
   "animation": {

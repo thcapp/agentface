@@ -406,6 +406,7 @@
 
   <script type="module" src="open-face.js"></script>
   <script type="module">
+    import { OUTFITS, dressFace } from "./open-face.js";
     // ── Constants ──
     const SC = {
       idle: "#4FC3F7", thinking: "#CE93D8", speaking: "#4FC3F7",
@@ -494,6 +495,7 @@
         body: JSON.stringify({
           face: curPack,
           config: {
+            outfit: curAccessoryMode.startsWith("set:") ? curAccessoryMode.slice(4) : "",
             head: curHeadMode,
             headShape: curHeadShape,
             body: curBodyMode,
@@ -512,6 +514,7 @@
         var data = await res.json();
         if (data.face && typeof data.face === "string") curPack = data.face;
         if (data.config) {
+          if (OUTFITS.some(item => item.id === data.config.outfit)) curAccessoryMode = "set:" + data.config.outfit;
           if (data.config.head) curHeadMode = data.config.head;
           if (data.config.headShape) curHeadShape = data.config.headShape;
           if (data.config.body) curBodyMode = data.config.body;
@@ -746,6 +749,7 @@
       }
 
       var packAccessories = Array.isArray(def.accessories) ? def.accessories : [];
+      if (curAccessoryMode.startsWith("set:")) return dressFace(def, curAccessoryMode.slice(4));
       if (curAccessoryMode === "none") {
         def.accessories = [];
       } else if (curAccessoryMode === "antenna") {
@@ -1035,6 +1039,7 @@
         { value: "antenna", label: "Antenna (global)" },
         { value: "glasses", label: "Glasses (global)" },
         { value: "both", label: "Antenna + Glasses" },
+        ...OUTFITS.map(item => ({ value: "set:" + item.id, label: item.name })),
         { value: "isolate", label: "Isolate one" },
         { value: "custom", label: "Custom set" }
       ].forEach(function(mode) {

@@ -434,13 +434,20 @@ describe("applyFaceDefinition", () => {
 	test("resets renderer maps correctly when switching between real face packs", () => {
 		const root = resolve(import.meta.dir, "../../..");
 		const classicDef = JSON.parse(readFileSync(resolve(root, "faces/community/classic.face.json"), "utf8")) as FaceDefinition;
+		const robotDef = JSON.parse(readFileSync(resolve(root, "faces/community/robot.face.json"), "utf8")) as FaceDefinition;
 		const defaultDef = JSON.parse(readFileSync(resolve(root, "faces/default.face.json"), "utf8")) as FaceDefinition;
 
 		const geom = createDefaultGeometry();
 		const stateColors = createStateColors();
 		const emotionColors = createEmotionColors();
 
+		applyFaceDefinition(robotDef, geom, stateColors, emotionColors);
+		expect(geom.headArtwork).toBe("scout");
+		expect(geom.mouthStyle).toBe("equalizer");
+		expect(geom.blushAlpha).toBe(0);
 		applyFaceDefinition(classicDef, geom, stateColors, emotionColors);
+		expect(geom.headArtwork).toBe("none");
+		expect(geom.mouthStyle).toBe("storybook");
 		const classicStateMap = { ...(geom.mouthRendererByState ?? {}) };
 		expect(Object.keys(classicStateMap).length).toBeGreaterThan(0);
 		expect(geom.mouthRenderer).toBe("line");
@@ -449,6 +456,7 @@ describe("applyFaceDefinition", () => {
 		const expectedDefaultStateMap = (((defaultDef.geometry?.mouth as Record<string, unknown>)?.rendererByState as Record<string, string>) ?? {});
 		const expectedDefaultEmotionMap = (((defaultDef.geometry?.mouth as Record<string, unknown>)?.rendererByEmotion as Record<string, string>) ?? {});
 		expect(geom.mouthRenderer).toBe("fill");
+		expect(geom.mouthStyle).toBe("curve");
 		expect(geom.mouthRendererByState).toEqual(expectedDefaultStateMap);
 		expect(geom.mouthRendererByEmotion).toEqual(expectedDefaultEmotionMap);
 	});

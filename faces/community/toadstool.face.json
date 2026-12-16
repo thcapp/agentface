@@ -1,0 +1,125 @@
+{
+  "$type": "face",
+  "$version": "1.0.0",
+  "meta": {
+    "name": "Morello",
+    "author": "Open Face",
+    "license": "MIT",
+    "description": "A tiny woodland mushroom peeking out under a spotted cap."
+  },
+  "geometry": {
+    "head": {
+      "shape": "oval",
+      "artwork": "toadstool",
+      "width": 0.94,
+      "height": 0.94
+    },
+    "eyes": {
+      "style": "oval",
+      "baseWidth": 0.03,
+      "baseHeight": 0.086,
+      "spacing": 0.12,
+      "verticalPosition": 0.123,
+      "constraints": {
+        "scaleMin": 0.76,
+        "scaleMax": 1.22
+      },
+      "specular": {
+        "enabled": true,
+        "shape": "circle",
+        "size": 0.245,
+        "shiftX": 0.34,
+        "shiftY": 0.3,
+        "lookFollow": 0.08
+      },
+      "pupil": {
+        "enabled": false,
+        "color": "#251436",
+        "size": 0.54,
+        "lookFollow": 0.93
+      }
+    },
+    "mouth": {
+      "style": "curve",
+      "width": 0.082,
+      "verticalPosition": 0.205,
+      "renderer": "line",
+      "rendererByState": {
+        "alert": "fill",
+        "speaking": "fill",
+        "reacting": "fill"
+      },
+      "rendererByEmotion": {
+        "surprised": "fill",
+        "excited": "fill",
+        "happy": "fill"
+      },
+      "constraints": {
+        "openMax": 0.43
+      }
+    },
+    "brows": {
+      "enabled": false,
+      "renderer": "none"
+    },
+    "blush": {
+      "enabled": false
+    }
+  },
+  "palette": {
+    "states": {
+      "idle": "#236258",
+      "thinking": "#2B5D62",
+      "speaking": "#466B5A",
+      "listening": "#2B7766",
+      "reacting": "#466458",
+      "puzzled": "#3A646D",
+      "alert": "#695451",
+      "working": "#266B6D",
+      "sleeping": "#1A3A46",
+      "waiting": "#2D6863",
+      "loading": "#2B6562"
+    },
+    "head": {
+      "fill": "#EB374C"
+    },
+    "feature": "#522138",
+    "specular": "#FFFFFF",
+    "emotionColorBlend": 0.14
+  },
+  "animation": {
+    "breathY": 0.009,
+    "headSway": 0.00675,
+    "blinkInterval": [
+      2,
+      4.5
+    ],
+    "doubleBlink": 0.09000000000000001,
+    "lerp": {
+      "mouth": 0.39,
+      "lookAt": 0.13
+    }
+  },
+  "personality": {
+    "energy": 0.45,
+    "warmth": 0.76,
+    "playfulness": 0.45,
+    "stability": 0.65,
+    "expressiveness": 0.78
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.34,
+      "mouth": 0.1
+    },
+    "listening": {
+      "tilt": -0.036
+    },
+    "thinking": {
+      "tilt": 0.042
+    },
+    "reacting": {
+      "tilt": 0.022500000000000003
+    }
+  }
+}

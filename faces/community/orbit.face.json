@@ -1,0 +1,125 @@
+{
+  "$type": "face",
+  "$version": "1.0.0",
+  "meta": {
+    "name": "Orbit",
+    "author": "Open Face",
+    "license": "MIT",
+    "description": "A tiny ringed world with a bobbing ice-blue moon."
+  },
+  "geometry": {
+    "head": {
+      "shape": "oval",
+      "artwork": "orbit",
+      "width": 0.94,
+      "height": 0.94
+    },
+    "eyes": {
+      "style": "oval",
+      "baseWidth": 0.036,
+      "baseHeight": 0.104,
+      "spacing": 0.119,
+      "verticalPosition": -0.043,
+      "constraints": {
+        "scaleMin": 0.76,
+        "scaleMax": 1.22
+      },
+      "specular": {
+        "enabled": true,
+        "shape": "circle",
+        "size": 0.245,
+        "shiftX": 0.34,
+        "shiftY": 0.3,
+        "lookFollow": 0.08
+      },
+      "pupil": {
+        "enabled": false,
+        "color": "#251436",
+        "size": 0.54,
+        "lookFollow": 0.93
+      }
+    },
+    "mouth": {
+      "style": "curve",
+      "width": 0.092,
+      "verticalPosition": 0.047,
+      "renderer": "line",
+      "rendererByState": {
+        "alert": "fill",
+        "speaking": "fill",
+        "reacting": "fill"
+      },
+      "rendererByEmotion": {
+        "surprised": "fill",
+        "excited": "fill",
+        "happy": "fill"
+      },
+      "constraints": {
+        "openMax": 0.43
+      }
+    },
+    "brows": {
+      "enabled": false,
+      "renderer": "none"
+    },
+    "blush": {
+      "enabled": false
+    }
+  },
+  "palette": {
+    "states": {
+      "idle": "#191448",
+      "thinking": "#231B54",
+      "speaking": "#3E294C",
+      "listening": "#233559",
+      "reacting": "#3D234A",
+      "puzzled": "#312360",
+      "alert": "#631F46",
+      "working": "#1D2A60",
+      "sleeping": "#15133E",
+      "waiting": "#242655",
+      "loading": "#232354"
+    },
+    "head": {
+      "fill": "#FFAF68"
+    },
+    "feature": "#482149",
+    "specular": "#FFFFFF",
+    "emotionColorBlend": 0.14
+  },
+  "animation": {
+    "breathY": 0.014,
+    "headSway": 0.00435,
+    "blinkInterval": [
+      4,
+      7
+    ],
+    "doubleBlink": 0.057999999999999996,
+    "lerp": {
+      "mouth": 0.22,
+      "lookAt": 0.055
+    }
+  },
+  "personality": {
+    "energy": 0.29,
+    "warmth": 0.76,
+    "playfulness": 0.29,
+    "stability": 0.9,
+    "expressiveness": 0.78
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.21,
+      "mouth": 0.1
+    },
+    "listening": {
+      "tilt": 0.046
+    },
+    "thinking": {
+      "tilt": -0.028
+    },
+    "reacting": {
+      "tilt": 0.014499999999999999
+    }
+  }
+}

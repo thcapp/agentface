@@ -1,0 +1,128 @@
+{
+  "$type": "face",
+  "$version": "1.0.0",
+  "meta": {
+    "name": "Peach Pit",
+    "author": "Open Face",
+    "license": "MIT",
+    "description": "A rosy peach with a leaf that follows your gaze."
+  },
+  "geometry": {
+    "head": {
+      "shape": "oval",
+      "artwork": "peach",
+      "width": 0.94,
+      "height": 0.94
+    },
+    "eyes": {
+      "style": "crescent",
+      "baseWidth": 0.048,
+      "baseHeight": 0.066,
+      "spacing": 0.144,
+      "verticalPosition": 0.025,
+      "constraints": {
+        "scaleMin": 0.76,
+        "scaleMax": 1.22
+      },
+      "specular": {
+        "enabled": false,
+        "shape": "circle",
+        "size": 0.245,
+        "shiftX": 0.34,
+        "shiftY": 0.3,
+        "lookFollow": 0.08
+      },
+      "pupil": {
+        "enabled": false,
+        "color": "#251436",
+        "size": 0.54,
+        "lookFollow": 0.93
+      }
+    },
+    "mouth": {
+      "style": "curve",
+      "width": 0.111,
+      "verticalPosition": 0.123,
+      "renderer": "line",
+      "rendererByState": {
+        "alert": "fill",
+        "speaking": "fill",
+        "reacting": "fill"
+      },
+      "rendererByEmotion": {
+        "surprised": "fill",
+        "excited": "fill",
+        "happy": "fill"
+      },
+      "constraints": {
+        "openMax": 0.61
+      }
+    },
+    "brows": {
+      "enabled": true,
+      "renderer": "arch",
+      "range": 0.026,
+      "baseThickness": 0.25,
+      "verticalOffset": 0.99
+    },
+    "blush": {
+      "enabled": false
+    }
+  },
+  "palette": {
+    "states": {
+      "idle": "#98D9AD",
+      "thinking": "#8DC1A9",
+      "speaking": "#A8CFA1",
+      "listening": "#8DDBAE",
+      "reacting": "#A8C89F",
+      "puzzled": "#9CC8B4",
+      "alert": "#B9A58B",
+      "working": "#88CFB4",
+      "sleeping": "#557671",
+      "waiting": "#8FCCAA",
+      "loading": "#8DC9A9"
+    },
+    "head": {
+      "fill": "#FF9574"
+    },
+    "feature": "#681C32",
+    "specular": "#FFFFFF",
+    "emotionColorBlend": 0.14
+  },
+  "animation": {
+    "breathY": 0.009,
+    "headSway": 0.01005,
+    "blinkInterval": [
+      2,
+      4.5
+    ],
+    "doubleBlink": 0.134,
+    "lerp": {
+      "mouth": 0.39,
+      "lookAt": 0.13
+    }
+  },
+  "personality": {
+    "energy": 0.67,
+    "warmth": 0.76,
+    "playfulness": 0.67,
+    "stability": 0.65,
+    "expressiveness": 0.78
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.34,
+      "mouth": 0.1
+    },
+    "listening": {
+      "tilt": -0.036
+    },
+    "thinking": {
+      "tilt": 0.042
+    },
+    "reacting": {
+      "tilt": 0.0335
+    }
+  }
+}

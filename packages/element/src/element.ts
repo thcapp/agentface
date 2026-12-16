@@ -1,5 +1,5 @@
-import { FaceRenderer, STATES, EMOTIONS } from "@openface/renderer";
-import type { FaceDefinition, FaceState, StateUpdate, StyleVariant } from "@openface/renderer";
+import { dressFace, FaceRenderer, STATES, EMOTIONS } from "@openface/renderer";
+import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant } from "@openface/renderer";
 import { BUILTIN_FACES } from "./builtin-faces.js";
 
 /**
@@ -35,7 +35,7 @@ function createShadowContent(): DocumentFragment {
 
 export class OpenFaceElement extends HTMLElement {
 	static get observedAttributes() {
-		return ["state", "emotion", "amplitude", "look-x", "look-y", "color", "face", "server", "style-variant", "audio-enabled", "volume", "debug-overlay", "tts", "tts-voice", "tts-rate", "tts-pitch"];
+		return ["state", "emotion", "amplitude", "look-x", "look-y", "color", "face", "outfit", "server", "style-variant", "audio-enabled", "volume", "debug-overlay", "tts", "tts-voice", "tts-rate", "tts-pitch"];
 	}
 
 	private renderer: FaceRenderer | null = null;
@@ -48,6 +48,7 @@ export class OpenFaceElement extends HTMLElement {
 	private wsPingTimer: ReturnType<typeof setInterval> | null = null;
 	private reducedMotionMql: MediaQueryList | null = null;
 	private faceLoadRequestId = 0;
+	private baseDefinition: FaceDefinition | null = null;
 	private faceDefCache = new Map<string, FaceDefinition>();
 	private static sharedFaceCache = new Map<string, FaceDefinition>();
 	private static manifestFileById = new Map<string, string>();
@@ -159,6 +160,8 @@ export class OpenFaceElement extends HTMLElement {
 
 		const faceName = this.getAttribute("face");
 		if (faceName) this.loadFace(faceName);
+		else if (this.baseDefinition) this.applyDefinition(this.baseDefinition);
+		else if (this.getAttribute("outfit")) this.loadFace("default");
 	}
 
 	disconnectedCallback() {
@@ -198,7 +201,7 @@ export class OpenFaceElement extends HTMLElement {
 				}
 				break;
 			case "emotion":
-				if (newVal && EMOTIONS.includes(newVal as FaceState)) {
+				if (newVal && EMOTIONS.includes(newVal as FaceEmotion)) {
 					this.renderer?.setState({ emotion: newVal as StateUpdate["emotion"] });
 					this.updateAriaLabel();
 				}
@@ -214,6 +217,10 @@ export class OpenFaceElement extends HTMLElement {
 				break;
 			case "color":
 				this.renderer?.setState({ color: newVal || null });
+				break;
+			case "outfit":
+				if (this.renderer && this.baseDefinition) this.applyDefinition(this.baseDefinition);
+				else if (this.renderer && !this.getAttribute("face")) this.loadFace("default");
 				break;
 			case "face":
 				if (newVal && this.isConnected) this.loadFace(newVal);
@@ -261,7 +268,7 @@ export class OpenFaceElement extends HTMLElement {
 
 	get emotion(): string { return this.renderer?.getState().emotion ?? "neutral"; }
 	set emotion(v: string) {
-		if (EMOTIONS.includes(v as FaceState)) {
+		if (EMOTIONS.includes(v as FaceEmotion)) {
 			this.renderer?.setState({ emotion: v as StateUpdate["emotion"] });
 			this.setAttribute("emotion", v);
 		}
@@ -291,7 +298,14 @@ export class OpenFaceElement extends HTMLElement {
 
 	/** Load a face definition object directly. */
 	loadFaceDefinition(def: FaceDefinition): void {
-		this.renderer?.loadFace(def);
+		this.faceLoadRequestId++;
+		this.applyDefinition(def);
+	}
+
+	private applyDefinition(def: FaceDefinition): void {
+		const outfit = this.getAttribute("outfit");
+		this.renderer?.loadFace(outfit ? dressFace(def, outfit) : def);
+		this.baseDefinition = def;
 	}
 
 	// --- Face Loading ---
@@ -303,14 +317,14 @@ export class OpenFaceElement extends HTMLElement {
 			if (requestId !== this.faceLoadRequestId) return;
 			this.faceDefCache.set(name, embedded);
 			OpenFaceElement.sharedFaceCache.set(name, embedded);
-			this.renderer?.loadFace(embedded);
+			this.applyDefinition(embedded);
 			this.setAttribute("loaded-face", name);
 			return;
 		}
 		const cached = this.faceDefCache.get(name);
 		if (cached) {
 			if (requestId !== this.faceLoadRequestId) return;
-			this.renderer?.loadFace(cached);
+			this.applyDefinition(cached);
 			this.setAttribute("loaded-face", name);
 			return;
 		}
@@ -318,7 +332,7 @@ export class OpenFaceElement extends HTMLElement {
 		if (sharedCached) {
 			if (requestId !== this.faceLoadRequestId) return;
 			this.faceDefCache.set(name, sharedCached);
-			this.renderer?.loadFace(sharedCached);
+			this.applyDefinition(sharedCached);
 			this.setAttribute("loaded-face", name);
 			return;
 		}
@@ -352,12 +366,13 @@ export class OpenFaceElement extends HTMLElement {
 				if (requestId !== this.faceLoadRequestId) return;
 				this.faceDefCache.set(name, def);
 				OpenFaceElement.sharedFaceCache.set(name, def);
-				this.renderer?.loadFace(def);
+				this.applyDefinition(def);
 				this.setAttribute("loaded-face", name);
 				return;
 			} catch { /* ignore */ }
 		}
 
+		if (requestId !== this.faceLoadRequestId) return;
 		// Never leave stale previous-pack geometry active after a failed fetch.
 		if (name !== "default") {
 			await this.loadFace("default");

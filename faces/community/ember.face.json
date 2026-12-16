@@ -1,0 +1,125 @@
+{
+  "$type": "face",
+  "$version": "1.0.0",
+  "meta": {
+    "name": "Ember",
+    "author": "Open Face",
+    "license": "MIT",
+    "description": "A campfire spirit that flares up when it speaks."
+  },
+  "geometry": {
+    "head": {
+      "shape": "oval",
+      "artwork": "ember",
+      "width": 0.94,
+      "height": 0.94
+    },
+    "eyes": {
+      "style": "oval",
+      "baseWidth": 0.032,
+      "baseHeight": 0.087,
+      "spacing": 0.105,
+      "verticalPosition": 0.071,
+      "constraints": {
+        "scaleMin": 0.76,
+        "scaleMax": 1.22
+      },
+      "specular": {
+        "enabled": true,
+        "shape": "circle",
+        "size": 0.245,
+        "shiftX": 0.34,
+        "shiftY": 0.3,
+        "lookFollow": 0.08
+      },
+      "pupil": {
+        "enabled": false,
+        "color": "#251436",
+        "size": 0.54,
+        "lookFollow": 0.93
+      }
+    },
+    "mouth": {
+      "style": "curve",
+      "width": 0.085,
+      "verticalPosition": 0.16,
+      "renderer": "line",
+      "rendererByState": {
+        "alert": "fill",
+        "speaking": "fill",
+        "reacting": "fill"
+      },
+      "rendererByEmotion": {
+        "surprised": "fill",
+        "excited": "fill",
+        "happy": "fill"
+      },
+      "constraints": {
+        "openMax": 0.61
+      }
+    },
+    "brows": {
+      "enabled": false,
+      "renderer": "none"
+    },
+    "blush": {
+      "enabled": false
+    }
+  },
+  "palette": {
+    "states": {
+      "idle": "#311739",
+      "thinking": "#371E48",
+      "speaking": "#522C40",
+      "listening": "#37384C",
+      "reacting": "#51253E",
+      "puzzled": "#462553",
+      "alert": "#73213C",
+      "working": "#312C53",
+      "sleeping": "#211537",
+      "waiting": "#392949",
+      "loading": "#372648"
+    },
+    "head": {
+      "fill": "#FF6A1E"
+    },
+    "feature": "#631A32",
+    "specular": "#FFFFFF",
+    "emotionColorBlend": 0.14
+  },
+  "animation": {
+    "breathY": 0.009,
+    "headSway": 0.0144,
+    "blinkInterval": [
+      2,
+      4.5
+    ],
+    "doubleBlink": 0.192,
+    "lerp": {
+      "mouth": 0.39,
+      "lookAt": 0.13
+    }
+  },
+  "personality": {
+    "energy": 0.96,
+    "warmth": 0.76,
+    "playfulness": 0.96,
+    "stability": 0.65,
+    "expressiveness": 0.78
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.34,
+      "mouth": 0.1
+    },
+    "listening": {
+      "tilt": -0.036
+    },
+    "thinking": {
+      "tilt": 0.042
+    },
+    "reacting": {
+      "tilt": 0.048
+    }
+  }
+}

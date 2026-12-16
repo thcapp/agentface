@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { HEAD_ARTWORK } from "../src/types.js";
 
 type FaceManifest = {
 	version: string;
@@ -60,6 +61,28 @@ function parseBuiltinIds(source: string): string[] {
 }
 
 describe("face manifest integrity", () => {
+	test("gallery downloads, artwork options and renderer agree", () => {
+		const schema = JSON.parse(readFileSync(resolve(ROOT, "protocol/v1/face.schema.json"), "utf8"));
+		expect(schema.properties.geometry.properties.head.properties.artwork.enum).toEqual([...HEAD_ARTWORK]);
+		const gallery = JSON.parse(readFileSync(resolve(ROOT, "faces/community/index.json"), "utf8"));
+		const packs = readManifest().community;
+		expect(gallery.packs.map((p: { id: string }) => p.id)).toEqual(packs.map(p => p.id));
+		const site = existsSync(SITE_BUILDER_PATH);
+		if (site) {
+			const builder = readFileSync(SITE_BUILDER_PATH, "utf8");
+			const menu = builder.match(/"geometry\.head\.artwork",\s*(\[[^\]]+\])/);
+			expect(JSON.parse(menu?.[1] ?? "[]")).toEqual([...HEAD_ARTWORK]);
+			expect(JSON.parse(readFileSync(resolve(ROOT, "site/faces/community/index.json"), "utf8"))).toEqual(gallery);
+		}
+		for (const [i, pack] of packs.entries()) {
+			expect(pack.file).toBe("community/" + gallery.packs[i].file);
+			const def = JSON.parse(readFileSync(resolve(ROOT, "faces", pack.file), "utf8"));
+			expect(def.meta.name).toBe(gallery.packs[i].name);
+			expect(HEAD_ARTWORK).toContain(def.geometry.head?.artwork ?? "none");
+			if (site) expect(JSON.parse(readFileSync(resolve(ROOT, "site/faces", pack.file), "utf8"))).toEqual(def);
+		}
+	});
+
 	test("lists unique ids and references existing files", () => {
 		const manifest = readManifest();
 		const faces = allFaces(manifest);

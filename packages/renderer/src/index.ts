@@ -1,3 +1,5 @@
+export { OUTFITS, dressFace } from "./wardrobe.js";
+export { WEARABLES, type WearableDefinition, type WearableStyle } from "./types.js";
 export type {
 	AccessoryDefinition,
 	AccessoryLayer,
@@ -12,6 +14,7 @@ export type {
 	FaceGeometry,
 	FaceState,
 	HeadShape,
+	HeadArtwork,
 	MouthStyle,
 	NoseStyle,
 	PerEyeOverride,
@@ -21,7 +24,7 @@ export type {
 	TargetState,
 } from "./types.js";
 
-export { STATES, EMOTIONS, DEFAULT_STATE_COLORS, DEFAULT_EMOTION_COLORS } from "./types.js";
+export { HEAD_ARTWORK, STATES, EMOTIONS, DEFAULT_STATE_COLORS, DEFAULT_EMOTION_COLORS } from "./types.js";
 export { dlerp, hexToRGB, rgbToHex } from "./math.js";
 export { createDefaultGeometry, applyFaceDefinition, createStateColors, createEmotionColors } from "./face-loader.js";
 export { parsePackRef, resolvePack, serializePackRef, validatePack } from "./pack-resolver.js";

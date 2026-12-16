@@ -4,23 +4,22 @@
   "meta": {
     "name": "Zen",
     "author": "Agent Face",
-    "description": "Calm, minimal, meditative — dot eyes, slow movements"
+    "description": "A sprouting garden stone with a slow breath and a quiet smile."
   },
   "geometry": {
-    "shape": "fullscreen",
     "head": {
-      "shape": "circle",
-      "width": 0.82,
-      "height": 0.82,
-      "verticalPosition": 0.005,
-      "strokeWidth": 0.003
+      "shape": "oval",
+      "artwork": "pebble",
+      "width": 0.94,
+      "height": 0.94,
+      "verticalPosition": 0
     },
     "eyes": {
-      "style": "dot",
-      "baseWidth": 0.035,
-      "baseHeight": 0.035,
-      "spacing": 0.14,
-      "verticalPosition": -0.04,
+      "style": "crescent",
+      "baseWidth": 0.062,
+      "baseHeight": 0.045,
+      "spacing": 0.155,
+      "verticalPosition": -0.008,
       "stateScales": {
         "idle": [
           1,
@@ -68,65 +67,69 @@
         ]
       },
       "constraints": {
-        "scaleMin": 0.93,
-        "scaleMax": 1.08
+        "scaleMin": 0.72,
+        "scaleMax": 1.22
       },
       "specular": {
         "enabled": false,
-        "size": 0,
-        "shiftX": 0,
-        "shiftY": 0,
-        "lookFollow": 0.16,
+        "size": 0.236,
+        "shiftX": 0.33,
+        "shiftY": 0.31,
+        "lookFollow": 0.08,
         "alpha": 1
+      },
+      "pupil": {
+        "enabled": false,
+        "size": 0.58,
+        "color": "#181138",
+        "lookFollow": 0.95
       }
     },
     "mouth": {
-      "width": 0.12,
-      "verticalPosition": 0.11,
+      "width": 0.077,
+      "verticalPosition": 0.077,
       "style": "curve",
       "speakingBase": 0.08,
       "renderer": "line",
       "rendererByState": {
-        "speaking": "fill"
+        "speaking": "fill",
+        "reacting": "fill",
+        "alert": "fill"
       },
       "constraints": {
         "openMin": 0,
-        "openMax": 0.30,
-        "widthMin": -0.18,
-        "widthMax": 0.18
+        "openMax": 0.62,
+        "widthMin": -0.24,
+        "widthMax": 0.24
+      },
+      "rendererByEmotion": {
+        "excited": "fill",
+        "surprised": "fill",
+        "happy": "fill"
       }
     },
     "brows": {
       "enabled": false,
-      "renderer": "none",
-      "constraints": {
-        "min": 0,
-        "max": 0
-      }
+      "renderer": "none"
     },
     "blush": {
       "enabled": false
-    },
-    "locks": {
-      "eyes": true,
-      "mouth": true,
-      "brows": true
     }
   },
   "palette": {
-    "feature": "#3D3D3D",
+    "feature": "#254842",
     "states": {
-      "idle": "#B5C4B1",
-      "thinking": "#B8B3C4",
-      "speaking": "#B9C4B3",
-      "listening": "#B3BFC8",
-      "reacting": "#C8C0AD",
-      "puzzled": "#C4BAB0",
-      "alert": "#C8B0AE",
-      "working": "#B3BCC8",
-      "sleeping": "#B0B0BC",
-      "waiting": "#B8BFB8",
-      "loading": "#ADB5AD"
+      "idle": "#A4D9BD",
+      "thinking": "#ABCBC0",
+      "speaking": "#ACD1B9",
+      "listening": "#A9D0C1",
+      "reacting": "#B1D0B7",
+      "puzzled": "#B0CEB8",
+      "alert": "#B1CAB8",
+      "working": "#A9CFC1",
+      "sleeping": "#A8CABD",
+      "waiting": "#ABD0BB",
+      "loading": "#A7CCB7"
     },
     "emotions": {
       "neutral": null,
@@ -146,8 +149,7 @@
     "emotionColorBlend": 0.3,
     "specular": "#FFFFFF",
     "head": {
-      "fill": "#BDC8B8",
-      "stroke": "#8A9488"
+      "fill": "#D8E4BB"
     }
   },
   "animation": {
@@ -203,5 +205,11 @@
     "warmth": 0.75,
     "stability": 0.98,
     "playfulness": 0.05
+  },
+  "states": {
+    "idle": {
+      "happiness": 0.37,
+      "mouth": 0.13
+    }
   }
 }

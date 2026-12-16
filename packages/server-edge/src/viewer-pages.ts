@@ -8,6 +8,7 @@ function escapeHtml(s: string): string {
 }
 
 export interface ViewerOptions {
+	outfit?: string;
 	/** A resolved definition to load directly, for gallery or snapshot appearances. */
 	pack?: unknown;
 	/** Shown when the configured appearance could not be loaded. */
@@ -44,7 +45,7 @@ export function renderViewerHtml(username: string, facePack: string, host: strin
 <open-face
   id="face"
   server="wss://${safeHost}/${safeUsername}/ws/viewer"
-  face="${safeFacePack}"
+  face="${safeFacePack}"${opts.outfit ? ` outfit="${escapeHtml(opts.outfit)}"` : ""}
   state="idle"
   emotion="neutral"
   audio-enabled

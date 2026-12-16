@@ -41,6 +41,18 @@ describe("hosted viewer appearance resolution", () => {
 		expect(html).not.toContain(DATA_BLOCK);
 	});
 
+	test("passes the wardrobe choice alongside named and inline packs", async () => {
+		for (const face of ["default", "gallery:abc123"]) {
+			const env = envWith({
+				"face:alice": { face, config: { outfit: "snow" } },
+				"gallery:abc123": { pack: validPack },
+			});
+			const html = await (await serve("alice", env)).text();
+			expect(html).toContain('outfit="snow"');
+			expect(html.includes(DATA_BLOCK)).toBe(face !== "default");
+		}
+	});
+
 	// The headline defect: a published gallery design rendered as Default.
 	test("a gallery appearance is resolved and delivered inline", async () => {
 		const env = envWith({

@@ -1,3 +1,5 @@
+import { drawWearable, wearableFrame } from "./wearables.js";
+import { drawArtwork, drawExpressiveMouth } from "./artwork.js";
 import { dlerp, hexToRGB, rgbToHex, softLimit } from "./math.js";
 import {
 	computeAntennaRestPoint,
@@ -363,7 +365,9 @@ function drawNose(
 	ctx.restore();
 }
 
+
 function drawHeadLayer(
+	current: CurrentState,
 	ctx: CanvasRenderingContext2D,
 	unit: number,
 	cx: number,
@@ -376,6 +380,14 @@ function drawHeadLayer(
 	const hw = Math.max(1, unit * geom.headW);
 	const hh = Math.max(1, unit * geom.headH);
 	const hy = cy + unit * geom.headY + breathY;
+	if (geom.headArtwork !== "none") {
+		ctx.save();
+		ctx.translate(cx, hy);
+		ctx.scale(hw / 200, hh / 200);
+		drawArtwork(ctx, geom.headArtwork, fillColor, current);
+		ctx.restore();
+		return;
+	}
 
 	ctx.beginPath();
 	if (geom.headShape === "circle") {
@@ -611,6 +623,9 @@ function estimateSceneBounds(geom: FaceGeometry): SceneBounds {
 				sy - up - tip - swayPad,
 				sy + down + tip + swayPad,
 			);
+		} else if (accessory.type === "wearable") {
+			const f = wearableFrame(geom, accessory);
+			includeSceneBounds(bounds, f.x - f.size, f.x + f.size, f.y - f.up, f.y + f.down);
 		} else if (accessory.type === "glasses") {
 			const fw = Math.max(0.04, accessory.frameWidth ?? 0.11);
 			const fh = Math.max(0.03, accessory.frameHeight ?? 0.08);
@@ -618,9 +633,9 @@ function estimateSceneBounds(geom: FaceGeometry): SceneBounds {
 			const follow = clamp(accessory.followEyes ?? 0.7, 0, 1);
 			const lookPad = 0.03 * follow;
 			const x = accessory.anchor.x;
-			const y = accessory.anchor.y;
-			const halfW = fw + bridge * 0.5 + 0.012;
-			const halfH = fh * 0.62 + 0.01;
+			const y = geom.eyeY + accessory.anchor.y;
+			const halfW = geom.eyeSpacing + fw + bridge + 0.012;
+			const halfH = fh + geom.eyeH * follow * 0.2 + 0.01;
 			includeSceneBounds(bounds, x - halfW - lookPad, x + halfW + lookPad, y - halfH, y + halfH);
 		}
 	}
@@ -1244,15 +1259,19 @@ function drawAntennaAccessory(accessory: Extract<AccessoryDefinition, { type: "a
 	ctx.save();
 	ctx.strokeStyle = color;
 	ctx.lineCap = "round";
+	// Interpolate through segment midpoints, preserving the root and tip anchors.
+	let from = points[0];
 	for (let i = 1; i < points.length; i++) {
 		const a = points[i - 1];
 		const b = points[i];
+		const to = i === points.length - 1 ? b : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 		const t = i / (points.length - 1);
 		ctx.lineWidth = thicknessBase + (thicknessTip - thicknessBase) * t;
 		ctx.beginPath();
-		ctx.moveTo(a.x, a.y);
-		ctx.lineTo(b.x, b.y);
+		ctx.moveTo(from.x, from.y);
+		ctx.quadraticCurveTo(a.x, a.y, to.x, to.y);
 		ctx.stroke();
+		from = to;
 	}
 	const tip = points[points.length - 1]!;
 	ctx.fillStyle = tipColor;
@@ -1282,8 +1301,9 @@ function drawGlassesAccessory(accessory: Extract<AccessoryDefinition, { type: "g
 	const lineW = Math.max(1, unit * (patch.lineWidth ?? accessory.lineWidth ?? 0.01));
 	const eyeFollowX = current.lookX * baseEyeW * 0.2 * follow;
 	const eyeFollowY = current.lookY * baseEyeH * 0.2 * follow;
-	const leftX = (ac.cx - eyeSpacing) + eyeFollowX;
-	const rightX = (ac.cx + eyeSpacing) + eyeFollowX;
+	const center = ac.cx + unit * accessory.anchor.x + eyeFollowX;
+	const leftX = center - eyeSpacing;
+	const rightX = center + eyeSpacing;
 	const y = eyeY + eyeFollowY + unit * accessory.anchor.y;
 
 	ctx.save();
@@ -1337,6 +1357,11 @@ function drawAccessoriesLayer(layer: AccessoryLayer, ac: AccessoryDrawContext): 
 		if (accessoryLayer !== layer) continue;
 		if (accessory.type === "antenna") drawAntennaAccessory(accessory, ac);
 		else if (accessory.type === "glasses") drawGlassesAccessory(accessory, ac);
+		else if (accessory.type === "wearable") {
+			const patch = resolveAccessoryPatch(accessory, ac.activeState, ac.target);
+			drawWearable(ac.ctx, wearableFrame(ac.geom, accessory), accessory, ac.current,
+				ac.cx, ac.cy + ac.breathY, ac.unit, patch.color);
+		}
 	}
 }
 
@@ -1387,13 +1412,12 @@ function drawMouthShape(
 			break;
 		}
 		case "pixel": {
-			// Stepped rectangles
-			const step = mw * 0.3;
-			const h = Math.max(open * 0.5, mw * 0.04);
-			ctx.rect(mx - mw, my - h / 2, step, h);
-			ctx.rect(mx - mw + step * 1.2, my - h / 2, step, h);
-			ctx.rect(mx - mw + step * 2.4, my - h / 2, step, h);
-			if (mw > step * 3.6) ctx.rect(mx - mw + step * 3.6, my - h / 2, step, h);
+			const step = mw * 0.4;
+			const h = Math.max(open * 0.55, mw * 0.18);
+			for (let i = -2; i <= 2; i++) {
+				const y = my - (Math.abs(i) === 2 ? step * 0.5 : 0);
+				ctx.rect(mx + (i - 0.42) * step, y - h / 2, step * 0.84, h);
+			}
 			break;
 		}
 		case "circle": {
@@ -1403,16 +1427,13 @@ function drawMouthShape(
 			break;
 		}
 		case "fang": {
-			// Curve with small triangle fang
+			// Cut a notch out of the top edge so the tooth reads at thumbnail size.
 			ctx.moveTo(mx - mw, my);
-			ctx.quadraticCurveTo(mx, my + open + mw * 0.1, mx + mw, my);
-			if (open > 0.02) {
-				ctx.quadraticCurveTo(mx, my + open * 0.6, mx - mw, my);
-			}
-			// Add fang triangle
-			ctx.moveTo(mx + mw * 0.3, my + open * 0.1);
-			ctx.lineTo(mx + mw * 0.35, my + open * 0.5 + mw * 0.08);
-			ctx.lineTo(mx + mw * 0.4, my + open * 0.1);
+			ctx.quadraticCurveTo(mx - mw * 0.5, my + mw * 0.12, mx + mw * 0.18, my + mw * 0.1);
+			ctx.lineTo(mx + mw * 0.31, my + mw * 0.26);
+			ctx.lineTo(mx + mw * 0.42, my + mw * 0.07);
+			ctx.lineTo(mx + mw, my);
+			ctx.quadraticCurveTo(mx, my + open + mw * 0.6, mx - mw, my);
 			break;
 		}
 		case "smirk": {
@@ -1774,7 +1795,7 @@ export function drawFace(
 		accessoryPhysics,
 	};
 	drawAccessoriesLayer("back", accessoryContext);
-	drawHeadLayer(ctx, unit, cx, cy, breathY, G, headFillHex);
+	drawHeadLayer(c, ctx, unit, cx, cy, breathY, G, headFillHex);
 
 	// Specular positioning reference — uses base eye size but gets clamped to actual bounds
 
@@ -2026,7 +2047,9 @@ export function drawFace(
 	const useLineMouth = mouthRenderer === "line";
 	const mStyle = G.mouthStyle;
 
-	if (mStyle !== "curve" && mStyle !== "none") {
+	if (mStyle === "storybook" || mStyle === "equalizer") {
+		drawExpressiveMouth(ctx, mStyle, c, cx, mouthCY, unit, mouthW, useLineMouth, mouthStroke, activeState === "alert" || target.emotion === "surprised");
+	} else if (mStyle !== "curve" && mStyle !== "none") {
 		// Non-default mouth shapes — use drawMouthShape helper
 		const mouthOpenPx = openness * unit * 0.14 + unit * 0.016;
 		ctx.beginPath();

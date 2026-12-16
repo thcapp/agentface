@@ -4,23 +4,22 @@
   "meta": {
     "name": "Kawaii",
     "author": "Agent Face",
-    "description": "Pastel cuteness overload with big sparkly eyes and maximum blush"
+    "description": "Candy-pink bunny with a cherry bow and ears that move as it talks."
   },
   "geometry": {
-    "shape": "fullscreen",
     "head": {
-      "shape": "circle",
-      "width": 0.86,
-      "height": 0.86,
-      "verticalPosition": -0.01,
-      "strokeWidth": 0.0035
+      "shape": "oval",
+      "artwork": "bunny",
+      "width": 0.94,
+      "height": 0.94,
+      "verticalPosition": 0
     },
     "eyes": {
-      "style": "round",
-      "baseWidth": 0.13,
-      "baseHeight": 0.20,
-      "spacing": 0.20,
-      "verticalPosition": -0.055,
+      "style": "oval",
+      "baseWidth": 0.065,
+      "baseHeight": 0.17,
+      "spacing": 0.155,
+      "verticalPosition": 0.051,
       "stateScales": {
         "idle": [
           1,
@@ -68,40 +67,45 @@
         ]
       },
       "pupil": {
-        "enabled": true,
-        "color": "#5A2848",
-        "size": 0.35,
-        "shiftX": 0.45,
-        "shiftY": 0.42,
-        "lookFollow": 0.70
-      },
-      "eyelid": {
-        "renderer": "cover",
-        "strength": 0.3
+        "enabled": false,
+        "size": 0.58,
+        "color": "#181138",
+        "lookFollow": 0.95
       },
       "constraints": {
-        "scaleMin": 0.8,
-        "scaleMax": 1.55
+        "scaleMin": 0.72,
+        "scaleMax": 1.22
       },
       "specular": {
         "enabled": true,
-        "size": 0.35,
-        "shiftX": 0.28,
-        "shiftY": 0.22,
-        "lookFollow": 0.12,
+        "size": 0.31,
+        "shiftX": 0.33,
+        "shiftY": 0.31,
+        "lookFollow": 0.08,
         "alpha": 1
       }
     },
     "mouth": {
-      "width": 0.07,
-      "verticalPosition": 0.09,
-      "style": "curve",
+      "width": 0.09,
+      "verticalPosition": 0.166,
+      "style": "cat",
       "speakingBase": 0.08,
       "constraints": {
-        "openMin": 0.02,
-        "openMax": 0.70,
-        "widthMin": -0.3,
-        "widthMax": 0.45
+        "openMin": 0,
+        "openMax": 0.62,
+        "widthMin": -0.24,
+        "widthMax": 0.24
+      },
+      "renderer": "line",
+      "rendererByState": {
+        "speaking": "fill",
+        "reacting": "fill",
+        "alert": "fill"
+      },
+      "rendererByEmotion": {
+        "excited": "fill",
+        "surprised": "fill",
+        "happy": "fill"
       }
     },
     "brows": {
@@ -109,26 +113,24 @@
       "renderer": "none"
     },
     "blush": {
-      "enabled": true,
-      "maxAlpha": 0.55,
-      "size": 0.7
+      "enabled": false
     }
   },
   "palette": {
-    "feature": "#5A2848",
+    "feature": "#552542",
     "blush": "#FF8FAB",
     "states": {
-      "idle": "#E8A0C4",
-      "thinking": "#D4AAFF",
-      "speaking": "#E8A0C4",
-      "listening": "#B8F0C8",
-      "reacting": "#FFE0A0",
-      "puzzled": "#FFCCAA",
-      "alert": "#FFA0A0",
-      "working": "#C4D8FF",
-      "sleeping": "#E0CCFF",
-      "waiting": "#CCCCDD",
-      "loading": "#BBBBCC"
+      "idle": "#BD8AE0",
+      "thinking": "#C596EB",
+      "speaking": "#CC92D6",
+      "listening": "#BBAFD7",
+      "reacting": "#D5A9C9",
+      "puzzled": "#D5A2CD",
+      "alert": "#D592C9",
+      "working": "#C0A6EB",
+      "sleeping": "#CAA2EB",
+      "waiting": "#C2A2DF",
+      "loading": "#BC9CD9"
     },
     "emotions": {
       "neutral": null,
@@ -148,8 +150,7 @@
     "emotionColorBlend": 0.7,
     "specular": "#FFFFFF",
     "head": {
-      "fill": "#FFE4F0",
-      "stroke": "#E8A0C0"
+      "fill": "#FFE8F3"
     }
   },
   "animation": {
@@ -160,7 +161,7 @@
       2.5,
       5.5
     ],
-    "doubleBlink": 0.30,
+    "doubleBlink": 0.3,
     "colorSpeed": {
       "default": 0.05,
       "alert": 0.15,
@@ -173,7 +174,7 @@
       "happiness": 0.15,
       "confusion": 0.22,
       "brows": 0.2,
-      "eyeScale": 0.10,
+      "eyeScale": 0.1,
       "tilt": 0.07,
       "blush": 0.08,
       "wink": 0.38,
@@ -200,7 +201,7 @@
     }
   },
   "personality": {
-    "energy": 0.80,
+    "energy": 0.8,
     "expressiveness": 0.95,
     "warmth": 1,
     "stability": 0.25,
@@ -208,8 +209,8 @@
   },
   "states": {
     "idle": {
-      "mouth": 0.12,
-      "happiness": 0.15,
+      "mouth": 0.13,
+      "happiness": 0.08,
       "brows": [
         0.1,
         0.1

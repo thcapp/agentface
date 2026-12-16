@@ -6,23 +6,22 @@
     "name": "Sticker",
     "author": "Agent Face",
     "license": "MIT",
-    "description": "Bold sticker-style mascot — chunky brows, bright palette, high readability at small sizes"
+    "description": "A die-cut star with a glossy edge and a mischievous grin."
   },
   "geometry": {
-    "shape": "fullscreen",
     "head": {
-      "shape": "circle",
-      "width": 0.92,
-      "height": 0.92,
-      "verticalPosition": 0,
-      "strokeWidth": 0.0045
+      "shape": "oval",
+      "artwork": "star",
+      "width": 0.94,
+      "height": 0.94,
+      "verticalPosition": 0
     },
     "eyes": {
       "style": "oval",
-      "baseWidth": 0.07,
-      "baseHeight": 0.075,
-      "spacing": 0.17,
-      "verticalPosition": -0.045,
+      "baseWidth": 0.035,
+      "baseHeight": 0.096,
+      "spacing": 0.121,
+      "verticalPosition": -0.026,
       "stateScales": {
         "idle": [
           1,
@@ -70,80 +69,70 @@
         ]
       },
       "pupil": {
-        "enabled": true,
-        "size": 0.2,
-        "shiftX": 0.47,
-        "shiftY": 0.43,
-        "lookFollow": 0.82
-      },
-      "eyelid": {
-        "renderer": "cover",
-        "strength": 0.2
+        "enabled": false,
+        "size": 0.58,
+        "color": "#181138",
+        "lookFollow": 0.95
       },
       "constraints": {
-        "scaleMin": 0.7,
-        "scaleMax": 1.45
+        "scaleMin": 0.72,
+        "scaleMax": 1.22
       },
       "specular": {
         "enabled": true,
-        "size": 0.2,
-        "shiftX": 0.38,
-        "shiftY": 0.32,
-        "lookFollow": 0.16,
+        "size": 0.236,
+        "shiftX": 0.33,
+        "shiftY": 0.31,
+        "lookFollow": 0.08,
         "alpha": 1
       }
     },
     "mouth": {
-      "width": 0.17,
-      "verticalPosition": 0.14,
+      "width": 0.088,
+      "verticalPosition": 0.061,
       "style": "curve",
       "speakingBase": 0.1,
       "constraints": {
         "openMin": 0,
-        "openMax": 0.92,
-        "widthMin": -0.35,
-        "widthMax": 0.4
+        "openMax": 0.62,
+        "widthMin": -0.24,
+        "widthMax": 0.24
       },
-      "renderer": "fill",
+      "renderer": "line",
       "rendererByState": {
         "speaking": "fill",
         "reacting": "fill",
         "alert": "fill"
+      },
+      "rendererByEmotion": {
+        "excited": "fill",
+        "surprised": "fill",
+        "happy": "fill"
       }
     },
     "brows": {
-      "enabled": true,
-      "baseThickness": 0.22,
-      "range": 0.06,
-      "curveRange": 0.01,
-      "verticalOffset": 1.2,
-      "renderer": "block",
-      "constraints": {
-        "min": -0.45,
-        "max": 0.75
-      }
+      "enabled": false,
+      "renderer": "none"
     },
     "blush": {
-      "enabled": true,
-      "maxAlpha": 0.2,
-      "size": 0.6
+      "enabled": false
     }
   },
   "palette": {
-    "feature": "#1D1D1D",
+    "feature": "#1F1737",
     "blush": "#FF8A80",
     "states": {
-      "idle": "#FFD54F",
-      "thinking": "#FFCA28",
-      "speaking": "#FFB300",
-      "listening": "#FFE082",
-      "reacting": "#FFB74D",
-      "puzzled": "#FFCC80",
-      "alert": "#EF6C00",
-      "working": "#FFC107",
-      "sleeping": "#FFECB3",
-      "waiting": "#FFE0B2",
-      "loading": "#FFE082"
+      "idle": "#5872E5",
+      "thinking": "#9492A1",
+      "speaking": "#948993",
+      "listening": "#949AC1",
+      "reacting": "#948BAE",
+      "puzzled": "#9492C1",
+      "alert": "#8E7093",
+      "working": "#948E95",
+      "sleeping": "#949ED3",
+      "waiting": "#949AD3",
+      "loading": "#949AC1"
     },
     "emotions": {
       "neutral": null,
@@ -160,11 +149,10 @@
       "embarrassed": "#F48FB1",
       "proud": "#FFB300"
     },
-    "emotionColorBlend": 0.5,
+    "emotionColorBlend": 0.17,
     "specular": "#FFFFFF",
     "head": {
-      "fill": "#FFE07A",
-      "stroke": "#7A5B1A"
+      "fill": "#FFD83E"
     }
   },
   "animation": {
@@ -223,8 +211,8 @@
   },
   "states": {
     "idle": {
-      "mouth": 0.08,
-      "happiness": 0,
+      "mouth": 0.13,
+      "happiness": 0.37,
       "brows": [
         0,
         0
