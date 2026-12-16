@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
 	ARCHETYPES,
 	generateFromArchetype,
@@ -9,6 +11,7 @@ import {
 	evolve,
 } from "../src/face-generator.js";
 import type { Archetype, Personality } from "../src/face-generator.js";
+import { validatePack } from "../src/pack-resolver.js";
 import type { FaceDefinition } from "../src/types.js";
 
 // ---------------------------------------------------------------------------
@@ -258,6 +261,62 @@ describe("interpolatePacks", () => {
 		const result = interpolatePacks(withRenderers, faceB, 0.2);
 		expect(result.geometry.mouth.rendererByState).toBeTruthy();
 		expect(result.geometry.mouth.rendererByState!.speaking).toBe("fill");
+	});
+
+	const community = (name: string): FaceDefinition =>
+		JSON.parse(readFileSync(resolve(import.meta.dir, `../../../faces/community/${name}.face.json`), "utf8"));
+	const expectKept = (source: Record<string, unknown>, blended: Record<string, unknown>, path: string) => {
+		for (const [key, value] of Object.entries(source)) {
+			const at = `${path}.${key}`;
+			expect(blended?.[key], at).toBeDefined();
+			if (value && typeof value === "object" && !Array.isArray(value)) {
+				expectKept(value as Record<string, unknown>, blended[key] as Record<string, unknown>, at);
+			}
+		}
+	};
+
+	test("keeps every field of every community character", () => {
+		const dir = resolve(import.meta.dir, "../../../faces/community");
+		for (const file of readdirSync(dir).filter((name) => name.endsWith(".face.json"))) {
+			const { meta, ...source } = community(file.replace(".face.json", ""));
+			for (const t of [0, 0.5, 1]) {
+				const blended = interpolatePacks({ meta, ...source }, { meta, ...source }, t);
+				expectKept(source, blended as unknown as Record<string, unknown>, file);
+				expect(blended.geometry.head?.artwork).toEqual(source.geometry.head?.artwork);
+			}
+		}
+	});
+
+	test("takes artwork whole from the nearer parent", () => {
+		const axolotl = community("axolotl");
+		const robot = community("robot");
+		expect(interpolatePacks(axolotl, robot, 0.4).geometry.head?.artwork).toEqual(axolotl.geometry.head?.artwork);
+		expect(interpolatePacks(axolotl, robot, 0.6).geometry.head?.artwork).toEqual(robot.geometry.head?.artwork);
+		expect(interpolatePacks(axolotl, faceB, 0.4).geometry.head?.artwork).toEqual(axolotl.geometry.head?.artwork);
+		expect(interpolatePacks(axolotl, faceB, 0.6).geometry.head?.artwork).toBeUndefined();
+		expect(validatePack(interpolatePacks(axolotl, robot, 0.6)).ok).toBe(true);
+	});
+
+	test("blends fields it has no explicit rule for and leaves the parents alone", () => {
+		const a = community("axolotl");
+		const b = community("robot");
+		a.palette.emotionColorBlend = 0.2;
+		b.palette.emotionColorBlend = 0.6;
+		const before = JSON.stringify([a, b]);
+		const blended = interpolatePacks(a, b, 0.5);
+		expect(blended.palette.emotionColorBlend).toBeCloseTo(0.4, 6);
+		(blended.geometry.head!.artwork as { mounts: { top: number } }).mounts.top = 0;
+		expect(JSON.stringify([a, b])).toBe(before);
+	});
+
+	test("evolved children keep their parents' artwork", () => {
+		const parent = community("axolotl");
+		const next = evolve([parent, parent, faceB, faceB], [5, 4, 1, 1]);
+		expect(next.length).toBe(4);
+		for (const face of next) {
+			expect(face.geometry.head?.artwork).toEqual(parent.geometry.head?.artwork);
+			expect(validatePack(face).ok).toBe(true);
+		}
 	});
 
 	test("preserves rendererByEmotion on brows", () => {

@@ -1349,12 +1349,54 @@ function mergeRendererByMaps(
 	return result;
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** Half of one drawing cannot be mixed with half of another, so these are taken whole. */
+const WHOLE_FIELDS = new Set(["artwork"]);
+
+/**
+ * Blend every field the parents have that `target` does not set yet. This keeps new pack
+ * fields alive without listing each one below. Anything that cannot be mixed, including a
+ * field only one parent has, follows the nearer parent.
+ */
+function blendRemaining(target: object, a: object, b: object, t: number, skip: string[] = []): void {
+	const out = target as Record<string, unknown>;
+	const from = a as Record<string, unknown>;
+	const to = b as Record<string, unknown>;
+	for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
+		if (skip.includes(key)) continue;
+		const va = from[key];
+		const vb = to[key];
+		const mixable = !WHOLE_FIELDS.has(key);
+		if (out[key] !== undefined) {
+			if (mixable && isPlainObject(out[key]) && (isPlainObject(va) || isPlainObject(vb))) {
+				blendRemaining(out[key], isPlainObject(va) ? va : {}, isPlainObject(vb) ? vb : {}, t);
+			}
+		} else if (typeof va === "number" && typeof vb === "number") {
+			out[key] = lerp(va, vb, t);
+		} else if (typeof va === "string" && typeof vb === "string" && HEX_COLOR.test(va) && HEX_COLOR.test(vb)) {
+			out[key] = interpolateColorHSL(va, vb, t);
+		} else if (mixable && isPlainObject(va) && isPlainObject(vb)) {
+			const merged = {};
+			blendRemaining(merged, va, vb, t);
+			out[key] = merged;
+		} else {
+			const nearer = t < 0.5 ? va : vb;
+			if (nearer !== undefined) out[key] = structuredClone(nearer);
+		}
+	}
+}
+
 /**
  * Interpolate between two FaceDefinitions.
  * - Numeric fields: linear lerp
  * - Colors: HSL interpolation (shortest hue path)
  * - Categoricals (eye style, head shape, renderers): snap at t=0.5
  * - State overrides: merge keys, interpolate numeric values
+ * - Every other field either parent has: see blendRemaining
  *
  * @param a Start face definition
  * @param b End face definition
@@ -1471,7 +1513,7 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 	const persA = a.personality ?? { energy: 0.5, expressiveness: 0.5, warmth: 0.5, stability: 0.5, playfulness: 0.5 };
 	const persB = b.personality ?? { energy: 0.5, expressiveness: 0.5, warmth: 0.5, stability: 0.5, playfulness: 0.5 };
 
-	return {
+	const result: FaceDefinition = {
 		$schema: "https://openface.live/protocol/v1/face.schema.json",
 		$type: "face",
 		$version: "1.0.0",
@@ -1732,6 +1774,9 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 		states: mergedStates,
 		emotionDeltas: mergedEmotionDeltas,
 	};
+	// Body and accessories already follow their own fallback rule above.
+	blendRemaining(result, a, b, t, ["meta", "accessories"]);
+	return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -1739,8 +1784,9 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 // ---------------------------------------------------------------------------
 
 /**
- * Mutate a FaceDefinition by adding small Gaussian noise to numeric personality
- * traits and regenerating the face.
+ * Mutate a FaceDefinition by adding small Gaussian noise to its personality traits and
+ * nudging it towards the face that personality would generate. The face keeps its own
+ * artwork, styles and most of its proportions.
  */
 function mutateFace(face: FaceDefinition, mutationRate: number = 0.1): FaceDefinition {
 	const pers = face.personality ?? { energy: 0.5, expressiveness: 0.5, warmth: 0.5, stability: 0.5, playfulness: 0.5 };
@@ -1762,7 +1808,11 @@ function mutateFace(face: FaceDefinition, mutationRate: number = 0.1): FaceDefin
 		playfulness: clamp01((pers.playfulness ?? 0.5) + gaussRandom() * mutationRate),
 	};
 
-	return generateFromPersonality(face.meta.name + " (mutant)", mutated);
+	const child = interpolatePacks(face, generateFromPersonality(face.meta.name, mutated), mutationRate);
+	child.meta.name = `${face.meta.name} (mutant)`;
+	child.meta.description = `Mutation of ${face.meta.name}`;
+	child.personality = mutated;
+	return child;
 }
 
 /**
