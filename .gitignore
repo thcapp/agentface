@@ -13,6 +13,7 @@ dist/
 bun.lock
 *.png
 *.jpg
+!packages/renderer/test/visual/references/*.png
 # Build artifacts (copied during bun run build)
 packages/server/public/open-face.js
 packages/server/public/faces/

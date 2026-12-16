@@ -1,0 +1,198 @@
+{
+	"default": {
+		"draws": 14,
+		"gradients": 0
+	},
+	"classic": {
+		"draws": 13,
+		"gradients": 1
+	},
+	"colorblind": {
+		"draws": 25,
+		"gradients": 0
+	},
+	"corporate": {
+		"draws": 24,
+		"gradients": 0
+	},
+	"cyberpunk": {
+		"draws": 26,
+		"gradients": 1
+	},
+	"halloween": {
+		"draws": 23,
+		"gradients": 5
+	},
+	"kawaii": {
+		"draws": 24,
+		"gradients": 1
+	},
+	"lobster": {
+		"draws": 46,
+		"gradients": 1
+	},
+	"space-lobster": {
+		"draws": 51,
+		"gradients": 3
+	},
+	"retro": {
+		"draws": 21,
+		"gradients": 1
+	},
+	"robot": {
+		"draws": 35,
+		"gradients": 2
+	},
+	"warm": {
+		"draws": 44,
+		"gradients": 1
+	},
+	"zen": {
+		"draws": 17,
+		"gradients": 1
+	},
+	"sticker": {
+		"draws": 15,
+		"gradients": 1
+	},
+	"mono-terminal": {
+		"draws": 38,
+		"gradients": 0
+	},
+	"clay-buddy": {
+		"draws": 26,
+		"gradients": 4
+	},
+	"axolotl": {
+		"draws": 33,
+		"gradients": 1
+	},
+	"red-panda": {
+		"draws": 24,
+		"gradients": 1
+	},
+	"flapjack": {
+		"draws": 21,
+		"gradients": 1
+	},
+	"frog": {
+		"draws": 23,
+		"gradients": 0
+	},
+	"owl": {
+		"draws": 25,
+		"gradients": 1
+	},
+	"orbit": {
+		"draws": 20,
+		"gradients": 1
+	},
+	"storm": {
+		"draws": 18,
+		"gradients": 1
+	},
+	"ember": {
+		"draws": 13,
+		"gradients": 2
+	},
+	"wisp": {
+		"draws": 16,
+		"gradients": 1
+	},
+	"toadstool": {
+		"draws": 16,
+		"gradients": 2
+	},
+	"peach": {
+		"draws": 22,
+		"gradients": 1
+	},
+	"latte": {
+		"draws": 22,
+		"gradients": 1
+	},
+	"onigiri": {
+		"draws": 21,
+		"gradients": 1
+	},
+	"tape": {
+		"draws": 45,
+		"gradients": 0
+	},
+	"television": {
+		"draws": 32,
+		"gradients": 1
+	},
+	"default--court": {
+		"draws": 35,
+		"gradients": 0
+	},
+	"default--snow": {
+		"draws": 32,
+		"gradients": 0
+	},
+	"default--magic": {
+		"draws": 33,
+		"gradients": 0
+	},
+	"default--studio": {
+		"draws": 32,
+		"gradients": 0
+	},
+	"default--sea": {
+		"draws": 31,
+		"gradients": 0
+	},
+	"default--bloom": {
+		"draws": 71,
+		"gradients": 0
+	},
+	"robot--court": {
+		"draws": 56,
+		"gradients": 2
+	},
+	"robot--snow": {
+		"draws": 53,
+		"gradients": 2
+	},
+	"robot--magic": {
+		"draws": 54,
+		"gradients": 2
+	},
+	"robot--studio": {
+		"draws": 53,
+		"gradients": 2
+	},
+	"robot--sea": {
+		"draws": 52,
+		"gradients": 2
+	},
+	"robot--bloom": {
+		"draws": 92,
+		"gradients": 2
+	},
+	"axolotl--court": {
+		"draws": 54,
+		"gradients": 1
+	},
+	"axolotl--snow": {
+		"draws": 51,
+		"gradients": 1
+	},
+	"axolotl--magic": {
+		"draws": 52,
+		"gradients": 1
+	},
+	"axolotl--studio": {
+		"draws": 51,
+		"gradients": 1
+	},
+	"axolotl--sea": {
+		"draws": 50,
+		"gradients": 1
+	},
+	"axolotl--bloom": {
+		"draws": 90,
+		"gradients": 1
+	}
+}
