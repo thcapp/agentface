@@ -41,6 +41,7 @@ export class OpenFaceElement extends HTMLElement {
 	private renderer: FaceRenderer | null = null;
 	private canvas: HTMLCanvasElement | null = null;
 	private resizeObserver: ResizeObserver | null = null;
+	private visibilityObserver: IntersectionObserver | null = null;
 	private serverUrl: string | null = null;
 	private ws: WebSocket | null = null;
 	private wsRetryDelay = 1000;
@@ -124,6 +125,7 @@ export class OpenFaceElement extends HTMLElement {
 			style,
 			reducedMotion,
 			debugOverlay: this.hasAttribute("debug-overlay"),
+			saveFrames: true,
 		});
 
 		this.renderer.onStateChanged((state, prev) => {
@@ -137,6 +139,15 @@ export class OpenFaceElement extends HTMLElement {
 		this.resize();
 		this.resizeObserver = new ResizeObserver(() => this.resize());
 		this.resizeObserver.observe(this);
+		// Painting is the expensive part, so skip it while the face is scrolled out of view.
+		// The margin gets a face painted just before it scrolls in.
+		if (typeof IntersectionObserver !== "undefined") {
+			this.visibilityObserver = new IntersectionObserver(
+				(entries) => this.renderer?.setVisible(entries[entries.length - 1].isIntersecting),
+				{ rootMargin: "200px" },
+			);
+			this.visibilityObserver.observe(this);
+		}
 
 		this.renderer.start();
 
@@ -170,6 +181,8 @@ export class OpenFaceElement extends HTMLElement {
 
 		this.resizeObserver?.disconnect();
 		this.resizeObserver = null;
+		this.visibilityObserver?.disconnect();
+		this.visibilityObserver = null;
 
 		this.reducedMotionMql?.removeEventListener("change", this.onReducedMotionChange);
 		this.reducedMotionMql = null;

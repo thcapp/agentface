@@ -63,6 +63,7 @@ import {
 } from "./accessory-physics.js";
 import { hexToRGB } from "./math.js";
 import type { ColorState } from "./draw.js";
+import { FramePacer } from "./frame-pacing.js";
 import { applyFaceDefinition, createDefaultGeometry, createEmotionColors, createStateColors, normalizeFaceDefinition } from "./face-loader.js";
 import { interpolate } from "./interpolation.js";
 import type { InterpolationContext } from "./interpolation.js";
@@ -96,6 +97,8 @@ export interface FaceRendererOptions {
 	reducedMotion?: boolean;
 	/** Draw debug guides (anchors/bounds) over features. */
 	debugOverlay?: boolean;
+	/** Paint about 30 frames a second while the face is small or calm. Off by default. */
+	saveFrames?: boolean;
 }
 
 /**
@@ -131,6 +134,7 @@ export class FaceRenderer {
 	private debugOverlay = false;
 	private accessoryPhysics = new Map<string, AccessoryPhysicsState>();
 	private accessoryPhysicsAccumulator = 0;
+	private pacer: FramePacer;
 
 	// Callbacks
 	private onStateChange: ((state: FaceState, prev: FaceState) => void) | null = null;
@@ -172,9 +176,11 @@ export class FaceRenderer {
 		this.stateColors = createStateColors();
 		this.emotionColors = createEmotionColors();
 		this.debugOverlay = !!options.debugOverlay;
+		this.pacer = new FramePacer(!!options.saveFrames);
 	}
 
 	private resetFaceConfig(): void {
+		this.pacer.invalidate();
 		this.geom = createDefaultGeometry();
 		this.stateColors = createStateColors();
 		this.emotionColors = createEmotionColors();
@@ -215,6 +221,7 @@ export class FaceRenderer {
 		this.width = width;
 		this.height = height;
 		this.resetAccessoryPhysics();
+		this.pacer.invalidate(); // resizing clears the canvas
 	}
 
 	/** Apply a partial state update. */
@@ -262,6 +269,7 @@ export class FaceRenderer {
 		normalizeFaceDefinition(candidate);
 		applyFaceDefinition(candidate, geom, states, emotions);
 		const [r, g, b] = hexToRGB(states.idle || "#4FC3F7");
+		this.pacer.invalidate();
 		this.geom = geom;
 		this.stateColors = states;
 		this.emotionColors = emotions;
@@ -425,12 +433,23 @@ export class FaceRenderer {
 
 	/** Set the rendering style variant. */
 	setStyle(style: StyleVariant): void {
+		this.pacer.invalidate();
 		this.style = style;
 	}
 
 	/** Mark as disconnected (shows overlay). */
 	setDisconnected(disconnected: boolean): void {
+		this.pacer.invalidate();
 		this.disconnected = disconnected;
+	}
+
+	/**
+	 * Say whether the face can be seen. A hidden face keeps its state, timing and events
+	 * going but paints nothing until it is visible again.
+	 */
+	setVisible(visible: boolean): void {
+		if (visible && !this.pacer.visible) this.pacer.invalidate();
+		this.pacer.visible = visible;
 	}
 
 	/** Update reduced-motion preference reactively. */
@@ -473,12 +492,17 @@ export class FaceRenderer {
 			this.onStateChange(this.interpCtx.activeState, prevState);
 		}
 		this.updateAccessoryPhysics(dt, rawDt);
+		this.rafId = requestAnimationFrame(this.loop);
+
+		const size = Math.max(this.width, this.height);
+		const { activeState, transitionElapsed } = this.interpCtx;
+		if (!this.pacer.shouldPaint(dt, size, activeState, transitionElapsed, this.current)) return;
 
 		drawFace(
 			this.ctx, this.width, this.height,
 			this.current, this.target, this.geom,
 			this.colorState, this.interpCtx.activeState,
-			this.interpCtx.stateTime, this.style, dt,
+			this.interpCtx.stateTime, this.style, this.pacer.elapsed,
 			this.stateColors, this.emotionColors,
 			this.disconnected,
 			this.interpCtx.reducedMotion,
@@ -486,7 +510,6 @@ export class FaceRenderer {
 			this.debugOverlay,
 			this.accessoryPhysics,
 		);
-
-		this.rafId = requestAnimationFrame(this.loop);
+		this.pacer.painted();
 	};
 }
