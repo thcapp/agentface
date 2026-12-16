@@ -180,7 +180,7 @@ Framed characters limit alert shake to the available side clearance. The origina
 
 Canvas contexts are created with alpha support so `setStyle("minimal")` works after an opaque style. Opaque styles still paint the full background.
 
-From the repository root, `bun run qa:characters` builds current sources in a temporary directory and runs Chromium checks for every manifest pack across states/emotions, antenna attachment after resize, and transparency switching at device pixel ratios 1 and 2. It prints the artifact directory containing JSON results and contact sheets. These checks establish rendering contracts; the images still need art direction and visual review.
+From the repository root, `bun run qa:characters` builds current sources in a temporary directory and runs Chromium checks for every manifest pack across states/emotions, antenna attachment after resize, and transparency switching at device pixel ratios 1 and 2. For both Lobsters it also inspects the roots and tips painted by `<open-face>` at 60 and 144 Hz, including the first alert frames after resize. It prints the artifact directory containing JSON results and contact sheets. These checks establish rendering contracts; the images still need art direction and visual review.
 
 ### Personality Parameters
 

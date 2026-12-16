@@ -9,7 +9,8 @@ import { chromium } from "playwright";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = await mkdtemp(join(tmpdir(), "openface-character-qa-"));
 const entry = join(output, "entry.ts");
-await Bun.write(entry, `export * from ${JSON.stringify(join(root, "packages/renderer/src/index.ts"))};
+await Bun.write(entry, `import ${JSON.stringify(join(root, "packages/element/src/index.ts"))};
+export * from ${JSON.stringify(join(root, "packages/renderer/src/index.ts"))};
 export { computeSceneFrame } from ${JSON.stringify(join(root, "packages/renderer/src/draw.ts"))};`);
 const build = await Bun.build({ entrypoints: [entry], outdir: output, target: "browser" });
 assert.ok(build.success, build.logs.map(String).join("\n"));
@@ -26,6 +27,7 @@ const server = Bun.serve({
 	hostname: "127.0.0.1", port: 0,
 	fetch(request) {
 		if (new URL(request.url).pathname === "/renderer.js") return new Response(Bun.file(build.outputs[0].path));
+		if (new URL(request.url).pathname === "/faces/index.json") return Response.json(manifest);
 		return new Response("<!doctype html><html lang='en'><title>Open Face Character QA</title><body></body></html>", {
 			headers: { "Content-Type": "text/html" },
 		});
@@ -49,6 +51,7 @@ try {
 				return seed / 4294967296;
 			};
 			let now = performance.now();
+			performance.now = () => now;
 			let nextId = 0;
 			const callbacks = new Map();
 			window.requestAnimationFrame = (callback) => { callbacks.set(++nextId, callback); return nextId; };
@@ -115,6 +118,73 @@ try {
 			}
 			renderer.stop();
 			canvas.remove();
+
+			// A 144 Hz paint can fall between 120 Hz solver steps. Inspect the
+			// actual painted roots and transformed tips, not the cached simulation.
+			let paintedAntennas = 0;
+			for (const id of ["lobster", "space-lobster"]) {
+				const { definition } = packs.find(pack => pack.id === id);
+				const a = definition.accessories.find(item => item.type === "antenna");
+				const el = document.createElement("open-face");
+				el.style.cssText = "display:block;width:192px;height:192px";
+				el.setAttribute("style-variant", "minimal");
+				document.body.append(el);
+				el.loadFaceDefinition(definition);
+				const c = el.shadowRoot.querySelector("canvas");
+				const ctx = c.getContext("2d");
+				const { clearRect, moveTo, arc } = ctx;
+				let paints = 0, roots = 0, tips = 0;
+				let segment = 0, label;
+				ctx.clearRect = function (...args) {
+					paints++;
+					segment = 0;
+					clearRect.apply(this, args);
+				};
+				ctx.moveTo = function (x, y) {
+					if (this.strokeStyle === a.color.toLowerCase() && segment++ % a.segments === 0) {
+						const frame = el.renderer.buildAccessorySimulationFrame();
+						const dx = Math.abs(x - frame.cx);
+						const dy = y - frame.cy - frame.breathY;
+						check(near(dx, Math.abs(a.anchor.x) * frame.unit) && near(dy, a.anchor.y * frame.unit), label + ": detached root");
+						roots++;
+					}
+					moveTo.call(this, x, y);
+				};
+				ctx.arc = function (x, y, radius, ...args) {
+					if (this.fillStyle === a.tipColor.toLowerCase()) {
+						const m = this.getTransform();
+						const point = m.transformPoint({ x, y });
+						const inset = Math.min(point.x, point.y, c.width - point.x, c.height - point.y);
+						check(inset >= radius * Math.hypot(m.a, m.b), label + ": clipped tip");
+						tips++;
+					}
+					arc.call(this, x, y, radius, ...args);
+				};
+				el.emotion = "skeptical";
+				el.lookAt = { x: 1, y: -1 };
+				for (const [width, height] of [[192, 192], [390, 844]]) {
+					for (const hz of [60, 144]) {
+						label = `${id}/${width}x${height}/${hz}Hz`;
+						const before = paints;
+						el.state = "speaking";
+						el.amplitude = 1;
+						advance(20, hz);
+						el.style.width = width + "px";
+						el.style.height = height + "px";
+						el.resize();
+						el.state = "alert";
+						advance(30, hz);
+						el.state = "sleeping";
+						advance(24, hz);
+						el.state = "alert";
+						advance(30, hz);
+						check(paints > before && roots === 2 * paints && tips === roots, label + ": missed antenna paints");
+					}
+				}
+				paintedAntennas += tips;
+				el.remove();
+			}
+
 			document.body.innerHTML = `<style>
 			*{box-sizing:border-box}body{margin:0;padding:24px;background:#eee9e0;color:#24231f;font-family:monospace}
 			h1{font-size:22px;margin:0 0 18px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
@@ -142,7 +212,7 @@ try {
 				}
 				advance(240);
 			};
-			return { dpr, packs: packs.length, combinations, attachmentChecks, alphaChecks, diagnostics, failures };
+			return { dpr, packs: packs.length, combinations, attachmentChecks, paintedAntennas, alphaChecks, diagnostics, failures };
 		}, { packs, dpr });
 		runs.push(result);
 		await page.screenshot({ path: join(output, `idle-dpr${dpr}.png`), fullPage: true });
@@ -162,6 +232,7 @@ console.log(JSON.stringify({
 	output,
 	combinations: runs.reduce((n, run) => n + run.combinations, 0),
 	attachmentChecks: runs.reduce((n, run) => n + run.attachmentChecks, 0),
+	paintedAntennas: runs.reduce((n, run) => n + run.paintedAntennas, 0),
 	alphaChecks: runs.reduce((n, run) => n + run.alphaChecks, 0),
 	failures: runs.flatMap((run) => run.failures), browserErrors,
 }, null, 2));
