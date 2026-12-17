@@ -35,7 +35,7 @@
 		"check": "biome check .",
     "format": "biome format --write .",
     "deploy": "bun run build && bun run deploy:site",
-    "deploy:site": "test -z \"$(git -C site status --porcelain)\" && d=$(bun site/tests/stage-pages.mjs) && wr pages deploy \"$d\" --project-name=openface --branch=main --commit-hash=$(git -C site rev-parse HEAD) --commit-dirty=false",
+    "deploy:site": "bash scripts/deploy-site.sh",
     "deploy:product": "wr pages deploy packages/server/public/ --project-name=oface-io --commit-dirty=true"
   },
   "devDependencies": {
