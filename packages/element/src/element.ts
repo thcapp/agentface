@@ -23,6 +23,7 @@ function createShadowContent(): DocumentFragment {
 			"word-break: break-word; z-index: 1;" +
 		"}",
 		".text-overlay.visible { opacity: 1; }",
+		':host([captions="off"]) .text-overlay { display: none; }',
 	].join("\n");
 	const canvas = document.createElement("canvas");
 	const textOverlay = document.createElement("div");
@@ -65,6 +66,7 @@ export class OpenFaceElement extends HTMLElement {
 	private ttsEnabled = false;
 	private ttsActivated = false;
 	private ttsSpeaking = false;
+	private ttsUtterance: SpeechSynthesisUtterance | null = null;
 	private ttsLastText = "";
 	private ttsPendingText = "";
 	/**
@@ -89,7 +91,8 @@ export class OpenFaceElement extends HTMLElement {
 	private gainNode: GainNode | null = null;
 	private analyserNode: AnalyserNode | null = null;
 	private audioQueue: AudioBuffer[] = [];
-	private audioPlaying = false;
+	private audioSource: AudioBufferSourceNode | null = null;
+	private get audioPlaying(): boolean { return this.audioSource !== null; }
 	private audioSeq = 0;
 	private audioStreamEnded = false;
 	private audioRafId: number | null = null;
@@ -198,9 +201,6 @@ export class OpenFaceElement extends HTMLElement {
 		this.reducedMotionMql?.removeEventListener("change", this.onReducedMotionChange);
 		this.reducedMotionMql = null;
 
-		if (this.textHideTimer) clearTimeout(this.textHideTimer);
-		this.textHideTimer = null;
-		this.stopTts();
 		document.removeEventListener("click", this.ttsActivate);
 		document.removeEventListener("touchstart", this.ttsActivate);
 		document.removeEventListener("keydown", this.ttsActivate);
@@ -208,13 +208,11 @@ export class OpenFaceElement extends HTMLElement {
 		window.removeEventListener("message", this.onMessage);
 		document.removeEventListener("visibilitychange", this.onVisibilityChange);
 
-		this.stopAmplitudeLoop();
-		this.audioQueue = [];
-		this.audioReleaseAuthority();
+		this.wsDisconnect();
 		this.audioCtx?.close().catch(() => {});
 		this.audioCtx = null;
-
-		this.wsDisconnect();
+		this.gainNode = null;
+		this.analyserNode = null;
 	}
 
 	attributeChangedCallback(name: string, _oldVal: string | null, newVal: string | null) {
@@ -576,9 +574,9 @@ export class OpenFaceElement extends HTMLElement {
 		};
 
 		this.ws.onclose = () => {
+			this.wsDisconnect();
 			this.renderer?.setState({ state: "sleeping", emotion: "neutral" });
 			this.renderer?.setDisconnected(true);
-			if (this.wsPingTimer) clearInterval(this.wsPingTimer);
 			this.dispatchEvent(new CustomEvent("face-disconnected", { bubbles: true, composed: true }));
 			this.wsScheduleRetry();
 		};
@@ -612,7 +610,21 @@ export class OpenFaceElement extends HTMLElement {
 			}
 			this.ws = null;
 		}
+		// A dropped socket may never send audio-done. Don't take its voice, captions
+		// or sequence numbers into the next connection.
+		this.showText(null);
+		this.stopTts();
+		this.stopAmplitudeLoop();
+		if (this.audioSource) {
+			this.audioSource.onended = null;
+			this.audioSource.stop();
+			this.audioSource = null;
+		}
+		this.audioQueue = [];
+		this.audioSeq = 0;
+		this.audioStreamEnded = false;
 		this.audioReleaseAuthority();
+		this.renderer?.setState({ amplitude: 0 });
 	}
 
 	private onVisibilityChange = (): void => {
@@ -630,20 +642,25 @@ export class OpenFaceElement extends HTMLElement {
 		this.gainNode.gain.value = this.volumeValue;
 		this.analyserNode = this.audioCtx.createAnalyser();
 		this.analyserNode.fftSize = 256;
-		this.gainNode.connect(this.analyserNode);
-		this.analyserNode.connect(this.audioCtx.destination);
+		// Read the voice before the volume control: a silent overlay still lip-syncs.
+		this.analyserNode.connect(this.gainNode);
+		this.gainNode.connect(this.audioCtx.destination);
 	}
 
 	private async handleAudioChunk(base64: string): Promise<void> {
+		const socket = this.ws;
+		const seq = this.audioSeq;
 		try {
 			this.ensureAudioCtx();
-			if (this.audioCtx!.state === "suspended") await this.audioCtx!.resume();
+			const ctx = this.audioCtx!;
+			if (ctx.state === "suspended") await ctx.resume();
 
 			const binary = atob(base64);
 			const bytes = new Uint8Array(binary.length);
 			for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
 
-			const audioBuffer = await this.audioCtx!.decodeAudioData(bytes.buffer);
+			const audioBuffer = await ctx.decodeAudioData(bytes.buffer);
+			if (socket !== this.ws || seq !== this.audioSeq) return;
 			this.audioQueue.push(audioBuffer);
 			// Bound queue growth under long streams.
 			if (this.audioQueue.length > this.maxAudioQueue) {
@@ -657,23 +674,22 @@ export class OpenFaceElement extends HTMLElement {
 	}
 
 	private playNextChunk(): void {
+		this.audioSource = null;
 		if (this.audioQueue.length === 0) {
-			this.audioPlaying = false;
+			this.renderer?.setState({ amplitude: 0 });
+			this.stopAmplitudeLoop();
 			if (this.audioStreamEnded) {
-				// All audio finished — return to idle
-				this.renderer?.setState({ amplitude: 0 });
-				this.stopAmplitudeLoop();
 				this.audioReleaseAuthority();
 				this.dispatchEvent(new CustomEvent("face-audio-ended", { bubbles: true, composed: true }));
 			}
 			return;
 		}
 
-		this.audioPlaying = true;
 		const buffer = this.audioQueue.shift()!;
 		const source = this.audioCtx!.createBufferSource();
+		this.audioSource = source;
 		source.buffer = buffer;
-		source.connect(this.gainNode!);
+		source.connect(this.analyserNode!);
 		source.onended = () => this.playNextChunk();
 		source.start();
 
@@ -751,8 +767,9 @@ export class OpenFaceElement extends HTMLElement {
 		// Speak any pending text
 		if (this.ttsPendingText) {
 			const text = this.ttsPendingText;
+			const socket = this.ws;
 			this.ttsPendingText = "";
-			setTimeout(() => this.ttsSpeak(text), 100);
+			setTimeout(() => { if (this.isConnected && this.ws === socket) this.ttsSpeak(text); }, 100);
 		}
 	};
 
@@ -856,9 +873,12 @@ export class OpenFaceElement extends HTMLElement {
 	}
 
 	private stopTts(): void {
-		if (!window.speechSynthesis) return;
-		if (window.speechSynthesis.speaking || window.speechSynthesis.pending || this.ttsSpeaking) {
-			window.speechSynthesis.cancel();
+		const utterance = this.ttsUtterance;
+		if (utterance) {
+			// A late cancellation must not put a sleeping or reconnected face back in idle.
+			utterance.onstart = utterance.onboundary = utterance.onend = utterance.onerror = null;
+			this.ttsUtterance = null;
+			window.speechSynthesis?.cancel();
 		}
 		this.ttsSpeaking = false;
 		this.ttsPendingText = "";
@@ -887,14 +907,18 @@ export class OpenFaceElement extends HTMLElement {
 
 		// Ensure voices are loaded (Chrome loads them async)
 		if (!speechSynthesis.getVoices().length) {
-			speechSynthesis.addEventListener("voiceschanged", () => this.ttsSpeak(text), { once: true });
+			const socket = this.ws;
+			speechSynthesis.addEventListener("voiceschanged", () => {
+				if (this.isConnected && this.ws === socket) this.ttsSpeak(text);
+			}, { once: true });
 			return;
 		}
 
+		this.stopTts();
 		this.ttsLastText = text;
-		window.speechSynthesis.cancel();
 
 		const utterance = new SpeechSynthesisUtterance(text);
+		this.ttsUtterance = utterance;
 
 		const rate = this.getAttribute("tts-rate");
 		const pitch = this.getAttribute("tts-pitch");
@@ -916,10 +940,12 @@ export class OpenFaceElement extends HTMLElement {
 			this.renderer?.setState({ amplitude: boundaryToggle ? 0.7 : 0.3 });
 		};
 		utterance.onend = () => {
+			this.ttsUtterance = null;
 			this.ttsSpeaking = false;
 			this.renderer?.setState({ state: "idle" as any, amplitude: 0 });
 		};
 		utterance.onerror = () => {
+			this.ttsUtterance = null;
 			this.ttsSpeaking = false;
 			this.renderer?.setState({ amplitude: 0 });
 		};

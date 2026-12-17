@@ -47,7 +47,8 @@ A page file with the same name no longer overrides a working module pack. Give a
 | `style-variant` | classic, gradient, or minimal |
 | `shape` | Display outline: `circle`, `square`, or the moving `blob`, `bloom`, `pulse` (ripples with `amplitude`), `spark`, `cloud` and `prism`. Leave out for a rectangle |
 | `audio-enabled` | Enable audio playback + lip sync from WS |
-| `volume` | Audio volume (0-1, default 0.8) |
+| `volume` | Streamed audio volume (0-1, default 0.8). With `audio-enabled`, zero silences output without disabling lip sync. Browser TTS is separate. |
+| `captions` | Set to `off` to hide the text overlay. Does not change what the server sends or what browser TTS can read. |
 | `tts` | Enable built-in browser text-to-speech (fallback when no audio chunks) |
 | `tts-voice` | TTS voice name or language code (e.g. "en-US") |
 | `tts-rate` | TTS speech rate (0.1-10, default 1) |
@@ -118,6 +119,7 @@ When `audio-enabled` is set, the element handles audio natively:
 - Caps queue length to prevent unbounded growth during long streams
 - Honors `audio-done.seq` so stream completion matches the active sequence
 - Dispatches `face-audio-ended` when active stream chunks finish
+- On disconnect, stops the current voice and clears the queue, captions and sequence number before reconnecting. An interrupted stream does not emit a completion event.
 
 ## Built-in TTS
 

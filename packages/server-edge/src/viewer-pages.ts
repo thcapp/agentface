@@ -13,7 +13,7 @@ export interface ViewerOptions {
 	pack?: unknown;
 	/** Shown on a live address, where the page is laid over something else. */
 	overlay?: boolean;
-	/** Shown when the configured appearance could not be loaded. */
+	/** Shown on a normal viewer, logged only on a broadcast overlay. */
 	notice?: string;
 }
 
@@ -36,7 +36,8 @@ export function renderViewerHtml(username: string, facePack: string, socketUrl: 
 <title>${safeUsername} — Open Face</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { height: 100%; overflow: hidden; background: #0a0a0f; }
+  html, body { height: 100%; overflow: hidden; background: ${opts.overlay ? "transparent" : "#0a0a0f"}; }
+  ${opts.overlay ? "open-face:not([loaded-face]) { visibility: hidden; }" : ""}
   #face-notice { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: 8px 14px;
     background: #4a2020; color: #ffd7d7; font: 500 13px/1.4 system-ui, sans-serif; text-align: center; }
   open-face { width: 100%; height: 100%; display: block; }
@@ -49,16 +50,30 @@ export function renderViewerHtml(username: string, facePack: string, socketUrl: 
   face="${safeFacePack}"${opts.outfit ? ` outfit="${escapeHtml(opts.outfit)}"` : ""}
   state="idle"
   emotion="neutral"
-  audio-enabled
+  audio-enabled${opts.overlay ? ' style-variant="minimal" volume="0" captions="off"' : ""}
 ></open-face>
 ${opts.pack ? `<script type="application/json" id="face-pack-data">${embedJson(opts.pack)}</script>` : ""}
-${opts.notice ? `<div id="face-notice" role="status">${escapeHtml(opts.notice)}</div>` : ""}
+${opts.notice && !opts.overlay ? `<div id="face-notice" role="status">${escapeHtml(opts.notice)}</div>` : ""}
 <script type="module" src="/open-face.js"></script>
 <script>
   (function () {
     const params = new URLSearchParams(location.search);
     const face = document.getElementById("face");
-    if (!face) return;
+    ${opts.overlay && opts.notice ? `console.warn("[open-face]", ${embedJson(opts.notice)});` : ""}
+
+    // Configure the source before the deferred module upgrades the element.
+    const ttsParam = params.get("tts");
+    let enabled = ttsParam !== null && !["0", "false", "off", "no"].includes(ttsParam.toLowerCase());
+    if (${!!opts.overlay}) {
+      const on = key => ["1", "true", "on", "yes"].includes(params.get(key)?.toLowerCase());
+      const audio = params.has("audio") ? on("audio") : on("tts");
+      enabled = audio && on("tts");
+      if (audio) face.removeAttribute("volume");
+      if (on("captions")) face.removeAttribute("captions");
+      const bg = params.get("bg");
+      if (bg === "face") face.setAttribute("style-variant", "classic");
+      if (bg === "chroma") document.documentElement.style.backgroundColor = "#00ff00";
+    }
 
     // A gallery or custom appearance is delivered inline — the face attribute can
     // only name a bundled pack, which is why published designs used to render as
@@ -75,8 +90,6 @@ ${opts.notice ? `<div id="face-notice" role="status">${escapeHtml(opts.notice)}<
       }
     }
 
-    const ttsParam = params.get("tts");
-    const enabled = ttsParam !== null && !["0", "false", "off", "no"].includes(String(ttsParam).toLowerCase());
     if (!enabled) return;
     face.setAttribute("tts", "");
     const voice = params.get("tts-voice");
