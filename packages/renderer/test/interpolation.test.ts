@@ -69,6 +69,32 @@ describe("interpolate", () => {
 		return { current, target, geom, ctx, micro, step };
 	}
 
+	test("speech articulation keeps the original pose, respects jaw bounds and releases", () => {
+		const a = fixture(), b = fixture();
+		for (const f of [a, b]) {
+			f.target.state = "puzzled";
+			f.target.emotion = "sad";
+			f.target.amplitude = 1;
+			f.geom.mouthOpenMax = 0.52;
+		}
+		a.target.articulating = true;
+		a.step();
+		b.step();
+		expect(a.current.mouthOpen).toBeCloseTo(0.52, 4);
+		expect(b.current.mouthOpen).toBeLessThan(0.2);
+		expect({ ...a.current, mouthOpen: 0 }).toEqual({ ...b.current, mouthOpen: 0 });
+		expect(a.ctx.activeState).toBe("puzzled");
+		expect(a.ctx.stateTime).toBe(b.ctx.stateTime);
+		a.target.amplitude = b.target.amplitude = 0;
+		a.step();
+		b.step();
+		expect(a.current.mouthOpen).toBeCloseTo(b.current.mouthOpen, 5);
+		a.target.articulating = false;
+		a.step();
+		b.step();
+		expect(a.current.mouthOpen).toBeCloseTo(b.current.mouthOpen, 5);
+	});
+
 	test("preserves neutral zero and exact authored pose values", () => {
 		const { current, geom, step } = fixture();
 		geom.stateOverrides.idle = { mouth: 0, lid: 1, eyeScale: [1, 1] };

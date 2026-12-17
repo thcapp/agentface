@@ -34,6 +34,8 @@ export const DEFAULT_EMOTION_COLORS: Record<FaceEmotion, string | null> = {
 
 /** Target state — what the face is animating toward. */
 export interface TargetState {
+	/** Local, opt-in speech articulation. Never serialized as a state update or pack setting. */
+	articulating?: boolean;
 	state: FaceState;
 	emotion: FaceEmotion;
 	emotionSecondary: FaceEmotion;

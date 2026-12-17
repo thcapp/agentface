@@ -45,3 +45,27 @@ test("a rejected replacement preserves the live art, palette, pose and next succ
 	face.loadFace(pack("robot"));
 	expect(face["geom"].headArt).toEqual(prior.headArt);
 });
+
+test("articulation is opt-in, local to one face, and cannot outlive its action or pack", () => {
+	const face = renderer();
+	const other = renderer();
+	face.setState({ state: "thinking", amplitude: 0.8 });
+	face.setArticulation(true);
+	expect(face.getState().articulating).toBe(true);
+	expect(other.getState().articulating).toBeFalsy();
+	for (const state of ["listening", "sleeping", "speaking"] as const) {
+		face.setState({ state });
+		face.setArticulation(true);
+		expect(face.getState().articulating).toBeFalsy();
+	}
+	face.setState({ state: "idle" });
+	face.setArticulation(true);
+	face.loadFace(pack("robot"));
+	expect(face.getState().articulating).toBeFalsy();
+	face.setArticulation(true);
+	face.resetFace();
+	expect(face.getState().articulating).toBeFalsy();
+	face.setArticulation(true);
+	face.setState({ type: "reset" });
+	expect(face.getState().articulating).toBeFalsy();
+});

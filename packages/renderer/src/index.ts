@@ -170,6 +170,7 @@ export class FaceRenderer {
 	}
 
 	private resetFaceConfig(): void {
+		this.setArticulation(false);
 		this.pacer.invalidate();
 		this.geom = createDefaultGeometry();
 		this.stateColors = createStateColors();
@@ -214,9 +215,19 @@ export class FaceRenderer {
 		this.pacer.invalidate(); // resizing clears the canvas
 	}
 
+	/** Let the existing amplitude drive only the speaking mouth over the current pose. */
+	setArticulation(enabled: boolean): void {
+		const state = this.target.state;
+		const next = enabled && state !== "sleeping" && state !== "listening" && state !== "speaking";
+		if (next === !!this.target.articulating) return;
+		this.target.articulating = next;
+		this.pacer.invalidate();
+	}
+
 	/** Apply a partial state update. */
 	setState(update: StateUpdate): void {
 		if (update.type === "reset") {
+			this.setArticulation(false);
 			this.target.state = "idle";
 			this.target.emotion = "neutral";
 			this.target.emotionSecondary = "neutral";
@@ -231,7 +242,10 @@ export class FaceRenderer {
 			this.target.progress = null;
 			return;
 		}
-		if (update.state && STATES.includes(update.state)) this.target.state = update.state;
+		if (update.state && STATES.includes(update.state) && this.target.state !== update.state) {
+			this.setArticulation(false);
+			this.target.state = update.state;
+		}
 		if (update.emotion && EMOTIONS.includes(update.emotion)) this.target.emotion = update.emotion;
 		if (update.emotionSecondary && EMOTIONS.includes(update.emotionSecondary)) this.target.emotionSecondary = update.emotionSecondary;
 		if (update.emotionBlend !== undefined) this.target.emotionBlend = clamp(update.emotionBlend, 0, 1);
@@ -260,6 +274,7 @@ export class FaceRenderer {
 		applyFaceDefinition(candidate, geom, states, emotions);
 		const [r, g, b] = hexToRGB(states.idle || "#4FC3F7");
 		this.pacer.invalidate();
+		this.setArticulation(false);
 		this.geom = geom;
 		this.stateColors = states;
 		this.emotionColors = emotions;

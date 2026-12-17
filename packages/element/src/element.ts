@@ -289,6 +289,12 @@ export class OpenFaceElement extends HTMLElement {
 		}
 	}
 
+	/** Live playback only: set after connection. Uses amplitude without replacing the expression. */
+	set articulating(value: boolean) {
+		this.renderer?.setArticulation(value);
+	}
+	get articulating(): boolean { return !!this.renderer?.getState().articulating; }
+
 	get amplitude(): number { return this.renderer?.getState().amplitude ?? 0; }
 	set amplitude(v: number) {
 		this.renderer?.setState({ amplitude: v });

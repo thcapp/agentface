@@ -7,6 +7,10 @@ function clamp(value: number, min: number, max: number): number {
 	return Math.max(min, Math.min(max, value));
 }
 
+function speakingOpening(amplitude: number, time: number): number {
+	return 0.1 + amplitude * 0.75 + Math.sin(time * 12) * amplitude * 0.12;
+}
+
 export interface InterpolationContext {
 	activeState: FaceState;
 	activeEmotion: FaceEmotion;
@@ -335,7 +339,7 @@ export function interpolate(
 			tiltTarget = -0.01;
 			break;
 		case "speaking":
-			mouthTarget = 0.1 + current.amplitude * 0.75 + Math.sin(ctx.stateTime * 12) * current.amplitude * 0.12;
+			mouthTarget = speakingOpening(current.amplitude, ctx.stateTime);
 			happyTarget = 0.15;
 			browLTarget = 0.1;
 			browRTarget = 0.1;
@@ -582,6 +586,13 @@ export function interpolate(
 		mouthTarget = baseMouthTarget;
 		mouthWidthTarget = baseMouthWidthTarget;
 		mouthAsymTarget = baseMouthAsymTarget;
+	}
+
+	// Keep emotion, gaze, body and clock on the selected action. Neutral speech
+	// overrides emotional aperture floors, but still obeys the pack's physical bounds.
+	if (target.articulating) {
+		const weight = Math.min(1, current.amplitude / 0.05);
+		mouthTarget += weight * (speakingOpening(current.amplitude, ctx.stateTime) - mouthTarget);
 	}
 
 	// Preserve authored values inside their bounds. Lerp supplies temporal smoothing;

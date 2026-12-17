@@ -157,7 +157,7 @@ export function drawMouth(
 
 	const mouthRenderer = resolveMouthRenderer(
 		G,
-		activeState,
+		target.articulating ? "speaking" : activeState,
 		target.emotion,
 		target.emotionSecondary,
 		target.emotionBlend,
