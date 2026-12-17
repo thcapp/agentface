@@ -30,7 +30,7 @@ test("claiming a name gives live addresses, and the face is there", async () => 
 
 test("the live address has nothing to do with accounts, even for a signed-in owner", async () => {
 	const { cloud, cookie } = await claimed();
-	const admin = cloud.signIn("thcllc");
+	const admin = cloud.signIn("site-admin");
 	for (const [method, path] of [
 		["GET", "/auth/login"], ["GET", "/auth/me"], ["POST", "/auth/logout"], ["POST", "/api/claim"], ["GET", "/api/check/other"],
 		["GET", "/api/account/claims"], ["POST", "/api/account/claims/milo/regenerate-key"], ["GET", "/api/admin/claims"],

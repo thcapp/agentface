@@ -32,11 +32,15 @@ export async function handleGallerySubmit(
 	}
 
 	let authenticatedUser: string | null = null;
+	let authorId: number | undefined;
 	if (oauthEnabled(env)) {
 		const token = getSessionToken(request);
 		if (token) {
 			const session = await getSession(token, env);
-			if (session) authenticatedUser = session.githubUser;
+			if (session) {
+				authenticatedUser = session.githubUser;
+				authorId = session.githubId;
+			}
 		}
 	}
 
@@ -87,6 +91,7 @@ export async function handleGallerySubmit(
 		id,
 		name,
 		author,
+		...(authorType === "github" && authorId !== undefined && { authorId }),
 		authorType,
 		description,
 		tags,

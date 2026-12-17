@@ -1,3 +1,4 @@
+import { type Owner, ownsRecord } from "./auth-session.js";
 import type { ClaimRecord } from "./face-record.js";
 import { listKeys, type GalleryIndexEntry } from "./gallery-index.js";
 import { callFaceRecord, callGallery } from "./rooms.js";
@@ -25,8 +26,8 @@ async function listClaims(env: AccountAdminEnv, cors: Cors, pick: (claim: ClaimR
 	}
 }
 
-export function handleAccountClaims(githubUser: string, env: AccountAdminEnv, cors: Cors): Promise<Response> {
-	return listClaims(env, cors, (claim) => claim.githubUser === githubUser && {
+export function handleAccountClaims(owner: Owner, env: AccountAdminEnv, cors: Cors): Promise<Response> {
+	return listClaims(env, cors, (claim) => ownsRecord(claim, owner) && {
 		username: claim.username,
 		face: claim.face,
 		apiKey: claim.apiKey,
@@ -44,27 +45,27 @@ export function handleAdminClaimsList(env: AccountAdminEnv, cors: Cors): Promise
 	}));
 }
 
-export async function handleAccountGallery(githubUser: string, env: AccountAdminEnv, cors: Cors): Promise<Response> {
+export async function handleAccountGallery(owner: Owner, env: AccountAdminEnv, cors: Cors): Promise<Response> {
 	const res = await callGallery(env, { action: "list" }, cors);
 	if (!res.ok) return res;
 	const all = await res.json() as GalleryIndexEntry[];
-	return Response.json(all.filter((entry) => entry.author === githubUser && entry.authorType === "github"), { headers: cors });
+	return Response.json(all.filter((entry) => entry.authorType === "github" && ownsRecord({ githubUser: entry.author, githubId: entry.authorId }, owner)), { headers: cors });
 }
 
-export function handleAccountClaimDelete(githubUser: string, username: string, env: AccountAdminEnv, cors: Cors): Promise<Response> {
-	return callFaceRecord(env, { action: "release", username, githubUser }, cors);
+export function handleAccountClaimDelete(owner: Owner, username: string, env: AccountAdminEnv, cors: Cors): Promise<Response> {
+	return callFaceRecord(env, { action: "release", username, actor: { kind: "owner", owner } }, cors);
 }
 
 export function handleAdminClaimDelete(username: string, env: AccountAdminEnv, cors: Cors): Promise<Response> {
-	return callFaceRecord(env, { action: "release", username }, cors);
+	return callFaceRecord(env, { action: "release", username, actor: { kind: "admin" } }, cors);
 }
 
-export function handleAccountRegenerateKey(githubUser: string, username: string, env: AccountAdminEnv, cors: Cors): Promise<Response> {
-	return callFaceRecord(env, { action: "rotate-key", username, githubUser }, cors);
+export function handleAccountRegenerateKey(owner: Owner, username: string, env: AccountAdminEnv, cors: Cors): Promise<Response> {
+	return callFaceRecord(env, { action: "rotate-key", username, actor: { kind: "owner", owner } }, cors);
 }
 
-export function handleAccountGalleryDelete(author: string, id: string, env: AccountAdminEnv, cors: Cors): Promise<Response> {
-	return callGallery(env, { action: "delete", id, author }, cors);
+export function handleAccountGalleryDelete(owner: Owner, id: string, env: AccountAdminEnv, cors: Cors): Promise<Response> {
+	return callGallery(env, { action: "delete", id, owner }, cors);
 }
 
 export function handleAdminGalleryDelete(id: string, env: AccountAdminEnv, cors: Cors): Promise<Response> {

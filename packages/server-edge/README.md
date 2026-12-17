@@ -124,7 +124,7 @@ Sessions are stored in KV with 7-day TTL. On my.agentface.app the cookie is `Sam
 
 ### Gallery API
 
-Community gallery for user-submitted face packs. Submissions are rate-limited to 10 per IP per hour.
+Community gallery for user-submitted face packs. Submissions are limited to about 10 per IP address per hour. The count is kept in KV, which is not atomic, so bursts can get a few more through, and the limit is skipped if KV is unavailable. Treat it as a brake on accidents, not a guarantee.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
@@ -134,7 +134,7 @@ Community gallery for user-submitted face packs. Submissions are rate-limited to
 
 ### Admin API
 
-Admin endpoints require a valid session with a GitHub username in the `ADMIN_USERS` set (currently: `thcllc`).
+Admin endpoints need a session whose GitHub account number is listed in the `ADMIN_GITHUB_IDS` secret, separated by commas. Without it there are no admins. Account numbers are used instead of usernames because a username can be changed and then taken by someone else.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
@@ -183,6 +183,10 @@ Authorization: Bearer oface_ak_xxxxxxxxxxxx
 Public endpoints (viewer, `GET /api/state`, `GET /api/config`, `/ws/viewer`) require no auth.
 
 Changing a key or releasing a name disconnects agents that are already connected, and the old key stops working. A released name can be claimed again.
+
+Keys are checked by the face's own Durable Object, not by KV, so a new key works and an old one stops at once everywhere. A signed-in owner may change settings (`PUT /api/config`) without the key, but nothing else. Ownership follows the GitHub account number, so renaming a GitHub account keeps its names.
+
+Anything done with a sign-in that changes data must come from the server's own address or one of its trusted sites, checked by `Origin`. This blocks another site from using a visitor's sign-in through a hidden form. Account, claim and key responses are sent with `Cache-Control: private, no-store`.
 
 ## Saved Appearance
 

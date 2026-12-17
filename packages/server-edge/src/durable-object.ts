@@ -10,7 +10,7 @@ import {
 } from "@openface/server/audio";
 import { relayChat } from "@openface/server/gateway";
 import { clearEphemeral, holdsWithoutTimeout, mergeState, publicState } from "@openface/server/state";
-import { changeRecord, claimHandler, type RecordChange } from "./face-record.js";
+import { changeRecord, checkKey, claimHandler, needsKey, providedKey, type RecordChange } from "./face-record.js";
 import { galleryHandler, type GalleryRequest } from "./gallery-index.js";
 import { LiveState } from "./live-state.js";
 
@@ -19,6 +19,7 @@ export interface FaceRoomEnv {
 	OPENCLAW_GATEWAY_TOKEN?: string;
 	OPENCLAW_SESSION_KEY?: string;
 	FACE_REGISTRY?: KVNamespace;
+	FACE_API_KEY?: string;
 }
 
 type WsTag = "viewer" | "agent";
@@ -54,6 +55,15 @@ export class FaceRoom implements DurableObject {
 
 		if (request.method === "OPTIONS") {
 			return new Response(null, { status: 204, headers: corsHeaders() });
+		}
+
+		// The key is checked here, against this room's own record. KV's copy can be a
+		// minute behind, which would let a replaced or released key keep working.
+		const username = request.headers.get("X-Face-Username");
+		if (needsKey(url.pathname, request.method)) {
+			if (!username || !(await checkKey(this.ctx, this.env, username, providedKey(request)))) {
+				return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders() });
+			}
 		}
 
 		// WebSocket upgrade — Hibernation API

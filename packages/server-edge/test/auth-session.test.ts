@@ -28,17 +28,12 @@ describe("getSessionToken", () => {
 });
 
 describe("isAdmin", () => {
-	test("recognizes the configured admin user", () => {
-		expect(isAdmin({
-			githubUser: "thcllc",
-			githubAvatar: "",
-			createdAt: new Date().toISOString(),
-		})).toBe(true);
-		expect(isAdmin({
-			githubUser: "someone-else",
-			githubAvatar: "",
-			createdAt: new Date().toISOString(),
-		})).toBe(false);
-		expect(isAdmin(null)).toBe(false);
+	const session = (githubId?: number) => ({ githubUser: "anyone", githubId, githubAvatar: "", createdAt: "now" });
+	test("admins are configured GitHub account numbers, and there are none by default", () => {
+		expect(isAdmin(session(7), {})).toBe(false);
+		expect(isAdmin(session(7), { ADMIN_GITHUB_IDS: "3, 7" })).toBe(true);
+		expect(isAdmin(session(8), { ADMIN_GITHUB_IDS: "3, 7" })).toBe(false);
+		expect(isAdmin(session(), { ADMIN_GITHUB_IDS: "3, 7" })).toBe(false);
+		expect(isAdmin(null, { ADMIN_GITHUB_IDS: "3, 7" })).toBe(false);
 	});
 });

@@ -2,18 +2,34 @@ import { type Addresses, OFACE } from "./addresses.js";
 
 export interface SessionData {
 	githubUser: string;
+	/** GitHub's account number. Unlike the login, it never changes or passes to someone else. Missing in sessions from before it was kept. */
+	githubId?: number;
 	githubAvatar: string;
 	createdAt: string;
 }
 
-const ADMIN_USERS = new Set(["thcllc"]);
+/** Who is signed in, as far as owning a name is concerned. */
+export type Owner = Pick<SessionData, "githubUser" | "githubId">;
+
+/** Does this signed-in account own the record? */
+export function ownsRecord(record: { githubUser?: string; githubId?: number }, owner: Owner): boolean {
+	if (record.githubId !== undefined) return owner.githubId === record.githubId;
+	// Claimed before account numbers were kept: the login is all there is.
+	return !!record.githubUser && record.githubUser === owner.githubUser;
+}
 
 export function oauthEnabled(env: { GITHUB_CLIENT_ID: string; GITHUB_CLIENT_SECRET: string }): boolean {
 	return !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
 }
 
-export function isAdmin(session: SessionData | null): boolean {
-	return !!session && ADMIN_USERS.has(session.githubUser);
+/**
+ * Admins are GitHub account numbers listed in the ADMIN_GITHUB_IDS setting, separated
+ * by commas. There are none unless it is set.
+ */
+export function isAdmin(session: SessionData | null, env: { ADMIN_GITHUB_IDS?: string }): boolean {
+	if (session?.githubId === undefined) return false;
+	const ids = (env.ADMIN_GITHUB_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+	return ids.includes(String(session.githubId));
 }
 
 export function getSessionToken(request: Request): string | null {

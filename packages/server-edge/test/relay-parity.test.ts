@@ -23,10 +23,11 @@ const gatewayUrl = `http://127.0.0.1:${gateway.port}`;
 function edge(env: FaceRoomEnv = { OPENCLAW_GATEWAY_URL: gatewayUrl }): Relay {
 	const sent: any[] = [];
 	const viewer = { send: (message: string) => sent.push(JSON.parse(message)) };
-	const room = fakeRoom(env, { viewer: [viewer] });
+	// An agent using a private server's shared key, as the worker forwards it.
+	const room = fakeRoom({ FACE_API_KEY: "test-key", ...env }, { viewer: [viewer] });
 	return {
 		post: (path, body, type = "application/json") => room.fetch(new Request(`https://face.test${path}`, {
-			method: "POST", headers: { "Content-Type": type }, body: type === "application/json" ? JSON.stringify(body) : body as BodyInit,
+			method: "POST", headers: { "Content-Type": type, Authorization: "Bearer test-key", "X-Face-Username": "alice" }, body: type === "application/json" ? JSON.stringify(body) : body as BodyInit,
 		})),
 		messages: async () => sent,
 	};

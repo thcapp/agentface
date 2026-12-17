@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { PACK, fakeCloudflare } from "./fake-cloudflare.js";
 
+/** Sign in as the one configured admin. */
+function signInAdmin(cloud: ReturnType<typeof fakeCloudflare>) {
+	cloud.env.ADMIN_GITHUB_IDS = "99";
+	return cloud.signIn("site-admin", 99);
+}
+
 async function claimed(username = "alice") {
 	const cloud = fakeCloudflare();
 	const owner = cloud.signIn("alice-gh");
@@ -109,7 +115,7 @@ test("only the author or an admin can remove a published face", async () => {
 	const [first, second] = [await publish(), await publish()];
 	expect((await cloud.call("DELETE", `/api/account/gallery/${first}`, { cookie: cloud.signIn("other") })).status).toBe(403);
 	expect((await cloud.call("DELETE", `/api/account/gallery/${first}`, { cookie: artist })).status).toBe(200);
-	const admin = cloud.signIn("thcllc");
+	const admin = signInAdmin(cloud);
 	expect((await cloud.call("PUT", `/api/admin/gallery/${second}`, { cookie: admin, body: { featured: true, name: "Renamed" } })).status).toBe(200);
 	expect((await cloud.call("GET", "/api/account/gallery", { cookie: artist })).body).toMatchObject([{ id: second, featured: true, name: "Renamed" }]);
 	expect((await cloud.call("GET", `/api/gallery/${second}`)).body).toMatchObject({ name: "Renamed", pack: PACK });
@@ -131,7 +137,7 @@ test("account lists cover every page", async () => {
 	const { cloud, owner } = await claimed("face-0");
 	for (let i = 1; i < 5; i++) await cloud.call("POST", "/api/claim", { cookie: owner, body: { username: `face-${i}` } });
 	expect((await cloud.call("GET", "/api/account/claims", { cookie: owner })).body).toHaveLength(5);
-	expect((await cloud.call("GET", "/api/admin/claims", { cookie: cloud.signIn("thcllc") })).body).toHaveLength(5);
+	expect((await cloud.call("GET", "/api/admin/claims", { cookie: signInAdmin(cloud) })).body).toHaveLength(5);
 });
 
 test("a storage failure is reported and leaves the claim as it was", async () => {
@@ -141,7 +147,7 @@ test("a storage failure is reported and leaves the claim as it was", async () =>
 	const { put, delete: remove, list } = registry;
 	const down = async () => { throw new Error("down"); };
 	Object.assign(registry, { put: down, delete: down, list: down });
-	const admin = cloud.signIn("thcllc");
+	const admin = signInAdmin(cloud);
 	expect((await cloud.call("PUT", "/alice/api/config", { key, body: { face: "zen" } })).status).toBe(503);
 	expect((await cloud.call("DELETE", "/api/admin/claims/alice", { cookie: admin })).status).toBe(503);
 	expect((await cloud.call("GET", "/api/admin/claims", { cookie: admin })).status).toBe(503);

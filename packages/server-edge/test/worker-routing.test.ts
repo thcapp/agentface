@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import worker from "../src/worker.js";
+import { fakeCloudflare } from "./fake-cloudflare.js";
 
 const KEY = "face-key-alice";
 
@@ -102,12 +103,10 @@ describe("per-face auth", () => {
 	});
 
 	test("POST /api/state with a wrong key is 401", async () => {
-		const { res } = await call("/alice/api/state", {
-			method: "POST",
-			body: "{}",
-			headers: { authorization: "Bearer nope" },
-		});
-		expect(res.status).toBe(401);
+		// The face's room checks the key against its own record; the gate only forwards it.
+		const cloud = fakeCloudflare({ "face:alice": { username: "alice", apiKey: KEY, face: "default", config: {} } });
+		expect((await cloud.call("POST", "/alice/api/state", { key: "nope", body: {} })).status).toBe(401);
+		expect((await cloud.call("POST", "/alice/api/state", { key: KEY, body: {} })).status).toBe(200);
 	});
 
 	// /api/chat proxies to the OpenClaw gateway and previously had no gate at all.
@@ -178,55 +177,14 @@ describe("CORS credentialed origins", () => {
 });
 
 describe("owner session auth is scoped to configuration", () => {
-	const SESSION = "f".repeat(64);
-
-	function ownerEnv() {
-		const doCalls: string[] = [];
-		const kv: Record<string, unknown> = {
-			"face:alice": { username: "alice", apiKey: KEY, githubUser: "alice-gh" },
-			[`session:${SESSION}`]: { githubUser: "alice-gh", githubAvatar: "", createdAt: "now" },
-		};
-		return {
-			doCalls,
-			env: {
-				FACE_ROOM: {
-					idFromName: (name: string) => ({ name }),
-					get: () => ({
-						fetch: (req: Request) => {
-							doCalls.push(new URL(req.url).pathname);
-							return Promise.resolve(Response.json({ reached: true }));
-						},
-					}),
-				},
-				FACE_REGISTRY: {
-					get: async (k: string) => kv[k] ?? null,
-					put: async () => {},
-				},
-				FACE_API_KEY: "",
-				OPENCLAW_GATEWAY_URL: "",
-				OPENCLAW_GATEWAY_TOKEN: "",
-				OPENCLAW_SESSION_KEY: "",
-				// OAuth configured, so session auth is live
-				GITHUB_CLIENT_ID: "cid",
-				GITHUB_CLIENT_SECRET: "csecret",
-			},
-		};
-	}
-
-	const asOwner = (path: string, init: RequestInit = {}) => {
-		const { env, doCalls } = ownerEnv();
-		const headers = { ...(init.headers || {}), Cookie: `oface_session=${SESSION}` };
-		// biome-ignore lint/suspicious/noExplicitAny: test env double
-		return worker.fetch(req(path, { ...init, headers }), env as any).then((res) => ({ res, doCalls }));
+	const owned = () => {
+		const cloud = fakeCloudflare({ "face:alice": { username: "alice", apiKey: KEY, face: "default", config: {}, githubUser: "alice-gh", githubId: 1 } });
+		return { cloud, cookie: cloud.signIn("alice-gh", 1) };
 	};
 
 	test("the owner may configure their own face with only a session", async () => {
-		const { res } = await asOwner("/alice/api/config", {
-			method: "PUT",
-			body: JSON.stringify({ face: "kawaii" }),
-			headers: { "Content-Type": "application/json" },
-		});
-		expect(res.status).toBe(200);
+		const { cloud, cookie } = owned();
+		expect((await cloud.call("PUT", "/alice/api/config", { cookie, body: { face: "kawaii" } })).status).toBe(200);
 	});
 
 	// The control plane must stay key-only — a browser session must never drive a face.
@@ -238,29 +196,16 @@ describe("owner session auth is scoped to configuration", () => {
 		["/alice/ws/agent", "GET"],
 	] as const) {
 		test(`a session alone cannot reach ${method} ${path}`, async () => {
-			const { res, doCalls } = await asOwner(path, { method, body: method === "GET" ? undefined : "{}" });
+			const { cloud, cookie } = owned();
+			const res = await cloud.call(method, path, { cookie, upgrade: method === "GET", ...(method === "POST" && { body: {} }) });
 			expect(res.status).toBe(401);
-			expect(doCalls).toEqual([]);
 		});
 	}
 
 	test("a session belonging to someone else is refused", async () => {
-		const { env, doCalls } = ownerEnv();
-		// biome-ignore lint/suspicious/noExplicitAny: test env double
-		(env.FACE_REGISTRY as any).get = async (k: string) =>
-			k === "face:alice"
-				? { username: "alice", apiKey: KEY, githubUser: "someone-else" }
-				: { githubUser: "alice-gh", githubAvatar: "", createdAt: "now" };
-		const res = await worker.fetch(
-			req("/alice/api/config", {
-				method: "PUT",
-				body: JSON.stringify({ face: "kawaii" }),
-				headers: { Cookie: `oface_session=${SESSION}`, "Content-Type": "application/json" },
-			}),
-			// biome-ignore lint/suspicious/noExplicitAny: test env double
-			env as any,
-		);
-		expect(res.status).toBe(401);
-		expect(doCalls).toEqual([]);
+		const { cloud } = owned();
+		const res = await cloud.call("PUT", "/alice/api/config", { cookie: cloud.signIn("alice-gh", 2), body: { face: "kawaii" } });
+		expect(res.status).toBe(403);
+		expect(cloud.json("face:alice").face).toBe("default");
 	});
 });

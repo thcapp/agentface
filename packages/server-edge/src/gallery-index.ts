@@ -7,10 +7,14 @@
  * and the list can be rebuilt from the published records.
  */
 
+import { type Owner, ownsRecord } from "./auth-session.js";
+
 export interface GalleryIndexEntry {
 	id: string;
 	name: string;
 	author: string;
+	/** The publisher's GitHub account number, for faces published while signed in. */
+	authorId?: number;
 	authorType: "github" | "anonymous";
 	description: string;
 	tags: string[];
@@ -28,8 +32,8 @@ export type GalleryRequest =
 	| { action: "publish"; record: GalleryRecord }
 	| { action: "count"; id: string }
 	| { action: "update"; id: string; updates: Record<string, unknown> }
-	/** When author is set, only that GitHub account's own face is removed. */
-	| { action: "delete"; id: string; author?: string };
+	/** When owner is set, only that GitHub account's own face is removed. */
+	| { action: "delete"; id: string; owner?: Owner };
 
 /** Contains a colon, which no username can, so it never collides with a face. */
 export const GALLERY_ROOM = "gallery:__index__";
@@ -97,7 +101,7 @@ export async function galleryHandler(ctx: DurableObjectState, env: GalleryEnv, r
 		}
 
 		if (request.action === "delete") {
-			if (request.author !== undefined && (entry.author !== request.author || entry.authorType !== "github")) {
+			if (request.owner !== undefined && (entry.authorType !== "github" || !ownsRecord({ githubUser: entry.author, githubId: entry.authorId }, request.owner))) {
 				return reply({ error: "Not yours" }, 403);
 			}
 			await kv.delete(`gallery:${entry.id}`);

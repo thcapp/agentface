@@ -21,8 +21,10 @@ function open() {
 	const sent: any[] = [];
 	const agent = { readyState: 1, close() {}, send() {} };
 	const agents: object[] = [];
-	const fake = fakeRoom({}, { viewer: [{ send: (m: string) => sent.push(JSON.parse(m)) }], agent: agents });
-	const call = async (path: string, body?: unknown) => (await fake.fetch(new Request(`https://face.test${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }))).json() as Promise<any>;
+	const fake = fakeRoom({ FACE_API_KEY: "test-key" }, { viewer: [{ send: (m: string) => sent.push(JSON.parse(m)) }], agent: agents });
+	// An agent using a private server's shared key, as the worker forwards it.
+	const headers = { Authorization: "Bearer test-key", "X-Face-Username": "milo" };
+	const call = async (path: string, body?: unknown) => (await fake.fetch(new Request(`https://face.test${path}`, body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) }))).json() as Promise<any>;
 	return { fake, sent, agent, agents, push: (body: unknown) => call("/api/state", body), call, state: async () => (await call("/api/state")).state };
 }
 
@@ -163,7 +165,7 @@ test("releasing a name leaves a fresh face that its old agent cannot put to slee
 	expect(await call("/internal/claim", { username: "milo" })).toMatchObject({ ok: true });
 	agents.push(agent);
 	await fake.room.webSocketMessage(agent as never, JSON.stringify({ state: "working" }));
-	await fake.fetch(new Request("https://face.test/internal/record", { method: "POST", body: JSON.stringify({ action: "release", username: "milo" }) }));
+	await fake.fetch(new Request("https://face.test/internal/record", { method: "POST", body: JSON.stringify({ action: "release", username: "milo", actor: { kind: "admin" } }) }));
 	agents.length = 0;
 	await fake.room.webSocketClose(agent as never, 4001);
 	at(60_000);

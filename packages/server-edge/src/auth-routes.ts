@@ -14,12 +14,14 @@ import {
 	putOAuthState,
 	randomToken,
 	safeReturnTo,
+	type SessionData,
 } from "./auth-session.js";
 
 export interface AuthEnv {
 	FACE_REGISTRY?: KVNamespace;
 	GITHUB_CLIENT_ID: string;
 	GITHUB_CLIENT_SECRET: string;
+	ADMIN_GITHUB_IDS?: string;
 }
 
 /** GET /auth/login — start a browser-bound, PKCE-protected OAuth flow */
@@ -121,6 +123,7 @@ export async function handleAuthCallback(request: Request, url: URL, env: AuthEn
 
 	// Fetch GitHub user info
 	let githubUser: string;
+	let githubId: number;
 	let githubAvatar: string;
 	try {
 		const userRes = await fetch("https://api.github.com/user", {
@@ -133,11 +136,12 @@ export async function handleAuthCallback(request: Request, url: URL, env: AuthEn
 		if (!userRes.ok) {
 			return new Response("Failed to fetch GitHub user info", { status: 502 });
 		}
-		const userData = await userRes.json() as { login?: string; avatar_url?: string };
-		if (!userData.login) {
+		const userData = await userRes.json() as { login?: string; id?: number; avatar_url?: string };
+		if (!userData.login || typeof userData.id !== "number") {
 			return new Response("GitHub user data missing login", { status: 502 });
 		}
 		githubUser = userData.login;
+		githubId = userData.id;
 		githubAvatar = userData.avatar_url || "";
 	} catch {
 		return new Response("Failed to fetch GitHub user info", { status: 502 });
@@ -149,8 +153,9 @@ export async function handleAuthCallback(request: Request, url: URL, env: AuthEn
 	const sessionToken = Array.from(sessionBytes).map((b) => b.toString(16).padStart(2, "0")).join("");
 
 	// Store session in KV with 7-day TTL
-	const sessionData = {
+	const sessionData: SessionData = {
 		githubUser,
+		githubId,
 		githubAvatar,
 		createdAt: new Date().toISOString(),
 	};
@@ -185,7 +190,7 @@ export async function handleAuthMe(request: Request, env: AuthEnv, cors: Record<
 		authenticated: true,
 		user: session.githubUser,
 		avatar: session.githubAvatar,
-		admin: isAdmin(session),
+		admin: isAdmin(session, env),
 	}, { headers: cors });
 }
 

@@ -8,6 +8,7 @@
  */
 
 import { parsePackRef } from "@openface/renderer/pack-resolver";
+import { type Owner, ownsRecord } from "./auth-session.js";
 
 export interface ClaimRecord {
 	username: string;
@@ -16,10 +17,13 @@ export interface ClaimRecord {
 	createdAt: string;
 	config: Record<string, unknown>;
 	githubUser?: string;
+	githubId?: number;
 }
 
 interface RecordEnv {
 	FACE_REGISTRY?: KVNamespace;
+	/** One key that works for every face, for a private server. */
+	FACE_API_KEY?: string;
 }
 
 /** A saved look can hold a whole face definition, but not arbitrary data. */
@@ -53,7 +57,7 @@ async function saveRecord(ctx: DurableObjectState, env: RecordEnv, record: Claim
 }
 
 export async function claimHandler(ctx: DurableObjectState, env: RecordEnv, request: Request): Promise<Response> {
-	const body = await request.json().catch(() => null) as { username?: string; face?: string; githubUser?: string } | null;
+	const body = await request.json().catch(() => null) as { username?: string; face?: string; owner?: Owner } | null;
 	if (!body?.username) return reply({ error: "Invalid request" }, 400);
 	try {
 		if (await loadRecord(ctx, env, body.username)) return reply({ error: "Username is taken" }, 409);
@@ -63,7 +67,8 @@ export async function claimHandler(ctx: DurableObjectState, env: RecordEnv, requ
 			apiKey: newApiKey(),
 			createdAt: new Date().toISOString(),
 			config: {},
-			...(body.githubUser ? { githubUser: body.githubUser } : {}),
+			...(body.owner && { githubUser: body.owner.githubUser }),
+			...(body.owner?.githubId !== undefined && { githubId: body.owner.githubId }),
 		};
 		await saveRecord(ctx, env, record);
 		return reply({ ok: true, record });
@@ -72,12 +77,53 @@ export async function claimHandler(ctx: DurableObjectState, env: RecordEnv, requ
 	}
 }
 
+/** Who is asking. Checked here, against this object's own copy, never against KV. */
+export type Actor =
+	| { kind: "owner"; owner: Owner }
+	| { kind: "key"; key: string }
+	| { kind: "admin" };
+
 export interface RecordChange {
 	action: "release" | "rotate-key" | "configure";
 	username: string;
-	/** When set, the change is refused unless this account owns the name. */
-	githubUser?: string;
+	actor: Actor;
 	updates?: unknown;
+}
+
+/** The routes an agent reaches with the face's key. */
+export function needsKey(route: string, method: string): boolean {
+	switch (route) {
+		case "/ws/agent":
+		case "/api/audio":
+		case "/api/audio-done":
+		case "/api/speak":
+			return true;
+		case "/api/state":
+		case "/api/chat":
+			return method === "POST";
+		case "/api/config":
+			return method === "PUT";
+		default:
+			return false;
+	}
+}
+
+/** The key a request carries, from its Authorization header or ?token=. */
+export function providedKey(request: Request): string | null {
+	const auth = request.headers.get("authorization");
+	if (auth?.startsWith("Bearer ")) return auth.slice(7);
+	return new URL(request.url).searchParams.get("token");
+}
+
+function keyMatches(env: RecordEnv, record: ClaimRecord | null, key: string | null): boolean {
+	if (!key) return false;
+	if (record?.apiKey && record.apiKey === key) return true;
+	return !!env.FACE_API_KEY && env.FACE_API_KEY === key;
+}
+
+/** Is this the face's current key? Read from this object, so a new or released key counts at once. */
+export async function checkKey(ctx: DurableObjectState, env: RecordEnv, username: string, key: string | null): Promise<boolean> {
+	return keyMatches(env, await loadRecord(ctx, env, username), key);
 }
 
 /** Returns an error message, or null once the updates are applied. */
@@ -106,8 +152,14 @@ function applySettings(record: ClaimRecord, updates: unknown): string | null {
 export async function changeRecord(ctx: DurableObjectState, env: RecordEnv, change: RecordChange): Promise<Response> {
 	try {
 		const record = await loadRecord(ctx, env, change.username);
+		const { actor } = change;
+		if (actor.kind === "key" && !keyMatches(env, record, actor.key)) return reply({ error: "Unauthorized" }, 401);
 		if (!record) return reply({ error: "Not found" }, 404);
-		if (change.githubUser !== undefined && record.githubUser !== change.githubUser) return reply({ error: "Not yours" }, 403);
+		if (actor.kind === "owner") {
+			if (!ownsRecord(record, actor.owner)) return reply({ error: "Not yours" }, 403);
+			// A name claimed before account numbers were kept now belongs to this account number.
+			if (record.githubId === undefined && actor.owner.githubId !== undefined) record.githubId = actor.owner.githubId;
+		}
 
 		if (change.action === "release") {
 			await env.FACE_REGISTRY?.delete(`face:${change.username}`);

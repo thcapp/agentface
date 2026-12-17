@@ -5,7 +5,8 @@
  */
 
 import { addressesFor, isTrustedOrigin, liveFace, type Addresses } from "./addresses.js";
-import { getSession, getSessionToken, isAdmin } from "./auth-session.js";
+import { getSession, getSessionToken, isAdmin, type Owner } from "./auth-session.js";
+import { type Actor, needsKey, providedKey } from "./face-record.js";
 import { isReservedPathSegment } from "./username-policy.js";
 import { handleAuthCallback, handleAuthLogin, handleAuthLogout, handleAuthMe } from "./auth-routes.js";
 import { handleGalleryGet, handleGalleryList, handleGallerySubmit } from "./gallery-routes.js";
@@ -22,9 +23,7 @@ import {
 	handleAdminGalleryUpdate,
 } from "./account-admin-routes.js";
 import {
-	checkFaceAuth,
 	handleCheck,
-	isFaceOwner,
 	handleClaim,
 	handleGetConfig,
 	handleUpdateConfig,
@@ -45,6 +44,8 @@ interface Env {
 	OPENCLAW_SESSION_KEY: string;
 	GITHUB_CLIENT_ID: string;
 	GITHUB_CLIENT_SECRET: string;
+	/** GitHub account numbers with admin rights, comma separated. None if unset. */
+	ADMIN_GITHUB_IDS?: string;
 }
 
 /**
@@ -67,23 +68,28 @@ const FACE_ROUTES = new Set([
 	"/health",
 ]);
 
-/** Routes requiring the face's API key. */
-function routeNeedsAuth(route: string, method: string): boolean {
-	switch (route) {
-		case "/ws/agent":
-		case "/api/audio":
-		case "/api/audio-done":
-		case "/api/speak":
-			return true;
-		case "/api/state":
-		case "/api/chat":
-			return method === "POST";
-		case "/api/config":
-			return method === "PUT";
-		default:
-			return false;
-	}
+/**
+ * May this request act with the visitor's session? Only from our own pages.
+ *
+ * SameSite stops most cross-site requests from carrying the cookie, and CORS stops
+ * other sites reading the answer, but neither stops a plain form POST on oface.io,
+ * whose cookie is SameSite=None. Browsers always send Origin on such requests.
+ */
+function sessionWriteAllowed(request: Request, url: URL, addresses: Addresses): boolean {
+	if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return true;
+	if (!getSessionToken(request)) return true;
+	const origin = request.headers.get("Origin");
+	return !!origin && (origin === url.origin || isTrustedOrigin(addresses, origin));
 }
+
+/** Answers that carry an account's data or keys. */
+function isPrivate(pathname: string): boolean {
+	return pathname === "/auth/me" || pathname === "/api/claim" || /^\/api\/(account|admin)\//.test(pathname);
+}
+
+const ACCOUNT_CLAIM = /^\/api\/account\/claims\/([^/]+)$/;
+const ACCOUNT_KEY = /^\/api\/account\/claims\/([^/]+)\/regenerate-key$/;
+const ACCOUNT_GALLERY = /^\/api\/account\/gallery\/([^/]+)$/;
 
 /** Anyone may read a face. Only our own pages may act for a signed-in visitor. */
 function corsHeaders(request: Request, addresses: Addresses): Record<string, string> {
@@ -99,182 +105,197 @@ function corsHeaders(request: Request, addresses: Addresses): Record<string, str
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
-		const url = new URL(request.url);
-		const addresses = addressesFor(url);
-		const cors = corsHeaders(request, addresses);
-
-		if (request.method === "OPTIONS") {
-			return new Response(null, { status: 204, headers: cors });
-		}
-
-		// ── System endpoints ──
-		if (url.pathname === "/health") {
-			return Response.json({ ok: true, service: "openface-edge" }, { headers: cors });
-		}
-
-		// ── Pages that depend on the address ──
-		// wrangler.toml sends these here before the static files.
-		if (url.pathname === "/" && addresses.home) {
-			return new Response(null, { status: 302, headers: { Location: addresses.home } });
-		}
-		// A face's public address has no sign-in, accounts, names or settings.
-		if (addresses.role === "live" && /^\/(auth|api|dashboard(\.html)?)(\/|$)/.test(url.pathname)) {
-			return Response.json({ error: "Not found" }, { status: 404, headers: cors });
-		}
-
-		// ── GitHub OAuth endpoints ──
-		if (url.pathname === "/auth/login" && request.method === "GET") {
-			return handleAuthLogin(request, env, addresses);
-		}
-		if (url.pathname === "/auth/callback" && request.method === "GET") {
-			return handleAuthCallback(request, url, env, addresses);
-		}
-		if (url.pathname === "/auth/me" && request.method === "GET") {
-			return handleAuthMe(request, env, cors);
-		}
-		if (url.pathname === "/auth/logout" && request.method === "POST") {
-			return handleAuthLogout(request, env, cors, addresses);
-		}
-
-		// ── Claim API (Phase 3 — requires KV) ──
-		if (url.pathname === "/api/claim" && request.method === "POST") {
-			return handleClaim(request, env, cors, addresses);
-		}
-		if (url.pathname.startsWith("/api/check/")) {
-			const username = url.pathname.slice("/api/check/".length).toLowerCase();
-			return handleCheck(username, env, cors);
-		}
-
-		// ── Gallery API ──
-		if (url.pathname === "/api/gallery" && request.method === "POST") {
-			return handleGallerySubmit(request, env, cors);
-		}
-		if (url.pathname === "/api/gallery" && request.method === "GET") {
-			return handleGalleryList(env, cors);
-		}
-		if (url.pathname.startsWith("/api/gallery/") && request.method === "GET") {
-			const id = url.pathname.slice("/api/gallery/".length);
-			return handleGalleryGet(id, env, cors);
-		}
-
-		// ── Admin API ──
-		if (url.pathname.startsWith("/api/admin/") && request.method !== "OPTIONS") {
-			const token = getSessionToken(request);
-			const session = token ? await getSession(token, env) : null;
-			if (!isAdmin(session)) {
-				return Response.json({ error: "Admin access required" }, { status: 403, headers: cors });
-			}
-			if (url.pathname === "/api/admin/gallery" && request.method === "GET") {
-				return handleAdminGalleryList(env, cors);
-			}
-			if (url.pathname.startsWith("/api/admin/gallery/") && request.method === "DELETE") {
-				const id = url.pathname.slice("/api/admin/gallery/".length);
-				return handleAdminGalleryDelete(id, env, cors);
-			}
-			if (url.pathname.startsWith("/api/admin/gallery/") && request.method === "PUT") {
-				const id = url.pathname.slice("/api/admin/gallery/".length);
-				return handleAdminGalleryUpdate(request, id, env, cors);
-			}
-			if (url.pathname === "/api/admin/claims" && request.method === "GET") {
-				return handleAdminClaimsList(env, cors);
-			}
-			if (url.pathname.startsWith("/api/admin/claims/") && request.method === "DELETE") {
-				const username = url.pathname.slice("/api/admin/claims/".length);
-				return handleAdminClaimDelete(username, env, cors);
-			}
-		}
-
-		// ── Account API (authenticated user's own data) ──
-		if (url.pathname.startsWith("/api/account/") && request.method !== "OPTIONS") {
-			const token = getSessionToken(request);
-			const session = token ? await getSession(token, env) : null;
-			if (!session) {
-				return Response.json({ error: "Login required" }, { status: 401, headers: cors });
-			}
-			if (url.pathname === "/api/account/claims" && request.method === "GET") {
-				return handleAccountClaims(session.githubUser, env, cors);
-			}
-			if (url.pathname === "/api/account/gallery" && request.method === "GET") {
-				return handleAccountGallery(session.githubUser, env, cors);
-			}
-			if (url.pathname.startsWith("/api/account/claims/") && request.method === "DELETE") {
-				const username = url.pathname.slice("/api/account/claims/".length);
-				return handleAccountClaimDelete(session.githubUser, username, env, cors);
-			}
-			if (url.pathname.startsWith("/api/account/gallery/") && request.method === "DELETE") {
-				const id = url.pathname.slice("/api/account/gallery/".length);
-				return handleAccountGalleryDelete(session.githubUser, id, env, cors);
-			}
-			if (url.pathname.endsWith("/regenerate-key") && request.method === "POST") {
-				const username = url.pathname.slice("/api/account/claims/".length, -"/regenerate-key".length);
-				return handleAccountRegenerateKey(session.githubUser, username, env, cors);
-			}
-			return Response.json({ error: "Not found" }, { status: 404, headers: cors });
-		}
-
-		// ── Extract username from path ──
-		// /alice → username="alice"
-		// /alice/ws/viewer → username="alice", rest="/ws/viewer"
-		// /alice/api/state → username="alice", rest="/api/state"
-		// /alice/dashboard → username="alice", rest="/dashboard"
-		const pathParts = url.pathname.split("/").filter(Boolean);
-		const firstSegment = pathParts[0]?.toLowerCase();
-
-		// Root or reserved path → let static assets handle it
-		if (!firstSegment || isReservedPathSegment(firstSegment) || firstSegment.includes(".")) {
-			return env.ASSETS ? env.ASSETS.fetch(request) : fetch(request);
-		}
-
-		const username = firstSegment;
-		const rest = "/" + pathParts.slice(1).join("/");
-
-		// ── Reject unknown sub-paths before they reach the Durable Object ──
-		// An unrecognised route must 404 at the gate; letting it through is what
-		// allowed a looser downstream matcher to serve it without auth.
-		if (!FACE_ROUTES.has(rest) || (addresses.role === "live" && rest === "/dashboard")) {
-			return Response.json({ error: "Not found" }, { status: 404, headers: cors });
-		}
-
-		// ── Auth check for mutation endpoints ──
-		if (routeNeedsAuth(rest, request.method)) {
-			let authorized = await checkFaceAuth(request, url, username, env);
-			// Configuration is the one route a signed-in owner may reach with their
-			// session instead of the face key. Everything else stays key-only.
-			if (!authorized && addresses.role !== "live" && rest === "/api/config" && request.method === "PUT") {
-				authorized = await isFaceOwner(request, username, env);
-			}
-			if (!authorized) {
-				return Response.json({ error: "Unauthorized" }, { status: 401, headers: cors });
-			}
-		}
-
-		// ── Config API — read/update persistent face settings ──
-		if (rest === "/api/config" && request.method === "GET") {
-			return handleGetConfig(username, env, cors);
-		}
-		if (rest === "/api/config" && request.method === "PUT") {
-			return handleUpdateConfig(request, username, env, cors);
-		}
-
-		// ── Serve viewer/dashboard for GET on face root or /dashboard ──
-		if (request.method === "GET" && (rest === "/" || rest === "")) {
-			if (addresses.role === "my") {
-				return new Response(null, { status: 302, headers: { Location: liveFace(addresses, username, url.searchParams) } });
-			}
-			return serveFaceViewer(username, env, cors, addresses);
-		}
-		if (request.method === "GET" && rest === "/dashboard") {
-			return serveFaceDashboard(username, addresses);
-		}
-
-		// ── Route to Durable Object ──
-		const id = env.FACE_ROOM.idFromName(username);
-		const stub = env.FACE_ROOM.get(id);
-
-		// Rewrite URL so the DO sees /ws/viewer, /api/state, etc. (not /alice/ws/viewer)
-		const doUrl = new URL(request.url);
-		doUrl.pathname = rest || "/";
-		const doRequest = new Request(doUrl.toString(), request);
-		return stub.fetch(doRequest);
+		const response = await route(request, env);
+		if (!isPrivate(new URL(request.url).pathname)) return response;
+		const kept = new Response(response.body, response);
+		kept.headers.set("Cache-Control", "private, no-store");
+		return kept;
 	},
 };
+
+async function route(request: Request, env: Env): Promise<Response> {
+	const url = new URL(request.url);
+	const addresses = addressesFor(url);
+	const cors = corsHeaders(request, addresses);
+
+	if (request.method === "OPTIONS") {
+		return new Response(null, { status: 204, headers: cors });
+	}
+	if (!sessionWriteAllowed(request, url, addresses)) {
+		return Response.json({ error: "Forbidden" }, { status: 403, headers: cors });
+	}
+
+	// ── System endpoints ──
+	if (url.pathname === "/health") {
+		return Response.json({ ok: true, service: "openface-edge" }, { headers: cors });
+	}
+
+	// ── Pages that depend on the address ──
+	// wrangler.toml sends these here before the static files.
+	if (url.pathname === "/" && addresses.home) {
+		return new Response(null, { status: 302, headers: { Location: addresses.home } });
+	}
+	// A face's public address has no sign-in, accounts, names or settings.
+	if (addresses.role === "live" && /^\/(auth|api|dashboard(\.html)?)(\/|$)/.test(url.pathname)) {
+		return Response.json({ error: "Not found" }, { status: 404, headers: cors });
+	}
+
+	// ── GitHub OAuth endpoints ──
+	if (url.pathname === "/auth/login" && request.method === "GET") {
+		return handleAuthLogin(request, env, addresses);
+	}
+	if (url.pathname === "/auth/callback" && request.method === "GET") {
+		return handleAuthCallback(request, url, env, addresses);
+	}
+	if (url.pathname === "/auth/me" && request.method === "GET") {
+		return handleAuthMe(request, env, cors);
+	}
+	if (url.pathname === "/auth/logout" && request.method === "POST") {
+		return handleAuthLogout(request, env, cors, addresses);
+	}
+
+	// ── Claim API (Phase 3 — requires KV) ──
+	if (url.pathname === "/api/claim" && request.method === "POST") {
+		return handleClaim(request, env, cors, addresses);
+	}
+	if (url.pathname.startsWith("/api/check/")) {
+		const username = url.pathname.slice("/api/check/".length).toLowerCase();
+		return handleCheck(username, env, cors);
+	}
+
+	// ── Gallery API ──
+	if (url.pathname === "/api/gallery" && request.method === "POST") {
+		return handleGallerySubmit(request, env, cors);
+	}
+	if (url.pathname === "/api/gallery" && request.method === "GET") {
+		return handleGalleryList(env, cors);
+	}
+	if (url.pathname.startsWith("/api/gallery/") && request.method === "GET") {
+		const id = url.pathname.slice("/api/gallery/".length);
+		return handleGalleryGet(id, env, cors);
+	}
+
+	// ── Admin API ──
+	if (url.pathname.startsWith("/api/admin/") && request.method !== "OPTIONS") {
+		const token = getSessionToken(request);
+		const session = token ? await getSession(token, env) : null;
+		if (!isAdmin(session, env)) {
+			return Response.json({ error: "Admin access required" }, { status: 403, headers: cors });
+		}
+		if (url.pathname === "/api/admin/gallery" && request.method === "GET") {
+			return handleAdminGalleryList(env, cors);
+		}
+		if (url.pathname.startsWith("/api/admin/gallery/") && request.method === "DELETE") {
+			const id = url.pathname.slice("/api/admin/gallery/".length);
+			return handleAdminGalleryDelete(id, env, cors);
+		}
+		if (url.pathname.startsWith("/api/admin/gallery/") && request.method === "PUT") {
+			const id = url.pathname.slice("/api/admin/gallery/".length);
+			return handleAdminGalleryUpdate(request, id, env, cors);
+		}
+		if (url.pathname === "/api/admin/claims" && request.method === "GET") {
+			return handleAdminClaimsList(env, cors);
+		}
+		if (url.pathname.startsWith("/api/admin/claims/") && request.method === "DELETE") {
+			const username = url.pathname.slice("/api/admin/claims/".length);
+			return handleAdminClaimDelete(username, env, cors);
+		}
+	}
+
+	// ── Account API (authenticated user's own data) ──
+	if (url.pathname.startsWith("/api/account/") && request.method !== "OPTIONS") {
+		const token = getSessionToken(request);
+		const session = token ? await getSession(token, env) : null;
+		if (!session) {
+			return Response.json({ error: "Login required" }, { status: 401, headers: cors });
+		}
+		const owner: Owner = { githubUser: session.githubUser, githubId: session.githubId };
+		if (url.pathname === "/api/account/claims" && request.method === "GET") {
+			return handleAccountClaims(owner, env, cors);
+		}
+		if (url.pathname === "/api/account/gallery" && request.method === "GET") {
+			return handleAccountGallery(owner, env, cors);
+		}
+		const claim = url.pathname.match(ACCOUNT_CLAIM);
+		if (claim && request.method === "DELETE") {
+			return handleAccountClaimDelete(owner, claim[1], env, cors);
+		}
+		const gallery = url.pathname.match(ACCOUNT_GALLERY);
+		if (gallery && request.method === "DELETE") {
+			return handleAccountGalleryDelete(owner, gallery[1], env, cors);
+		}
+		const rotate = url.pathname.match(ACCOUNT_KEY);
+		if (rotate && request.method === "POST") {
+			return handleAccountRegenerateKey(owner, rotate[1], env, cors);
+		}
+		return Response.json({ error: "Not found" }, { status: 404, headers: cors });
+	}
+
+	// ── Extract username from path ──
+	// /alice → username="alice"
+	// /alice/ws/viewer → username="alice", rest="/ws/viewer"
+	// /alice/api/state → username="alice", rest="/api/state"
+	// /alice/dashboard → username="alice", rest="/dashboard"
+	const pathParts = url.pathname.split("/").filter(Boolean);
+	const firstSegment = pathParts[0]?.toLowerCase();
+
+	// Root or reserved path → let static assets handle it
+	if (!firstSegment || isReservedPathSegment(firstSegment) || firstSegment.includes(".")) {
+		return env.ASSETS ? env.ASSETS.fetch(request) : fetch(request);
+	}
+
+	const username = firstSegment;
+	const rest = "/" + pathParts.slice(1).join("/");
+
+	// ── Reject unknown sub-paths before they reach the Durable Object ──
+	// An unrecognised route must 404 at the gate; letting it through is what
+	// allowed a looser downstream matcher to serve it without auth.
+	if (!FACE_ROUTES.has(rest) || (addresses.role === "live" && rest === "/dashboard")) {
+		return Response.json({ error: "Not found" }, { status: 404, headers: cors });
+	}
+
+	// ── Config API — read/update persistent face settings ──
+	if (rest === "/api/config" && request.method === "GET") {
+		return handleGetConfig(username, env, cors);
+	}
+	if (rest === "/api/config" && request.method === "PUT") {
+		// The face's room decides whether the key or account is current. Configuration
+		// is the one route a signed-in owner may reach with their session.
+		const key = providedKey(request);
+		let actor: Actor | null = key ? { kind: "key", key } : null;
+		if (!actor && addresses.role !== "live") {
+			const token = getSessionToken(request);
+			const session = token ? await getSession(token, env) : null;
+			if (session) actor = { kind: "owner", owner: { githubUser: session.githubUser, githubId: session.githubId } };
+		}
+		if (!actor) return Response.json({ error: "Unauthorized" }, { status: 401, headers: cors });
+		return handleUpdateConfig(request, username, actor, env, cors);
+	}
+	// Every other keyed route is checked by the room itself.
+	if (needsKey(rest, request.method) && !providedKey(request)) {
+		return Response.json({ error: "Unauthorized" }, { status: 401, headers: cors });
+	}
+
+	// ── Serve viewer/dashboard for GET on face root or /dashboard ──
+	if (request.method === "GET" && (rest === "/" || rest === "")) {
+		if (addresses.role === "my") {
+			return new Response(null, { status: 302, headers: { Location: liveFace(addresses, username, url.searchParams) } });
+		}
+		return serveFaceViewer(username, env, cors, addresses);
+	}
+	if (request.method === "GET" && rest === "/dashboard") {
+		return serveFaceDashboard(username, addresses);
+	}
+
+	// ── Route to Durable Object ──
+	const id = env.FACE_ROOM.idFromName(username);
+	const stub = env.FACE_ROOM.get(id);
+
+	// Rewrite URL so the DO sees /ws/viewer, /api/state, etc. (not /alice/ws/viewer)
+	const doUrl = new URL(request.url);
+	doUrl.pathname = rest || "/";
+	const doRequest = new Request(doUrl.toString(), request);
+	// Set here, never taken from the visitor: the room checks keys for this name.
+	doRequest.headers.set("X-Face-Username", username);
+	return stub.fetch(doRequest);
+}

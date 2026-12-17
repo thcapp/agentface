@@ -87,7 +87,7 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 	const rooms = new Map<string, { room: ReturnType<typeof fakeRoom>; agents: { closed?: number }[] }>();
 	const env = {
 		FACE_REGISTRY: registry, FACE_API_KEY: "", OPENCLAW_GATEWAY_URL: "", OPENCLAW_GATEWAY_TOKEN: "",
-		OPENCLAW_SESSION_KEY: "", GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret",
+		OPENCLAW_SESSION_KEY: "", GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret", ADMIN_GITHUB_IDS: "",
 		FACE_ROOM: { idFromName: (name: string) => name, get: (name: string) => ({ fetch: (request: Request | string, init?: RequestInit) => open(name).room.fetch(new Request(request, init)) }) },
 	};
 	function open(name: string) {
@@ -103,10 +103,10 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 	return {
 		kv, control, env,
 		json: (key: string) => kv.has(key) ? JSON.parse(kv.get(key)!) : null,
-		/** Sign in as a GitHub user; returns the cookie. */
-		signIn(githubUser: string): string {
+		/** Sign in as a GitHub user; returns the cookie. Without an account number, it is a session from before they were kept. */
+		signIn(githubUser: string, githubId?: number): string {
 			const token = (++sessions).toString(16).padStart(64, "0");
-			kv.set(`session:${token}`, JSON.stringify({ githubUser, githubAvatar: "", createdAt: "now" }));
+			kv.set(`session:${token}`, JSON.stringify({ githubUser, ...(githubId !== undefined && { githubId }), githubAvatar: "", createdAt: "now" }));
 			return `oface_session=${token}`;
 		},
 		connectAgent(name: string) {
@@ -114,10 +114,12 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 			open(name).agents.push(socket);
 			return socket;
 		},
-		async call(method: string, path: string, { cookie, key, body, host = "oface.io", origin }: { cookie?: string; key?: string; body?: unknown; host?: string; origin?: string } = {}) {
+		/** A signed-in call comes from the page's own address unless `origin` says otherwise; "none" sends no Origin. */
+		async call(method: string, path: string, { cookie, key, body, host = "oface.io", origin, upgrade }: { cookie?: string; key?: string; body?: unknown; host?: string; origin?: string; upgrade?: boolean } = {}) {
+			const from = origin ?? (cookie ? `https://${host}` : undefined);
 			const res = await worker.fetch(new Request(`https://${host}${path}`, {
 				method,
-				headers: { "Content-Type": "application/json", ...(cookie && { Cookie: cookie }), ...(key && { Authorization: `Bearer ${key}` }), ...(origin && { Origin: origin }) },
+				headers: { "Content-Type": "application/json", ...(cookie && { Cookie: cookie }), ...(key && { Authorization: `Bearer ${key}` }), ...(from && from !== "none" && { Origin: from }), ...(upgrade && { Upgrade: "websocket" }) },
 				...(body !== undefined && { body: JSON.stringify(body) }),
 			}), env as never);
 			const type = res.headers.get("content-type") ?? "";

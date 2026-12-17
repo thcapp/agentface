@@ -1,6 +1,7 @@
 import { parsePackRef, resolvePack } from "@openface/renderer/pack-resolver";
 import { type Addresses, viewerSocket } from "./addresses.js";
-import { getSession, getSessionToken, oauthEnabled } from "./auth-session.js";
+import { getSession, getSessionToken, oauthEnabled, type Owner } from "./auth-session.js";
+import type { Actor } from "./face-record.js";
 import { callFaceRecord } from "./rooms.js";
 import { validateClaimUsername } from "./username-policy.js";
 import { renderUnclaimedHtml, renderViewerHtml } from "./viewer-pages.js";
@@ -11,54 +12,6 @@ export interface FaceRoutesEnv {
 	FACE_API_KEY: string;
 	GITHUB_CLIENT_ID: string;
 	GITHUB_CLIENT_SECRET: string;
-}
-
-/** Check auth for a specific face — uses face-specific API key from KV, or global key as fallback */
-/**
- * Is this request from the GitHub account that owns the face?
- *
- * Configuration is an owner action, and the owner is already signed in — the
- * alternative was putting the face's API key in the dashboard URL, where it would
- * leak through history, referrers and logs. Deliberately scoped to configuration:
- * the agent control plane (state, audio, speak, the agent socket) stays key-only,
- * so a browser session can never drive someone's face.
- *
- * A credentialed cross-origin JSON PUT requires a preflight, and the CORS policy
- * only grants that to origins we control, so this does not open a CSRF path.
- */
-export async function isFaceOwner(request: Request, username: string, env: FaceRoutesEnv): Promise<boolean> {
-	if (!oauthEnabled(env) || !env.FACE_REGISTRY) return false;
-	const token = getSessionToken(request);
-	if (!token) return false;
-	const session = await getSession(token, env);
-	if (!session) return false;
-	try {
-		const record = await env.FACE_REGISTRY.get(`face:${username}`, "json") as { githubUser?: string } | null;
-		return !!record?.githubUser && record.githubUser === session.githubUser;
-	} catch {
-		return false;
-	}
-}
-
-export async function checkFaceAuth(request: Request, url: URL, username: string, env: FaceRoutesEnv): Promise<boolean> {
-	const auth = request.headers.get("authorization");
-	const token = url.searchParams.get("token");
-	const provided = auth?.startsWith("Bearer ") ? auth.slice(7) : token;
-
-	if (!provided) return false;
-
-	// Check face-specific key from KV
-	if (env.FACE_REGISTRY) {
-		try {
-			const record = await env.FACE_REGISTRY.get(`face:${username}`, "json") as { apiKey?: string } | null;
-			if (record?.apiKey && record.apiKey === provided) return true;
-		} catch { /* KV unavailable, fall through */ }
-	}
-
-	// Fall back to global API key
-	if (env.FACE_API_KEY && env.FACE_API_KEY === provided) return true;
-
-	return false;
 }
 
 /** The parts of a stored face record that decide what the viewer renders. */
@@ -157,7 +110,7 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 	}
 
 	// If OAuth is configured, require authentication
-	let githubUser: string | undefined;
+	let owner: Owner | undefined;
 	if (oauthEnabled(env)) {
 		const token = getSessionToken(request);
 		if (!token) {
@@ -167,7 +120,7 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 		if (!session) {
 			return Response.json({ error: "Login required", loginUrl: "/auth/login" }, { status: 401, headers: cors });
 		}
-		githubUser = session.githubUser;
+		owner = { githubUser: session.githubUser, githubId: session.githubId };
 	}
 
 	let body: { username?: string; face?: string };
@@ -195,7 +148,7 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 	const claimRes = await stub.fetch("https://face.internal/internal/claim", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ username, face: body.face, githubUser }),
+		body: JSON.stringify({ username, face: body.face, owner }),
 	});
 
 	if (!claimRes.ok) {
@@ -255,6 +208,7 @@ export async function handleGetConfig(username: string, env: FaceRoutesEnv, cors
 export async function handleUpdateConfig(
 	request: Request,
 	username: string,
+	actor: Actor,
 	env: FaceRoutesEnv,
 	cors: Record<string, string>,
 ): Promise<Response> {
@@ -265,6 +219,6 @@ export async function handleUpdateConfig(
 	if (!updates || typeof updates !== "object") {
 		return Response.json({ error: "Invalid request" }, { status: 400, headers: cors });
 	}
-	return callFaceRecord(env, { action: "configure", username, updates }, cors);
+	return callFaceRecord(env, { action: "configure", username, actor, updates }, cors);
 }
 
