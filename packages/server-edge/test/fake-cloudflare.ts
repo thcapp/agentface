@@ -3,6 +3,57 @@
 import { FaceRoom, type FaceRoomEnv } from "../src/durable-object.js";
 import worker from "../src/worker.js";
 
+class RequestResponsePair { constructor(readonly request: string, readonly response: string) {} }
+Object.assign(globalThis, { WebSocketRequestResponsePair: RequestResponsePair });
+
+/** One room's storage, alarm and sockets. They outlive the FaceRoom, which Cloudflare drops when a room sleeps. */
+export function fakeRoom(env: unknown, sockets: { viewer?: object[]; agent?: object[] } = {}) {
+	const store = new Map<string, unknown>();
+	const counts = { writes: 0, alarms: 0 };
+	let alarm: number | null = null;
+	let autoResponse: RequestResponsePair | null = null;
+	let queue: Promise<unknown> = Promise.resolve();
+	const ctx = {
+		storage: {
+			get: async (key: string) => structuredClone(store.get(key)),
+			put: async (key: string, value: unknown) => { counts.writes++; store.set(key, structuredClone(value)); },
+			delete: async (key: string) => store.delete(key),
+			list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([key]) => key.startsWith(prefix))),
+			getAlarm: async () => alarm,
+			setAlarm: async (at: number) => { counts.alarms++; alarm = at; },
+			deleteAlarm: async () => { alarm = null; },
+		},
+		getWebSockets: (tag: "viewer" | "agent") => sockets[tag] ?? [],
+		getTags: (ws: object) => sockets.agent?.includes(ws) ? ["agent"] : ["viewer"],
+		setWebSocketAutoResponse: (pair: RequestResponsePair) => { autoResponse = pair; },
+		blockConcurrencyWhile<T>(job: () => Promise<T>): Promise<T> {
+			const result = queue.then(job);
+			queue = result.catch(() => {});
+			return result;
+		},
+	};
+	const start = () => new FaceRoom(ctx as unknown as DurableObjectState, env as FaceRoomEnv);
+	let room = start();
+	return {
+		counts,
+		get alarm() { return alarm; },
+		get autoResponse() { return autoResponse; },
+		get room() { return room; },
+		/** Cloudflare holds events back until blockConcurrencyWhile is done. */
+		async fetch(request: Request) { await queue; return room.fetch(request); },
+		/** Forget everything in memory, as eviction or hibernation does. */
+		async sleep() { room = start(); await queue; },
+		/** Run the alarm if it is due. */
+		async ring() {
+			if (alarm === null || alarm > Date.now()) return false;
+			alarm = null;
+			await queue;
+			await room.alarm();
+			return true;
+		},
+	};
+}
+
 export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 	const kv = new Map(Object.entries(seed).map(([key, value]) => [key, JSON.stringify(value)]));
 	const control = { kvDown: false, staleReads: new Map<string, string>() };
@@ -28,7 +79,7 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 		},
 	};
 
-	const rooms = new Map<string, { room: FaceRoom; agents: { closed?: number }[] }>();
+	const rooms = new Map<string, { room: ReturnType<typeof fakeRoom>; agents: { closed?: number }[] }>();
 	const env = {
 		FACE_REGISTRY: registry, FACE_API_KEY: "", OPENCLAW_GATEWAY_URL: "", OPENCLAW_GATEWAY_TOKEN: "",
 		OPENCLAW_SESSION_KEY: "", GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret",
@@ -37,24 +88,8 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 	function open(name: string) {
 		const existing = rooms.get(name);
 		if (existing) return existing;
-		const store = new Map<string, unknown>();
 		const agents: { closed?: number; close(code: number): void }[] = [];
-		let queue: Promise<unknown> = Promise.resolve();
-		const ctx = {
-			storage: {
-				get: async (key: string) => structuredClone(store.get(key)),
-				put: async (key: string, value: unknown) => void store.set(key, structuredClone(value)),
-				delete: async (key: string) => store.delete(key),
-				list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([key]) => key.startsWith(prefix))),
-			},
-			getWebSockets: (tag: string) => tag === "agent" ? agents : [],
-			blockConcurrencyWhile<T>(job: () => Promise<T>): Promise<T> {
-				const result = queue.then(job);
-				queue = result.catch(() => {});
-				return result;
-			},
-		};
-		const entry = { room: new FaceRoom(ctx as unknown as DurableObjectState, env as unknown as FaceRoomEnv), agents };
+		const entry = { room: fakeRoom(env, { agent: agents }), agents };
 		rooms.set(name, entry);
 		return entry;
 	}

@@ -48,7 +48,8 @@ export function encodeBase64(bytes: Uint8Array): string {
 
 /** Tracks how long queued speech will keep playing, so the idle timeout can wait for it. */
 export class PlaybackClock {
-	private endsAt = 0;
+	/** When the queued audio runs out. Pass a saved value to carry on from it. */
+	constructor(public endsAt = 0) {}
 	restart(): void { this.endsAt = 0; }
 	add(durationMs: number, now = Date.now()): void { this.endsAt = Math.min(now + MAX_CLIP_MS, Math.max(this.endsAt, now) + durationMs); }
 	remaining(now = Date.now()): number { return Math.max(0, this.endsAt - now); }

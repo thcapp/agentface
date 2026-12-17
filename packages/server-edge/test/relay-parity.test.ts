@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { FaceRoom, type FaceRoomEnv } from "../src/durable-object.js";
+import type { FaceRoomEnv } from "../src/durable-object.js";
+import { fakeRoom } from "./fake-cloudflare.js";
 
 // One conversation, run against the real Bun server process and the edge relay.
 interface Relay {
@@ -22,8 +23,7 @@ const gatewayUrl = `http://127.0.0.1:${gateway.port}`;
 function edge(env: FaceRoomEnv = { OPENCLAW_GATEWAY_URL: gatewayUrl }): Relay {
 	const sent: any[] = [];
 	const viewer = { send: (message: string) => sent.push(JSON.parse(message)) };
-	const ctx = { getWebSockets: (tag: string) => tag === "viewer" ? [viewer] : [] };
-	const room = new FaceRoom(ctx as unknown as DurableObjectState, env);
+	const room = fakeRoom(env, { viewer: [viewer] });
 	return {
 		post: (path, body, type = "application/json") => room.fetch(new Request(`https://face.test${path}`, {
 			method: "POST", headers: { "Content-Type": type }, body: type === "application/json" ? JSON.stringify(body) : body as BodyInit,

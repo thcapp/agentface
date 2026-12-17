@@ -2,7 +2,7 @@
 
 Open Face edge server — Cloudflare Workers + Durable Objects. Powers [oface.io](https://oface.io).
 
-Same protocol as the Bun server, but runs on Cloudflare's edge network. Each claimed username gets its own isolated Durable Object with a persistent claim and settings, live state held in memory, WebSocket Hibernation, and per-face API key auth.
+Same protocol as the Bun server, but runs on Cloudflare's edge network. Each claimed username gets its own isolated Durable Object with a persistent claim, settings and live state, WebSocket Hibernation, and per-face API key auth.
 
 ## Deploy
 
@@ -37,7 +37,11 @@ Paths without a username are system-level:
 
 ### WebSocket Hibernation
 
-Durable Objects use Cloudflare's Hibernation API. When no messages are being exchanged, the DO sleeps — WebSocket connections stay open but billing stops. Idle faces cost effectively nothing.
+Durable Objects use Cloudflare's Hibernation API. When no messages are being exchanged, the DO sleeps: WebSocket connections stay open but billing for time stops. Three rules keep it able to sleep (`live-state.ts`):
+
+- **Nothing lives only in memory.** Sleeping drops it. The live state is saved after each change, except lip and eye movement, which is replaced many times a second. One-off text is never saved.
+- **No timers.** A pending `setTimeout` keeps the room awake. The 30 s idle and 5 s agent-gone deadlines share the room's one alarm.
+- **Pings do not wake it.** Cloudflare answers the exact text `{"type":"ping"}` itself.
 
 ### KV Registry
 

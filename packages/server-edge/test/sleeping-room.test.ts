@@ -1,0 +1,134 @@
+// A room that sleeps costs nothing, so it must be able to sleep at any time
+// and wake up as the same face. Time is moved by hand.
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { fakeRoom } from "./fake-cloudflare.js";
+
+const START = new Date("2026-12-17T12:00:00Z").getTime();
+let timers: typeof setTimeout;
+beforeEach(() => {
+	setSystemTime(START);
+	timers = globalThis.setTimeout;
+	// A pending timer keeps a room in memory, and billed.
+	globalThis.setTimeout = (() => { throw new Error("A room must not hold a timer"); }) as unknown as typeof setTimeout;
+});
+afterEach(() => {
+	globalThis.setTimeout = timers;
+	setSystemTime();
+});
+const at = (ms: number) => setSystemTime(START + ms);
+
+function open() {
+	const sent: any[] = [];
+	const agent = { readyState: 1, close() {}, send() {} };
+	const agents: object[] = [];
+	const fake = fakeRoom({}, { viewer: [{ send: (m: string) => sent.push(JSON.parse(m)) }], agent: agents });
+	const call = async (path: string, body?: unknown) => (await fake.fetch(new Request(`https://face.test${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }))).json() as Promise<any>;
+	return { fake, sent, agent, agents, push: (body: unknown) => call("/api/state", body), call, state: async () => (await call("/api/state")).state };
+}
+
+test("a room wakes up as the face it was", async () => {
+	const { fake, push, call } = open();
+	await push({ state: "waiting", emotion: "playful", color: "#FF00AA", progress: 0.4, text: "Said once" });
+	await fake.sleep();
+	expect(await call("/api/state")).toMatchObject({ state: "waiting", emotion: "playful", color: "#FF00AA", progress: 0.4, text: null });
+});
+
+test("a face goes idle on time even if the room slept", async () => {
+	const { fake, push, state, sent } = open();
+	await push({ state: "working" });
+	await fake.sleep();
+	at(29_000);
+	expect(await fake.ring()).toBe(false);
+	expect(await state()).toBe("working");
+	at(30_000);
+	expect(await fake.ring()).toBe(true);
+	expect(await state()).toBe("idle");
+	expect(sent.at(-1)).toMatchObject({ type: "state", state: "idle" });
+	expect(fake.alarm).toBe(null);
+});
+
+test("each update moves the timeout, and waiting has none", async () => {
+	const { fake, push, state } = open();
+	await push({ state: "working" });
+	at(20_000);
+	await push({ state: "working" });
+	at(30_000);
+	await fake.ring();
+	expect(await state()).toBe("working");
+	at(50_000);
+	await fake.ring();
+	expect(await state()).toBe("idle");
+	await push({ state: "working" });
+	await push({ state: "waiting" });
+	at(500_000);
+	await fake.ring();
+	expect(await state()).toBe("waiting");
+});
+
+test("speech keeps its time through a sleep", async () => {
+	const { fake, call, state } = open();
+	const { seq } = await call("/api/speak", { text: "A long line" });
+	// 40 s of silent 8 kHz, 8-bit WAV.
+	const wav = Buffer.alloc(44 + 320_000, 128);
+	wav.write("RIFF", 0); wav.writeUInt32LE(36 + 320_000, 4); wav.write("WAVEfmt ", 8);
+	wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+	wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34);
+	wav.write("data", 36); wav.writeUInt32LE(320_000, 40);
+	await call("/api/audio", { data: wav.toString("base64"), seq });
+	await fake.sleep();
+	at(35_000);
+	await call("/api/state", { amplitude: 0.5 });
+	at(69_000);
+	await fake.ring();
+	expect(await state()).toBe("speaking");
+	at(71_000);
+	await fake.ring();
+	expect(await state()).toBe("idle");
+	expect((await call("/api/audio-done", {})).seq).toBe(seq);
+});
+
+test("a face sleeps soon after its last agent leaves, and stays asleep", async () => {
+	const { fake, agent, agents, state, sent } = open();
+	agents.push(agent);
+	await fake.room.webSocketMessage(agent as never, JSON.stringify({ state: "working" }));
+	// Cloudflare may still list the socket that is closing.
+	await fake.room.webSocketClose(agent as never, 1000, "", true);
+	agents.length = 0;
+	await fake.sleep();
+	at(5_000);
+	await fake.ring();
+	expect(await state()).toBe("sleeping");
+	expect(sent.at(-1)).toMatchObject({ state: "sleeping" });
+	at(60_000);
+	await fake.ring();
+	expect(await state()).toBe("sleeping");
+});
+
+test("an agent that comes straight back does not put the face to sleep", async () => {
+	const { fake, agent, agents, state } = open();
+	agents.push(agent);
+	await fake.room.webSocketMessage(agent as never, JSON.stringify({ state: "working" }));
+	await fake.room.webSocketClose(agent as never, 1000, "", true);
+	agents[0] = { ...agent };
+	at(5_000);
+	await fake.ring();
+	expect(await state()).toBe("working");
+});
+
+test("an open page's pings are answered without waking the room", () => {
+	const { fake } = open();
+	// Exactly what <open-face> sends; Cloudflare compares the text.
+	expect(fake.autoResponse).toMatchObject({ request: JSON.stringify({ type: "ping" }), response: JSON.stringify({ type: "pong" }) });
+});
+
+test("lip movement and repeated updates do not each cost a write", async () => {
+	const { fake, push } = open();
+	await push({ state: "speaking" });
+	const { writes, alarms } = fake.counts;
+	for (let i = 1; i <= 100; i++) {
+		at(i * 33);
+		await push({ amplitude: i / 100, lookAt: { x: i / 100, y: 0 } });
+	}
+	expect(fake.counts.writes - writes).toBeLessThanOrEqual(4);
+	expect(fake.counts.alarms - alarms).toBe(0);
+});
