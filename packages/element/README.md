@@ -5,9 +5,13 @@
 ## Usage
 
 ```html
-<script src="https://openface.live/open-face.js"></script>
+<script type="module" src="https://openface.live/open-face.js"></script>
 <open-face state="thinking" emotion="happy" face="cyberpunk"></open-face>
 ```
+
+Load the module once before using any of the examples below. Default is built in. Named packs resolve from the `faces/` folder beside the module first, then from the page's `faces/` folder. Each folder can map IDs to files in its own `index.json`. Unlisted names use `{name}.face.json` or `community/{name}.face.json`.
+
+A page file with the same name no longer overrides a working module pack. Give a custom pack its own ID or use `loadFaceDefinition(def)` to supply the drawing directly.
 
 ### Connected Mode (WebSocket)
 
@@ -19,7 +23,8 @@
 
 ```html
 <open-face id="face" state="idle" emotion="neutral"></open-face>
-<script>
+<script type="module">
+  await customElements.whenDefined("open-face");
   const face = document.getElementById("face");
   face.state = "speaking";
   face.emotion = "excited";
@@ -37,7 +42,7 @@
 | `amplitude` | Mouth openness (0-1) |
 | `look-x` / `look-y` | Gaze direction (-1 to 1) |
 | `color` | Override face color (hex) |
-| `face` | Face pack name (loads from `faces/{name}.face.json`) |
+| `face` | Face pack ID (module first, page fallback) |
 | `server` | WebSocket URL for live connection |
 | `style-variant` | classic, gradient, or minimal |
 | `audio-enabled` | Enable audio playback + lip sync from WS |

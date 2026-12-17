@@ -52,9 +52,8 @@ export class OpenFaceElement extends HTMLElement {
 	private baseDefinition: FaceDefinition | null = null;
 	private faceDefCache = new Map<string, FaceDefinition>();
 	private static sharedFaceCache = new Map<string, FaceDefinition>();
-	private static manifestFileById = new Map<string, string>();
+	private static manifests = new Map<string, Promise<Map<string, string>>>();
 	private static faceRequests = new Map<string, Promise<FaceDefinition | null>>();
-	private static preloadPromise: Promise<void> | null = null;
 
 	// Text overlay
 	private textOverlay: HTMLDivElement | null = null;
@@ -156,7 +155,6 @@ export class OpenFaceElement extends HTMLElement {
 		document.addEventListener("visibilitychange", this.onVisibilityChange);
 
 		if (this.serverUrl) this.wsConnect();
-		void OpenFaceElement.preloadFacePacks();
 
 		// Apply initial attributes that were set before renderer existed
 		const initState = this.getAttribute("state");
@@ -389,84 +387,54 @@ export class OpenFaceElement extends HTMLElement {
 	}
 
 	private static async findFace(name: string): Promise<FaceDefinition | null> {
-		await OpenFaceElement.preloadFacePacks();
-
-		const urls: string[] = [];
-		const mappedFile = OpenFaceElement.manifestFileById.get(name);
-		if (mappedFile) {
-			urls.push(`faces/${mappedFile}`);
+		// Prefer the collection shipped beside this module. Only consult the
+		// embedding page for a missing face, using that folder's own manifest.
+		const folders = new Set<string>();
+		for (const base of [import.meta.url, document.baseURI]) {
 			try {
-				const base = new URL(".", import.meta.url).href;
-				urls.push(`${base}faces/${mappedFile}`);
-			} catch { /* ignore */ }
-		} else {
-			urls.push(`faces/${name}.face.json`);
-			urls.push(`faces/community/${name}.face.json`);
-			try {
-				const base = new URL(".", import.meta.url).href;
-				urls.push(`${base}faces/${name}.face.json`);
-				urls.push(`${base}faces/community/${name}.face.json`);
-			} catch { /* ignore */ }
+				folders.add(new URL("faces/", base).href);
+			} catch { /* Inline data and blob modules may have no relative URLs. */ }
 		}
 
-		for (const url of urls) {
-			try {
-				const res = await fetch(url, { cache: "no-store" });
-				if (!res.ok) continue;
-				const def = await res.json() as FaceDefinition;
-				OpenFaceElement.sharedFaceCache.set(name, def);
-				return def;
-			} catch { /* try the next location */ }
+		for (const folder of folders) {
+			let manifest = OpenFaceElement.manifests.get(folder);
+			if (!manifest) {
+				manifest = OpenFaceElement.readManifest(folder);
+				OpenFaceElement.manifests.set(folder, manifest);
+			}
+			const mapped = (await manifest).get(name);
+			const files = mapped ? [mapped] : [`${name}.face.json`, `community/${name}.face.json`];
+			for (const file of files) {
+				try {
+					const res = await fetch(folder + file, { cache: "no-store" });
+					if (!res.ok) continue;
+					const def = await res.json() as FaceDefinition;
+					OpenFaceElement.sharedFaceCache.set(name, def);
+					return def;
+				} catch { /* Try the next location. */ }
+			}
 		}
 		return null;
 	}
 
-	private static async preloadFacePacks(): Promise<void> {
-		if (OpenFaceElement.preloadPromise) return OpenFaceElement.preloadPromise;
-		OpenFaceElement.preloadPromise = (async () => {
-			for (const [id, def] of Object.entries(BUILTIN_FACES)) {
-				if (!OpenFaceElement.sharedFaceCache.has(id)) {
-					OpenFaceElement.sharedFaceCache.set(id, def);
-				}
-			}
-			const manifestUrls = ["faces/index.json"];
-			try {
-				const base = new URL(".", import.meta.url).href;
-				manifestUrls.push(`${base}faces/index.json`);
-			} catch { /* ignore */ }
-
-			type ManifestFace = { id?: string; file?: string };
-			type ManifestShape = {
-				official?: ManifestFace[];
-				community?: ManifestFace[];
-			};
-			let manifestFaces: ManifestFace[] = [];
-			for (const url of manifestUrls) {
-				try {
-					const res = await fetch(url, { cache: "no-store" });
-					if (!res.ok) continue;
-					const manifest = await res.json() as ManifestShape;
-					const official = Array.isArray(manifest.official) ? manifest.official : [];
-					const community = Array.isArray(manifest.community) ? manifest.community : [];
-					const merged = [...official, ...community];
-					if (merged.length > 0) {
-						manifestFaces = merged;
-						break;
+	private static async readManifest(folder: string): Promise<Map<string, string>> {
+		const files = new Map<string, string>();
+		try {
+			const res = await fetch(folder + "index.json", { cache: "no-store" });
+			if (!res.ok) return files;
+			const manifest = await res.json() as { official?: unknown; community?: unknown };
+			for (const entries of [manifest.official, manifest.community]) {
+				if (!Array.isArray(entries)) continue;
+				for (const entry of entries) {
+					const id = entry?.id;
+					const file = entry?.file;
+					if (typeof id === "string" && id && typeof file === "string" && file && !files.has(id)) {
+						files.set(id, file);
 					}
-				} catch { /* ignore */ }
-			}
-			if (manifestFaces.length === 0) return;
-
-			for (const entry of manifestFaces) {
-				const id = typeof entry.id === "string" ? entry.id : "";
-				const file = typeof entry.file === "string" ? entry.file : "";
-				if (!id || !file) continue;
-				if (!OpenFaceElement.manifestFileById.has(id)) {
-					OpenFaceElement.manifestFileById.set(id, file);
 				}
 			}
-		})();
-		return OpenFaceElement.preloadPromise;
+		} catch { /* An unpublished collection may only have loose files. */ }
+		return files;
 	}
 
 	// --- Resize ---
