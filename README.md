@@ -1,17 +1,17 @@
 <p align="center">
-  <a href="https://openface.live">
+  <a href="https://agentface.app">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset=".github/banner.png">
-      <img src=".github/banner.webp" width="100%" alt="Open Face: six animated characters all react to the same JSON message, from thinking to speaking to sleeping">
+      <img src=".github/banner.webp" width="100%" alt="Agentface: six animated characters all react to the same JSON message, from thinking to speaking to sleeping">
     </picture>
   </a>
 </p>
 
 <p align="center">
-  <a href="https://openface.live"><b>Live demo</b></a> ·
-  <a href="https://openface.live/gallery"><b>Meet the characters</b></a> ·
-  <a href="https://openface.live/builder"><b>Build a face</b></a> ·
-  <a href="https://openface.live/docs/"><b>Docs</b></a>
+  <a href="https://agentface.app"><b>Live demo</b></a> ·
+  <a href="https://agentface.app/gallery"><b>Meet the characters</b></a> ·
+  <a href="https://agentface.app/builder"><b>Build a face</b></a> ·
+  <a href="https://agentface.app/docs/"><b>Docs</b></a>
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
 </p>
 
-Open Face gives your AI agent a face. Your agent sends a small JSON message saying what it is doing and how it feels, and an animated character acts it out in the browser.
+Agentface gives your AI agent a face. Your agent sends a small JSON message saying what it is doing and how it feels, and an animated character acts it out in the browser.
 
 ```json
 { "state": "thinking", "emotion": "skeptical" }
@@ -27,12 +27,14 @@ Open Face gives your AI agent a face. Your agent sends a small JSON message sayi
 
 It works with any language that can send an HTTP request, and on any screen that can open a web page.
 
+Agentface was called Open Face, and the code still is: the packages are `@openface/*` and the element is `<open-face>`.
+
 ## Put a face on a page
 
 No install, no account, no server:
 
 ```html
-<script type="module" src="https://openface.live/open-face.js"></script>
+<script type="module" src="https://agentface.app/open-face.js"></script>
 
 <open-face face="robot" state="thinking" style="width: 320px; height: 320px"></open-face>
 ```
@@ -82,6 +84,19 @@ There are other ways to drive it:
 
 > The server accepts updates from anyone who can reach it unless you set `FACE_API_KEY`. Set it before exposing the server beyond your own machine.
 
+## Use a hosted face
+
+If you'd rather not run a server, sign in at [agentface.app](https://agentface.app/#claim) and claim a name. You get a private key and a public address such as `https://live.agentface.app/alice`. Send updates to it:
+
+```bash
+curl -X POST https://live.agentface.app/alice/api/state \
+  -H "Authorization: Bearer $OPENFACE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"state":"speaking","emotion":"happy"}'
+```
+
+Open the address on any screen. In OBS or another streaming app, add it as a browser source: the face comes with no background, no sound and no captions, and its mouth still moves while it talks. Add `?audio=1`, `?captions=1` or `?bg=face` to change that. The [edge server guide](packages/server-edge/README.md) has every option.
+
 ## 11 states, 13 emotions
 
 States say what the agent is doing. Emotions say how it feels about it. Any pair works together.
@@ -101,11 +116,11 @@ Messages can also set intensity, gaze, progress and text, or blend two emotions:
 
 ## 32 characters
 
-<a href="https://openface.live/gallery"><img src=".github/cast.png" width="100%" alt="All 32 built-in characters, including a robot, a lobster, a frog, a planet, a mushroom, a coffee cup and a cassette tape"></a>
+<a href="https://agentface.app/gallery"><img src=".github/cast.png" width="100%" alt="All 32 built-in characters, including a robot, a lobster, a frog, a planet, a mushroom, a coffee cup and a cassette tape"></a>
 
-Choose one by name, such as `<open-face face="frog">`. The [Gallery](https://openface.live/gallery) shows them all live, with voices and sounds to try.
+Choose one by name, such as `<open-face face="frog">`. The [Gallery](https://agentface.app/gallery) shows them all live, with voices and sounds to try.
 
-A character is a single `.face.json` file holding its artwork, colors, motion and personality, so you can make one without writing code. Start from an existing face in the [Builder](https://openface.live/builder), or read the [face pack guide](https://openface.live/docs/face-pack-guide).
+A character is a single `.face.json` file holding its artwork, colors, motion and personality, so you can make one without writing code. Start from an existing face in the [Builder](https://agentface.app/builder), or read the [face pack guide](https://agentface.app/docs/face-pack-guide).
 
 ## Speech
 

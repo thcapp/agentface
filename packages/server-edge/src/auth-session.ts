@@ -98,7 +98,7 @@ export function clearOAuthStateCookie(): string {
 	return "oface_oauth=; Path=/auth; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
 }
 
-// SameSite=None is required for oface.io, which openface.live calls cross-site
+// SameSite=None only for oface.io, which the earlier site called from another domain
 // with credentials. agentface.app and its subdomains are one site. HttpOnly is safe because no page script reads this value.
 export function buildSessionCookie(token: string, sameSite: Addresses["cookieSameSite"] = "None"): string {
 	return `oface_session=${token}; Path=/; Max-Age=${SESSION_TTL_SECONDS}; HttpOnly; Secure; SameSite=${sameSite}`;

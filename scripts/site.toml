@@ -1,5 +1,0 @@
-# The website: static files only. scripts/deploy-site.sh supplies the export.
-name = "agentface"
-compatibility_date = "2026-12-01"
-workers_dev = false
-routes = [{ pattern = "agentface.app", custom_domain = true }]

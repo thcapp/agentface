@@ -34,7 +34,7 @@ code b { color: #7fe3c4; } code i { color: #ffc46b; font-style: normal; }
 #cast { display: flex; justify-content: space-between; }
 #cast open-face { width: 126px; height: 126px; border-radius: 18px; }
 </style><main><open-face id="lead" face="classic"></open-face><section>
-<div><h1>Open Face</h1><p>Animated faces for AI agents</p></div>
+<div><h1>Agentface</h1><p>Animated faces for AI agents</p></div>
 <code>{ "state": "<b id="s"></b>", "emotion": "<i id="e"></i>" }</code>
 <div id="cast">${CAST.map((id) => `<open-face face="${id}"></open-face>`).join("")}</div>
 </section></main><script type="module" src="/open-face.js"></script>`;

@@ -1,6 +1,6 @@
 # @openface/server-edge
 
-Open Face edge server — Cloudflare Workers + Durable Objects. Powers [oface.io](https://oface.io).
+The hosted face server: Cloudflare Workers + Durable Objects. It runs [live.agentface.app](https://agentface.app/#claim) and my.agentface.app, and still answers on oface.io, the earlier address.
 
 Same protocol as the Bun server, but runs on Cloudflare's edge network. Each claimed username gets its own isolated Durable Object with a persistent claim, settings and live state, WebSocket Hibernation, and per-face API key auth.
 
@@ -9,7 +9,7 @@ Same protocol as the Bun server, but runs on Cloudflare's edge network. Each cla
 ```bash
 bun run build               # from the repository root; fills packages/server-edge/public
 cd packages/server-edge
-wr deploy
+npx wrangler deploy        # set your own routes, KV namespace and secrets first
 ```
 
 ## Architecture
@@ -58,10 +58,10 @@ Run `bun run qa:overlay` from the repository root to test the viewer locally wit
 Every request with a username in the path routes to that face's Durable Object:
 
 ```
-oface.io/alice           → FaceRoom("alice"), serve viewer
-oface.io/alice/dashboard → redirect to dashboard with server param
-oface.io/alice/api/state → FaceRoom("alice"), state endpoint
-oface.io/alice/ws/viewer → FaceRoom("alice"), WebSocket
+live.agentface.app/alice           → FaceRoom("alice"), serve viewer
+live.agentface.app/alice/api/state → FaceRoom("alice"), state endpoint
+live.agentface.app/alice/ws/viewer → FaceRoom("alice"), WebSocket
+my.agentface.app/alice/dashboard   → redirect to dashboard with server param
 ```
 
 Paths without a username are system-level:
@@ -120,7 +120,7 @@ GitHub OAuth is optional — when `GITHUB_CLIENT_ID` is not set, auth is skipped
 | `GET` | `/auth/me` | Session cookie | Returns `{ authenticated, user, avatar }` |
 | `POST` | `/auth/logout` | Session cookie | Clear session, delete cookie |
 
-Sessions are stored in KV with 7-day TTL. Cross-origin cookies use `SameSite=None; Secure` for openface.live integration.
+Sessions are stored in KV with 7-day TTL. On my.agentface.app the cookie is `SameSite=Lax; Secure`, since agentface.app is the same site. On oface.io it stays `SameSite=None; Secure`.
 
 ### Gallery API
 
@@ -164,11 +164,11 @@ All per-face endpoints are namespaced under `/{username}/`:
 
 ### Unclaimed Usernames
 
-Visiting `oface.io/unclaimed-name` serves an "available" landing page instead of a face viewer.
+Visiting `live.agentface.app/unclaimed-name` serves an "available" landing page instead of a face viewer.
 
 ### Dashboard Redirect
 
-`oface.io/alice/dashboard` redirects to the dashboard HTML with a `server` query param pointing at the face's WebSocket, so the dashboard connects to the correct Durable Object.
+`my.agentface.app/alice/dashboard` redirects to the dashboard HTML with a `server` query param pointing at the face's WebSocket, so the dashboard connects to the correct Durable Object.
 
 ## Per-Face Auth
 
