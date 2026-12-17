@@ -120,6 +120,7 @@ export class FaceRenderer {
 	private ctx: CanvasRenderingContext2D;
 	private width = 0;
 	private height = 0;
+	private pixelRatio = 0;
 	private rafId: number | null = null;
 	private lastTime = 0;
 
@@ -208,13 +209,18 @@ export class FaceRenderer {
 	/** Update canvas dimensions (call after resize). */
 	resize(width: number, height: number): void {
 		const dpr = typeof devicePixelRatio !== "undefined" ? devicePixelRatio : 1;
+		if (width === this.width && height === this.height && dpr === this.pixelRatio) return;
+		this.pixelRatio = dpr;
 		this.canvas.width = width * dpr;
 		this.canvas.height = height * dpr;
 		this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		this.width = width;
 		this.height = height;
 		this.resetAccessoryPhysics();
-		this.pacer.invalidate(); // resizing clears the canvas
+		this.pacer.invalidate();
+		// ResizeObserver runs after animation callbacks, before compositing. A
+		// cleared bitmap must show this pose now, without advancing either clock.
+		if (this.running && this.pacer.visible && width > 0 && height > 0) this.paint(0);
 	}
 
 	/** Let the existing amplitude drive only the speaking mouth over the current pose. */
@@ -491,11 +497,16 @@ export class FaceRenderer {
 		const { activeState, transitionElapsed } = this.interpCtx;
 		if (!this.pacer.shouldPaint(dt, size, activeState, transitionElapsed, this.current)) return;
 
+		this.paint(this.pacer.elapsed);
+		this.pacer.painted();
+	};
+
+	private paint(elapsed: number): void {
 		drawFace(
 			this.ctx, this.width, this.height,
 			this.current, this.target, this.geom,
 			this.colorState, this.interpCtx.activeState,
-			this.interpCtx.stateTime, this.style, this.pacer.elapsed,
+			this.interpCtx.stateTime, this.style, elapsed,
 			this.stateColors, this.emotionColors,
 			this.disconnected,
 			this.interpCtx.reducedMotion,
@@ -503,6 +514,5 @@ export class FaceRenderer {
 			this.debugOverlay,
 			this.accessoryPhysics,
 		);
-		this.pacer.painted();
-	};
+	}
 }

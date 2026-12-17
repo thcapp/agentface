@@ -151,7 +151,31 @@ try {
 				}
 				renderer.setArticulation(false);
 			}
+			// A ResizeObserver can clear a canvas after animation callbacks but
+			// before compositing. Read its pixels without advancing another frame.
+			renderer.setState({ state: "speaking", emotion: "happy", amplitude: 0.8 });
+			renderer.setViseme("wide");
+			advance(8);
+			const pose = JSON.stringify(renderer.current);
+			const time = renderer.interpCtx.stateTime;
+			const color = renderer.backgroundColor;
+			const hasInk = () => canvas.getContext("2d")
+				.getImageData(0, 0, canvas.width, canvas.height).data.some((v, i) => i % 4 === 3 && v > 32);
+			for (const [w, h] of [[320, 96], [120, 360], [96, 96]]) {
+				renderer.resize(w, h);
+				check(hasInk(), `Resize blank at ${w}x${h} DPR ${dpr}`);
+				check(renderer.interpCtx.stateTime === time && renderer.backgroundColor === color &&
+					JSON.stringify(renderer.current) === pose, "Resize advanced a live pose");
+			}
+			renderer.setVisible(false);
+			renderer.resize(160, 160);
+			check(!hasInk(), "Resize painted a hidden face");
+			renderer.setVisible(true);
+			advance(1);
+			check(hasInk(), "Resized face did not return on visibility");
 			renderer.stop();
+			renderer.resize(128, 128);
+			check(!hasInk(), "Resize painted a stopped face");
 			canvas.remove();
 
 			// A 144 Hz paint can fall between 120 Hz solver steps. Inspect the
