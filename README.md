@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thcapp/openface/actions/workflows/ci.yml"><img src="https://github.com/thcapp/openface/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/thcapp/agentface/actions/workflows/ci.yml"><img src="https://github.com/thcapp/agentface/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
 </p>
 
@@ -27,22 +27,20 @@ Agentface gives your AI agent a face. Your agent sends a small JSON message sayi
 
 It works with any language that can send an HTTP request, and on any screen that can open a web page.
 
-Agentface was called Open Face, and the code still is: the packages are `@openface/*` and the element is `<open-face>`.
-
 ## Put a face on a page
 
 No install, no account, no server:
 
 ```html
-<script type="module" src="https://agentface.app/open-face.js"></script>
+<script type="module" src="https://agentface.app/agent-face.js"></script>
 
-<open-face face="robot" state="thinking" style="width: 320px; height: 320px"></open-face>
+<agent-face face="robot" state="thinking" style="width: 320px; height: 320px"></agent-face>
 ```
 
 Change its attributes and it animates to the new pose:
 
 ```js
-const face = document.querySelector("open-face");
+const face = document.querySelector("agent-face");
 face.setAttribute("state", "speaking");
 face.setAttribute("emotion", "happy");
 ```
@@ -52,13 +50,13 @@ face.setAttribute("emotion", "happy");
 Run the face server with [Bun](https://bun.sh):
 
 ```bash
-git clone https://github.com/thcapp/openface.git
-cd openface
+git clone https://github.com/thcapp/agentface.git
+cd agentface
 bun install
 bun run dev
 ```
 
-Open <http://localhost:9999>, then send it a message from anywhere:
+Open <http://localhost:9999>, then send it a message from another terminal on the same machine:
 
 ```bash
 curl -X POST http://localhost:9999/api/state \
@@ -69,7 +67,8 @@ curl -X POST http://localhost:9999/api/state \
 Every open viewer updates at once. To show the same live face on your own page, point the element at the server:
 
 ```html
-<open-face server="ws://localhost:9999/ws/viewer"></open-face>
+<script type="module" src="https://agentface.app/agent-face.js"></script>
+<agent-face server="ws://localhost:9999/ws/viewer"></agent-face>
 ```
 
 There are other ways to drive it:
@@ -82,20 +81,21 @@ There are other ways to drive it:
 | **OpenClaw** | [`packages/plugin`](packages/plugin/) follows the agent's turns automatically |
 | **Anything else** | HTTP or WebSocket, described in the [protocol](protocol/v1/spec.md) |
 
-> The server accepts updates from anyone who can reach it unless you set `FACE_API_KEY`. Set it before exposing the server beyond your own machine.
+> The server accepts updates from anyone who can reach it unless you start it with `FACE_API_KEY` set. Set it before making the server reachable from other machines.
 
 ## Use a hosted face
 
-If you'd rather not run a server, sign in at [agentface.app](https://agentface.app/#claim) and claim a name. You get a private key and a public address such as `https://live.agentface.app/alice`. Send updates to it:
+If you'd rather not run a server, sign in at [agentface.app](https://agentface.app/#claim) with GitHub and claim a name. You get an API key for sending updates, and a public address such as `https://live.agentface.app/alice` that anyone can open. Keep the key secret:
 
 ```bash
+export AGENTFACE_API_KEY=...   # the key from your account page
 curl -X POST https://live.agentface.app/alice/api/state \
-  -H "Authorization: Bearer $OPENFACE_API_KEY" \
+  -H "Authorization: Bearer $AGENTFACE_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"state":"speaking","emotion":"happy"}'
 ```
 
-Open the address on any screen. In OBS or another streaming app, add it as a browser source: the face comes with no background, no sound and no captions, and its mouth still moves while it talks. Add `?audio=1`, `?captions=1` or `?bg=face` to change that. The [edge server guide](packages/server-edge/README.md) has every option.
+Open the address on any screen. In OBS or another streaming app, add it as a browser source: the face comes with no background, no sound and no captions, and its mouth still moves while it talks. Add `?audio=1` to play audio you stream to it, `?tts=1` to have the browser read message text aloud, `?captions=1` to show the text, or `?bg=face` for a background. Muting only changes what that screen shows: everything you send is public at that address. The [edge server guide](packages/server-edge/README.md) has every option.
 
 ## 11 states, 13 emotions
 
@@ -108,7 +108,7 @@ States say what the agent is doing. Emotions say how it feels about it. Any pair
 | **States** | `idle` `thinking` `speaking` `listening` `reacting` `puzzled` `alert` `working` `sleeping` `waiting` `loading` |
 | **Emotions** | `neutral` `happy` `sad` `confused` `excited` `concerned` `surprised` `playful` `frustrated` `skeptical` `determined` `embarrassed` `proud` |
 
-Messages can also set intensity, gaze, progress and text, or blend two emotions:
+Messages can also set `intensity`, gaze (`lookAt`), `progress` and `text`, or blend two emotions:
 
 ```json
 { "emotion": "happy", "emotionSecondary": "surprised", "emotionBlend": 0.4 }
@@ -116,15 +116,15 @@ Messages can also set intensity, gaze, progress and text, or blend two emotions:
 
 ## 32 characters
 
-<a href="https://agentface.app/gallery"><img src=".github/cast.png" width="100%" alt="All 32 built-in characters, including a robot, a lobster, a frog, a planet, a mushroom, a coffee cup and a cassette tape"></a>
+<a href="https://agentface.app/gallery"><img src=".github/cast.png" width="100%" alt="All 32 characters, including a robot, a lobster, a frog, a planet, a mushroom, a coffee cup and a cassette tape"></a>
 
-Choose one by name, such as `<open-face face="frog">`. The [Gallery](https://agentface.app/gallery) shows them all live, with voices and sounds to try.
+Choose one by name, such as `<agent-face face="frog">`. The [Gallery](https://agentface.app/gallery) shows them all live, with voices and sounds to try.
 
 A character is a single `.face.json` file holding its artwork, colors, motion and personality, so you can make one without writing code. Start from an existing face in the [Builder](https://agentface.app/builder), or read the [face pack guide](https://agentface.app/docs/face-pack-guide).
 
 ## Speech
 
-- **No setup:** add the `tts` attribute and the browser reads each message aloud while the face talks.
+- **No setup:** add the `tts` attribute and the browser reads the text of incoming messages aloud while the face talks. Some browsers only allow sound after a click on the page.
 - **Your own voice:** send WAV audio to the server and add `audio-enabled`. The mouth follows the sound.
 
 The [element guide](packages/element/README.md) covers both, along with every attribute and event.
@@ -134,7 +134,7 @@ The [element guide](packages/element/README.md) covers both, along with every at
 | Package | What it does |
 |---|---|
 | [`renderer`](packages/renderer/) | Draws and animates faces on a canvas, with no dependencies |
-| [`element`](packages/element/) | The `<open-face>` web component |
+| [`element`](packages/element/) | The `<agent-face>` web component (`<open-face>` also works) |
 | [`server`](packages/server/) | Relays messages and audio to viewers |
 | [`client`](packages/client/) | TypeScript client |
 | [`mcp`](packages/mcp/) | MCP server |
