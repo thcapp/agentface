@@ -1,6 +1,6 @@
 import { getSession, getSessionToken, oauthEnabled } from "./auth-session.js";
 import { validatePack } from "@openface/renderer/pack-resolver";
-import type { GalleryRecord } from "./gallery-index.js";
+import type { GalleryIndexEntry, GalleryRecord } from "./gallery-index.js";
 import { callGallery } from "./rooms.js";
 import { GALLERY_TAGS, checkGalleryRateLimit, randomSuffix, slugify } from "./gallery-utils.js";
 
@@ -105,14 +105,21 @@ export async function handleGallerySubmit(
 	return Response.json({
 		ok: true,
 		id,
-		url: `https://openface.live/gallery#pack=${encodeURIComponent(`gallery:${id}`)}`,
+		url: `https://agentface.app/gallery#pack=${encodeURIComponent(`gallery:${id}`)}`,
 	}, { status: 201, headers: cors });
+}
+
+/** The publisher's account number identifies them to us; it is not shown to everyone. */
+function publicEntry<T extends { authorId?: number }>({ authorId: _authorId, ...entry }: T): Omit<T, "authorId"> {
+	return entry;
 }
 
 /** GET /api/gallery — list all gallery packs (metadata only, no full pack JSON) */
 export async function handleGalleryList(env: GalleryRoutesEnv, cors: Record<string, string>): Promise<Response> {
 	if (!env.FACE_REGISTRY) return Response.json([], { headers: cors });
-	return callGallery(env, { action: "list" }, cors);
+	const res = await callGallery(env, { action: "list" }, cors);
+	if (!res.ok) return res;
+	return Response.json((await res.json() as GalleryIndexEntry[]).map(publicEntry), { headers: cors });
 }
 
 /** GET /api/gallery/:id — get a single gallery pack (full pack JSON) */
@@ -134,7 +141,7 @@ export async function handleGalleryGet(id: string, env: GalleryRoutesEnv, cors: 
 		const counted = await callGallery(env, { action: "count", id });
 		if (counted.ok) raw.downloads = (await counted.json() as { downloads: number }).downloads;
 
-		return Response.json(raw, { headers: cors });
+		return Response.json(publicEntry(raw), { headers: cors });
 	} catch {
 		return Response.json({ error: "Registry unavailable" }, { status: 503, headers: cors });
 	}

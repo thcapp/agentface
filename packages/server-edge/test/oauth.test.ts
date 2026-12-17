@@ -66,9 +66,9 @@ describe("return target allowlist", () => {
 
 	// An open redirect here would hand the session to whoever asked.
 	test("rejects foreign origins", () => {
-		expect(safeReturnTo("https://attacker.invalid/steal")).toBe("https://openface.live");
-		expect(safeReturnTo("javascript:alert(1)")).toBe("https://openface.live");
-		expect(safeReturnTo(null)).toBe("https://openface.live");
+		expect(safeReturnTo("https://attacker.invalid/steal")).toBe("https://agentface.app/account");
+		expect(safeReturnTo("javascript:alert(1)")).toBe("https://agentface.app/account");
+		expect(safeReturnTo(null)).toBe("https://agentface.app/account");
 	});
 });
 

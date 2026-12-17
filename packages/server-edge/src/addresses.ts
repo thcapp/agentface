@@ -38,8 +38,8 @@ export const OFACE: Addresses = {
 	live: "https://oface.io",
 	my: "https://oface.io",
 	trusted: ["https://openface.live", "https://oface.io"],
-	afterLogin: "https://openface.live",
-	claim: "https://openface.live/docs/integration",
+	afterLogin: "https://agentface.app/account",
+	claim: "https://agentface.app/#claim",
 	home: null,
 	cookieSameSite: "None",
 };

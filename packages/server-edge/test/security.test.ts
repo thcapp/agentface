@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fakeCloudflare } from "./fake-cloudflare.js";
+import { PACK, fakeCloudflare } from "./fake-cloudflare.js";
 
 const EVIL = "https://evil.example";
 
@@ -107,4 +107,17 @@ test("a name claimed before account numbers were kept is adopted by its owner's 
 	expect((await cloud.call("PUT", "/alice/api/config", { cookie: cloud.signIn("alice-gh", 1), body: { face: "zen" } })).status).toBe(200);
 	expect(cloud.json("face:alice").githubId).toBe(1);
 	expect((await cloud.call("PUT", "/alice/api/config", { cookie: cloud.signIn("alice-gh", 2), body: { face: "kawaii" } })).status).not.toBe(200);
+});
+
+test("the Gallery never shows a publisher's GitHub account number", async () => {
+	const cloud = fakeCloudflare();
+	const artist = cloud.signIn("artist", 31);
+	const published = await cloud.call("POST", "/api/gallery", { cookie: artist, body: { name: "Mine", tags: ["cute"], pack: PACK } });
+	expect(published.body.url).toStartWith("https://agentface.app/gallery#pack=");
+	const id = published.body.id;
+	for (const path of ["/api/gallery", `/api/gallery/${id}`]) {
+		expect([path, JSON.stringify((await cloud.call("GET", path)).body).includes("authorId")]).toEqual([path, false]);
+	}
+	// It is still used to recognise the author.
+	expect((await cloud.call("GET", "/api/account/gallery", { cookie: cloud.signIn("renamed", 31) })).body).toHaveLength(1);
 });
