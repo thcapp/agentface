@@ -401,20 +401,25 @@
       ]
     },
     "concerned": {
-      "happiness": -0.645,
+      "happiness": -0.51,
       "brows": [
-        0.21,
-        0.28
+        0.35,
+        0.23
       ],
       "lidMult": 1,
       "tilt": 0.033,
-      "slopeL": -0.29,
-      "slopeR": -0.36,
-      "mouthWidth": -0.43,
+      "slopeL": -0.24,
+      "slopeR": -0.34,
+      "mouthWidth": -0.48,
       "mouthMax": 0.5,
-      "mouthRound": -0.11,
+      "mouthRound": 0.32,
       "mouthTeeth": -0.22,
-      "mouthAsym": 0.21
+      "mouthAsym": 0.16,
+      "confusion": 0.34,
+      "eyeScale": [
+        0.06,
+        -0.02
+      ]
     },
     "surprised": {
       "mouthMin": 0.7,
@@ -498,24 +503,26 @@
       "tilt": 0.006
     },
     "embarrassed": {
-      "happiness": -0.05,
+      "happiness": 0.02,
       "brows": [
         -0.09,
         0.23
       ],
-      "tilt": 0.065,
+      "tilt": 0.062,
       "eyeScale": [
-        -0.13,
-        -0.08
+        -0.09,
+        -0.13
       ],
-      "mouthRound": 0.36,
+      "mouthRound": 0.12,
       "mouthWidth": -0.48,
       "mouthAsym": -0.35,
       "lidMult": 0.86,
-      "mouthMin": 0.235,
+      "mouthMin": 0.295,
       "mouthMax": 0.34,
-      "mouthTeeth": 0.08,
-      "confusion": 0.12
+      "mouthTeeth": 0.78,
+      "confusion": 0.19,
+      "slopeL": -0.14,
+      "slopeR": -0.1
     },
     "proud": {
       "happiness": 0.23,

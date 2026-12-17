@@ -160,7 +160,7 @@ export function drawFace(
 		drawBlush(ctx, eye, c, G);
 		const browY = drawBrow(ctx, eye, c, G, target, activeState);
 		if (debugOverlay && browY !== null) drawDebugOverlay(ctx, eye.ex, eye.eyeY, eye.ew, eye.openH, eye.bottomH, browY);
-		if (G.eyelashStyle !== "none" && eye.effectiveLid > 0.08) {
+		if (!eye.ink && G.eyelashStyle !== "none" && eye.effectiveLid > 0.08) {
 			drawEyelash(ctx, G.eyelashStyle, eye.ex, eye.eyeY, eye.ew, eye.openH, side, G.eyeStrokeColor || G.featureColor, unit);
 		}
 	}

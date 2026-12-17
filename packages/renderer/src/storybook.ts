@@ -20,7 +20,7 @@ export function updateStorybook(
 
 	function control(key: string, fallback: number) {
 		const base = typeof pose?.[key] === "number" ? pose[key] : fallback;
-		if (g.lockMouth) return base;
+		if (g.lockMouth) return clamp(base, 0, 1);
 		const a = typeof first?.[key] === "number" ? first[key] : 0;
 		const b = typeof second?.[key] === "number" ? second[key] : 0;
 		return clamp(base + (a + (b - a) * blend) * intensity * g.animRange, 0, 1);
@@ -33,7 +33,7 @@ export function updateStorybook(
 	const base = fillFor("neutral");
 	const filled = fillFor(emotion) * (1 - blend) + fillFor(emotionSecondary) * blend;
 	const fill = state === "sleeping" ? 0 : base + (filled - base) * intensity;
-	const opening = current.amplitude;
+	const opening = clamp(current.amplitude, 0, 1);
 	let round = control("mouthRound", state === "alert" ? 0.85 : 0);
 	let teeth = control("mouthTeeth", 0.22);
 	let purse = 0, tongue = 0;
@@ -84,16 +84,15 @@ export function updateStorybook(
 		}
 	}
 
-	const c = current.storybook ??= { round: 0, teeth: 0, purse: 0, tongue: 0, speech: 0, fill: 0 };
 	const speed = speaking ? 0.49 : 0.22 * g.animSpeed;
 	// Cheeks have more inertia than the lips and teeth. A brief consonant
 	// should not pull the entire grin in and out in a single frame.
 	const cheekSpeed = speaking ? 0.32 : speed;
-	c.round = dlerp(c.round, round, cheekSpeed, dt);
-	c.purse = dlerp(c.purse, purse, cheekSpeed, dt);
-	c.tongue = dlerp(c.tongue, tongue, speed, dt);
-	c.teeth = dlerp(c.teeth, teeth, speed, dt);
-	c.speech = dlerp(c.speech, speaking ? 1 : 0, speed, dt);
-	c.fill = dlerp(c.fill, fill, speed, dt);
+	current.lipRound = dlerp(current.lipRound ?? 0, round, cheekSpeed, dt);
+	current.lipPurse = dlerp(current.lipPurse ?? 0, purse, cheekSpeed, dt);
+	current.lipTongue = dlerp(current.lipTongue ?? 0, tongue, speed, dt);
+	current.lipTeeth = dlerp(current.lipTeeth ?? 0, teeth, speed, dt);
+	current.lipSpeech = dlerp(current.lipSpeech ?? 0, speaking ? 1 : 0, speed, dt);
+	current.lipFill = dlerp(current.lipFill ?? 0, fill, speed, dt);
 	return jaw;
 }

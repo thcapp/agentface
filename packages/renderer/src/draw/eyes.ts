@@ -1,5 +1,6 @@
 import type { CurrentState, FaceGeometry } from "../types.js";
 import { drawEyeShape, getEyeSpecularBounds } from "./eye-shapes.js";
+import { drawInkLashes } from "./eyelashes.js";
 import { drawPupilShape } from "./pupils.js";
 import { clamp } from "./shared.js";
 import { computeSpecularCenter, drawSpecularShape, fitInkMark } from "./speculars.js";
@@ -9,6 +10,7 @@ export interface EyeFrame {
 	/** -1 for the left eye, 1 for the right. */
 	side: number;
 	unit: number;
+	ink: boolean;
 	ex: number;
 	eyeY: number;
 	/** Half-width, and half-height before the lid closes it. */
@@ -59,7 +61,7 @@ export function computeEyeFrame(
 	// Squint amount: compress bottom of eye for Duchenne smile
 	const squishFactor = 1 - c.squint * 0.7;
 	const bottomH = openH * squishFactor;
-	return { side, unit, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH };
+	return { side, unit, ink, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH };
 }
 
 export function inkTravel(g: FaceGeometry, unit = 1): number {
@@ -67,7 +69,7 @@ export function inkTravel(g: FaceGeometry, unit = 1): number {
 }
 
 export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: CurrentState, G: FaceGeometry): void {
-	const { side, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH } = eye;
+	const { side, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH, ink } = eye;
 
 	// Per-eye overrides (heterochromia, mixed styles)
 	const override = side === -1 ? G.eyeLeftOverride : G.eyeRightOverride;
@@ -81,23 +83,31 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 	const eyeFill = G.eyeFillColor || G.featureColor;
 	const eyeStroke = G.eyeStrokeColor || G.featureColor;
 
-	const ink = eyeStyle === "ink";
+	const slope = side < 0 ? c.eyeSlopeL : c.eyeSlopeR;
 	if (ink) {
-		const slope = side < 0 ? c.eyeSlopeL : c.eyeSlopeR;
 		// Keep the highlight, pupil and closing lid in the same local frame.
 		ctx.save();
 		ctx.translate(ex, eyeY);
 		ctx.rotate(-side * slope * 1.04);
 		ctx.translate(-ex, -eyeY);
 	}
-	if (effectiveLid > (ink ? 0.14 : 0.08)) {
+	if (ink || effectiveLid > 0.08) {
 		// Open eye — draw shape then clip pupil/specular layers inside it
 		ctx.save();
 		ctx.beginPath();
-		const slope = side === -1 ? c.eyeSlopeL : c.eyeSlopeR;
-		drawEyeShape(ctx, eyeStyle, ex, eyeY, ew, openH, bottomH, slope, side);
+		const closing = ink ? clamp(1 - effectiveLid / 0.25, 0, 1) : 0;
+		// A wink lifts the lid; sleeping lets both lids hang softly.
+		const bend = clamp(1 - c.squint * 3 - (side < 0 ? c.winkL : c.winkR) * 2, -1, 1);
+		const bow = Math.min(ew, eh * 0.5) * bend * 0.55 * closing;
+		drawEyeShape(ctx, eyeStyle, ex, eyeY, ew, openH, bottomH, slope, side, bow, closing);
 		ctx.fillStyle = eyeFill;
 		ctx.fill();
+		if (closing > 0) {
+			ctx.lineJoin = "round";
+			ctx.lineWidth = ew * 0.29 * G.inkScale * closing;
+			ctx.strokeStyle = eyeStroke;
+			ctx.stroke();
+		}
 		// Hardware clip — pupil/specular pixels cannot render outside the eye path
 		ctx.clip();
 
@@ -173,20 +183,8 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 			}
 		}
 		ctx.restore();
-	} else if (ink) {
-		// A wink lifts the upper lid; sleeping lets both lids hang softly.
-		const bend = clamp(1 - c.squint * 3 - (side < 0 ? c.winkL : c.winkR) * 2, -1, 1);
-		const bow = Math.min(ew, eh * 0.5) * bend * 0.55;
-		ctx.beginPath();
-		ctx.moveTo(ex - ew, eyeY - bow * 0.36);
-		ctx.quadraticCurveTo(ex, eyeY + bow, ex + ew, eyeY - bow * 0.36);
-		ctx.lineCap = "round";
-		ctx.lineWidth = ew * 0.29 * G.inkScale;
-		ctx.strokeStyle = eyeStroke;
-		ctx.stroke();
 	} else {
 		// Closed eye (line) — tilt endpoints to match slope
-		const slope = side === -1 ? c.eyeSlopeL : c.eyeSlopeR;
 		const slopeAmt = slope * eh * 0.4;
 		ctx.beginPath();
 		ctx.moveTo(ex - ew, eyeY + slopeAmt * side);
@@ -196,7 +194,12 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 		ctx.strokeStyle = eyeStroke;
 		ctx.stroke();
 	}
-	if (ink) ctx.restore();
+	if (ink) {
+		if (G.eyelashStyle !== "none" && effectiveLid > 0.25) {
+			drawInkLashes(ctx, G.eyelashStyle, eye, slope, eyeStroke);
+		}
+		ctx.restore();
+	}
 }
 
 export function drawBlush(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: CurrentState, G: FaceGeometry): void {

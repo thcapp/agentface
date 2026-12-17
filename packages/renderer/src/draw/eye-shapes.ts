@@ -110,6 +110,7 @@ export function drawEyeShape(
 	ex: number, eyeY: number,
 	ew: number, openH: number, bottomH: number,
 	slope = 0, slopeDir = 1,
+	closingBow = 0, closing = 0,
 ): void {
 	// Slope offsets for inner/outer top corners
 	const slopeAmt = slope * openH * 0.4;
@@ -132,8 +133,12 @@ export function drawEyeShape(
 			}
 			break;
 		case "ink": {
-			const { seam: rise, top, bottom: lower } = inkContour(openH, bottomH, slope);
-			const lid = -top;
+			// Below the last visible glint, both arcs converge on the same
+			// curved lash line. A growing stroke replaces the lost aperture.
+			const { seam, top, bottom } = inkContour(openH, bottomH, slope);
+			const rise = seam * (1 - closing) - closingBow * 0.36;
+			const lid = -top * (1 - closing) - closingBow * 0.32;
+			const lower = bottom * (1 - closing) + closingBow * 0.32;
 			const k = 0.55228475;
 			ctx.moveTo(ex - ew, eyeY + rise);
 			ctx.bezierCurveTo(ex - ew, eyeY + rise - (lid + rise) * k, ex - ew * k, eyeY - lid, ex, eyeY - lid);

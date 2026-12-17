@@ -80,14 +80,12 @@ export interface CurrentState {
 	mouthWidth: number;
 	mouthAsymmetry: number;
 	/** Continuous Storybook controls: pursed lips, visible teeth and spoken emphasis. */
-	storybook?: {
-		round: number;
-		teeth: number;
-		purse: number;
-		tongue: number;
-		speech: number;
-		fill: number;
-	};
+	lipRound?: number;
+	lipTeeth?: number;
+	lipPurse?: number;
+	lipTongue?: number;
+	lipSpeech?: number;
+	lipFill?: number;
 	/** Eye slope — tilts top bezier control points. Positive = inner up (angry), negative = inner down (sad). */
 	eyeSlopeL: number;
 	eyeSlopeR: number;

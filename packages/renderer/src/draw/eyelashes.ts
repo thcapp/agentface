@@ -1,4 +1,48 @@
 import type { EyelashStyle } from "../types.js";
+import { inkContour } from "./eye-shapes.js";
+import type { EyeFrame } from "./eyes.js";
+
+/** Follow the contour in the same rotated space as the ink eye. */
+export function drawInkLashes(
+	ctx: CanvasRenderingContext2D,
+	style: EyelashStyle,
+	eye: EyeFrame,
+	slope: number,
+	color: string,
+) {
+	const { side, ew, openH, bottomH, ex, eyeY, unit } = eye;
+	const { top, bottom, seam } = inkContour(openH, bottomH, slope);
+	const edge = (u: number, pole: number) => seam + (pole - seam) * Math.sqrt(1 - u * u);
+	ctx.translate(ex, eyeY);
+	ctx.globalAlpha *= Math.min(1, (eye.effectiveLid - 0.25) * 5);
+	ctx.strokeStyle = color;
+	ctx.lineCap = "round";
+	ctx.lineJoin = "round";
+	if (style === "simple" || style === "spider") {
+		ctx.lineWidth = unit * (style === "simple" ? 0.004 : 0.003);
+		ctx.beginPath();
+		for (let i = style === "simple" ? 2 : -2; i <= 2; i++) {
+			const u = i * 0.4 * side;
+			const y = edge(u, top);
+			ctx.moveTo(ew * u, y);
+			ctx.lineTo(ew * u * 1.34, y - openH * (style === "simple" ? 0.29 : 0.44));
+		}
+		ctx.stroke();
+		return;
+	}
+	function arc(pole: number, span: number, weight: number) {
+		const y = edge(span, pole);
+		const x = ew * span * side;
+		ctx.lineWidth = unit * weight;
+		ctx.beginPath();
+		ctx.moveTo(-x, y);
+		ctx.quadraticCurveTo(0, 2 * pole - y, x, y);
+		if (style === "wing") ctx.lineTo(ew * side * 1.33, y - openH * 0.21);
+		ctx.stroke();
+	}
+	if (style !== "bottom") arc(top, 0.84, style === "thick" ? 0.008 : 0.006);
+	if (style === "full" || style === "bottom") arc(bottom, 0.64, 0.003);
+}
 
 export function drawEyelash(
 	ctx: CanvasRenderingContext2D,

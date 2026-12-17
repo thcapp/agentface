@@ -115,7 +115,7 @@ export function renderFaceStill(canvas: HTMLCanvasElement, definition: FaceDefin
 		geom.eyeSpacing = Math.min(geom.eyeSpacing, 0.177);
 		geom.eyeW *= 1.26;
 		geom.eyeH *= 1.22;
-		geom.inkScale = 2.22;
+		geom.inkScale = 1.93;
 	}
 	const { current, ctx: pose } = settle(target, geom);
 

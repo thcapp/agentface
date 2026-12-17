@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { computeSceneFrame, computeSpecularCenter, resolveBrowRenderer, resolveFaceColor, resolveMouthRenderer } from "../src/draw.js";
 import { createDefaultGeometry } from "../src/face-loader.js";
+import { createTargetState } from "../src/interpolation.js";
 
 describe("computeSceneFrame", () => {
 	test("keeps fullscreen packs at base scale when no bounded layers exist", () => {
@@ -116,6 +117,31 @@ describe("computeSpecularCenter", () => {
 });
 
 describe("resolveFaceColor", () => {
+	test("compound expressions mix palette and procedural colors, without overriding an explicit color", () => {
+		const t = createTargetState();
+		const color = () => resolveFaceColor(t, { idle: "#202020" }, { happy: "#f0d090", sad: "#102070" }, 1);
+		t.emotion = "happy";
+		t.emotionSecondary = "sad";
+		const primary = color();
+		expect(primary).toBe("#f0d090");
+		t.emotionBlend = 0.5;
+		expect(color()).toBe("#807880");
+		t.emotionBlend = 1;
+		expect(color()).toBe("#102070");
+		t.emotionSecondary = "excited";
+		const procedural = color();
+		t.emotion = "excited";
+		t.emotionBlend = 0;
+		expect(color()).toBe(procedural);
+		t.emotion = "neutral";
+		t.emotionBlend = 1;
+		expect(color()).toBe(procedural);
+		t.intensity = 0;
+		expect(color()).toBe("#202020");
+		t.color = "#ffff00";
+		expect(color()).toBe("#ffff00");
+	});
+
 	test("blends state and emotion palette colors by intensity and blend factor", () => {
 		const color = resolveFaceColor(
 			{

@@ -49,23 +49,25 @@ export function drawExpressiveMouth(
 // The corners and the speaking aperture are independent. Both meet the
 // same cheek curve, so a speaker can keep smiling even on a narrow vowel.
 function drawSmile(ctx: Context, c: CurrentState, width: number, line: boolean, penScale: number, room: number) {
-	const { round, speech, teeth, fill, tongue, purse } =
-		c.storybook ?? { round: 0, speech: 0, teeth: 0.23, fill: line ? 0 : 1, tongue: 0, purse: 0 };
+	const {
+		lipRound: round = 0, lipSpeech: speech = 0, lipTeeth: teeth = 0.23,
+		lipFill: fill = line ? 0 : 1, lipPurse: purse = 0, lipTongue: tongue = 0,
+	} = c;
 	if (width <= 0) return;
 	const jaw = clamp(c.mouthOpen, 0, 1) * fill;
-	const ink = Math.min(0.014, width * 0.065) * penScale;
+	const ink = Math.min(0.0175, width * 0.076) * penScale;
 	const scale = Math.min(1, width / 0.29);
-	const r = width * (1 - round * 0.77 + purse * 0.225 - 0.045 * speech * jaw);
+	const r = width * (1 - round * 0.77 - 0.014 * purse - 0.045 * speech * jaw);
 	const gap = jaw * scale * (0.244 + round * 0.068);
 	const span = 0.58 + jaw * 0.24 - speech * 0.065 - tongue * 0.105;
 	const pucker = clamp((round - 0.52) / 0.34, 0, 1);
 	const spanRound = 1 - (1 - span) * (1 - round) * (1 - pucker * pucker * (3 - 2 * pucker));
-	const k = spanRound * (1 - 0.74 * purse);
+	const k = spanRound * (1 - 0.057 * purse);
 	const a = r * k;
 	// A compressed, uncertain mouth pulls toward the higher cheek.
 	ctx.translate(c.mouthAsymmetry * round * (1 - speech) * width * 1.58, 0);
 	const smile = clamp(0.39 + c.happiness * 0.89 - c.confusion * 0.37, -0.43, 0.56);
-	let lift = r * smile * (1 - 0.98 * round + 0.18 * purse) * (1 - 0.12 * jaw);
+	let lift = r * smile * (1 - 0.98 * round + 0.09 * purse) * (1 - 0.12 * jaw);
 	let wave = r * c.confusion * 0.43 * (1 - round);
 	let skew = r * c.mouthAsymmetry * 0.33 * (1 - round);
 	if (room < Infinity) {
@@ -81,7 +83,7 @@ function drawSmile(ctx: Context, c: CurrentState, width: number, line: boolean, 
 
 	const curve = (u: number) => mid - lift * u * u + wave * (u * u * u - u) - skew * u;
 	const slope = (u: number) => -2 * lift * u + wave * (3 * u * u - 1) - skew;
-	const top = mid - gap * (0.37 - smile * 0.24 * (1 - round));
+	const top = mid - gap * (0.37 - smile * 0.42 * (1 - round));
 	const bottom = top + gap;
 	const edgeL = curve(-k);
 	const edgeR = curve(k);
@@ -91,13 +93,13 @@ function drawSmile(ctx: Context, c: CurrentState, width: number, line: boolean, 
 	const t = k / 3;
 	const opening = clamp(jaw * 4, 0, 1);
 	const oval = (round * 0.44 + round * round * 0.56) * opening;
-	const innerX = a * (1 / 3 + opening * 0.15 + oval * 0.07);
-	const outerX = a * (2 / 3 + oval / 3);
+	const innerX = a * (1 / 3 + opening * 0.19 + oval * 0.03);
+	const outerX = a * (2 / 3 + opening * 0.062 + oval * (1 / 3 - 0.062));
 	const centerTangent = t * slope(0) * (1 - oval);
 	const leftTangent = t * slope(-k) * (1 - oval);
 	const rightTangent = t * slope(k) * (1 - oval);
-	const upper = gap * (0.073 + oval * 0.165);
-	const lower = gap * (0.146 + oval * 0.207);
+	const upper = gap * (0.05 + oval * 0.188);
+	const lower = gap * (0.235 + oval * 0.118);
 	function roof(path: Path2D) {
 		path.moveTo(-a, edgeL);
 		path.bezierCurveTo(-outerX, edgeL + leftTangent - upper, -innerX, top - centerTangent, 0, top);
@@ -119,7 +121,11 @@ function drawSmile(ctx: Context, c: CurrentState, width: number, line: boolean, 
 		ctx.fillStyle = interior;
 		ctx.fill(lips);
 
-		if (gap > ink * 1.5 && teeth < 0.92) {
+		// A toothy grin parts into a laugh as the jaw drops. The teeth
+		// stay attached to the upper lip, not stretched across the gap.
+		const release = clamp((jaw - 0.47) / 0.24, 0, 1);
+		const bite = Math.min(teeth, 1 - 0.76 * release ** 2 * (3 - 2 * release));
+		if (gap > ink * 1.5 && bite < 0.92) {
 			// The tongue rises behind the lower lip; two lobes meet at the notch.
 			const h = gap * (0.33 + jaw * 0.085 - round * 0.26 + 0.46 * tongue);
 			const w = a * (0.77 - tongue * 0.18);
@@ -136,12 +142,12 @@ function drawSmile(ctx: Context, c: CurrentState, width: number, line: boolean, 
 			ctx.fillStyle = tint;
 			ctx.fill();
 		}
-		if (teeth > 0.02) {
+		if (bite > 0.02) {
 			const enamel = new Path2D();
 			roof(enamel);
 			enamel.lineTo(a, -1);
 			enamel.lineTo(-a, -1);
-			ctx.translate(0, gap * teeth * (1 - round * 0.9));
+			ctx.translate(0, gap * bite * (1 - round * 0.9));
 			ctx.fillStyle = "#fff9e9";
 			ctx.fill(enamel);
 		}
@@ -149,19 +155,9 @@ function drawSmile(ctx: Context, c: CurrentState, width: number, line: boolean, 
 	}
 	ctx.stroke(lips);
 
-	if (purse > 0.45) {
-		const arc = Math.min(0.034, width * 0.11) * (purse - 0.45) / 0.55;
-		const y = bottom + 1.8 * ink;
-		ctx.beginPath();
-		ctx.moveTo(-arc, y);
-		ctx.quadraticCurveTo(0, y + arc * 0.57, arc, y);
-		ctx.lineWidth = ink * 0.68;
-		ctx.stroke();
-		ctx.lineWidth = ink;
-	}
 	const tail = (1 - k) / 3;
 	if (tail <= 0) return;
-	const dimple = clamp(smile * 5.6, 0, 1) * (1 - round) * (1 - pucker);
+	const dimple = clamp((smile - 0.055) * 4.2, 0, 1) * (1 - round) * (1 - pucker);
 	for (const side of [-1, 1]) {
 		const y = curve(side);
 		const x = side * r;
@@ -173,11 +169,13 @@ function drawSmile(ctx: Context, c: CurrentState, width: number, line: boolean, 
 		);
 		ctx.stroke(path);
 		if (dimple > 0.02) {
-			const s = side * dimple * Math.min(width * 0.1, 0.032);
+			// The midpoint of this rounded crease sits on the end of the grin.
+			const w = Math.min(width * 0.1, 0.037) * dimple;
+			const s = side * w;
 			ctx.beginPath();
-			ctx.moveTo(x - s, y - 0.4 * Math.abs(s));
-			ctx.quadraticCurveTo(x + s * 0.23, y - Math.abs(s) * 0.11, x + s * 0.72, y + Math.abs(s) * 0.82);
-			ctx.lineWidth = ink * 0.77;
+			ctx.moveTo(x - s, y - 0.23 * w);
+			ctx.quadraticCurveTo(x + s * 0.18, y - 0.31 * w, x + 0.64 * s, y + 0.85 * w);
+			ctx.lineWidth = ink * 0.83 * Math.min(1, dimple * 1.75);
 			ctx.stroke();
 			ctx.lineWidth = ink;
 		}

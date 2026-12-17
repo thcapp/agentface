@@ -24,11 +24,7 @@ export function shiftHexColor(r: number, g: number, b: number, delta: number): s
 	);
 }
 
-/**
- * Resolve face color by procedurally adjusting the theme's state color.
- * Emotions shift the theme's OWN color lighter/darker/warmer/cooler —
- * no foreign emotion colors injected. Theme identity stays intact.
- */
+/** Resolve each feeling against the same state before blending the two poses. */
 export function resolveFaceColor(
 	target: TargetState,
 	stateColors: Record<string, string>,
@@ -37,26 +33,35 @@ export function resolveFaceColor(
 ): string {
 	if (target.color) return target.color;
 	const stateColor = stateColors[target.state] || stateColors.idle || "#4FC3F7";
-	if (target.emotion === "neutral" || target.intensity < 0.01) return stateColor;
+	const { emotion, emotionSecondary, emotionBlend, intensity } = target;
+	if (intensity < 0.01) return stateColor;
+	const first = feelingColor(stateColor, emotion, intensity, emotionColors, emotionColorBlend);
+	if (emotionSecondary === "neutral" || !emotionBlend || emotionSecondary === emotion) return first;
+	const second = feelingColor(stateColor, emotionSecondary, intensity, emotionColors, emotionColorBlend);
+	if (emotionBlend >= 1) return second;
+	return mixColor(first, second, emotionBlend);
+}
 
-	const emotionColor = emotionColors[target.emotion];
-	if (emotionColor) {
-		const [sr, sg, sb] = hexToRGB(stateColor);
-		const [er, eg, eb] = hexToRGB(emotionColor);
-		const t = clamp(emotionColorBlend * target.intensity, 0, 1);
-		return rgbToHex(
-			sr + (er - sr) * t,
-			sg + (eg - sg) * t,
-			sb + (eb - sb) * t,
-		);
-	}
+function mixColor(a: string, b: string, t: number): string {
+	const [ar, ag, ab] = hexToRGB(a);
+	const [br, bg, bb] = hexToRGB(b);
+	return rgbToHex(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t);
+}
 
+function feelingColor(
+	stateColor: string,
+	emotion: TargetState["emotion"],
+	i: number,
+	emotionColors: Record<string, string | null>,
+	emotionColorBlend: number,
+): string {
+	if (emotion === "neutral") return stateColor;
+	const emotionColor = emotionColors[emotion];
+	if (emotionColor) return mixColor(stateColor, emotionColor, clamp(emotionColorBlend * i, 0, 1));
+
+	// Without a supplied palette entry, shift the state's own color.
 	let [r, g, b] = hexToRGB(stateColor);
-	const i = target.intensity;
-
-	// Procedural emotion shifts — adjust the theme's own color
-	// Doubled from original values — previous shifts were imperceptible
-	switch (target.emotion) {
+	switch (emotion) {
 		case "happy":
 		case "proud":
 			r = Math.min(255, r + 50 * i); g = Math.min(255, g + 40 * i); b = Math.min(255, b + 15 * i);
