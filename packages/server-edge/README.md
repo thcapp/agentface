@@ -19,6 +19,20 @@ wr deploy
 - **Stored data** (`face-record.ts`, `gallery-index.ts`): each username's Durable Object is the only writer of its claim, key and settings; one further object owns the gallery listing
 - **KV Registry** (`FACE_REGISTRY`): a copy of each claim for viewers, auth and account lists, plus published faces and sessions
 
+### Addresses
+
+`addresses.ts` decides what each hostname may do. One worker and one set of rooms serve them all.
+
+| Address | For | Serves |
+|---|---|---|
+| `live.agentface.app/alice` | anyone, OBS, other screens, agents | the face, its sockets, key-protected updates |
+| `my.agentface.app` | the signed-in owner | sign-in, names, keys, settings, gallery submissions |
+| `oface.io` | existing links | both, as before |
+
+The session cookie is set on `my` alone, so a page showing a face never receives it. `my.agentface.app/alice` redirects to the live face. A local server acts like `oface.io` under its own address.
+
+The agentface.app hostnames are not in `wrangler.toml` yet: adding them there makes the next deploy create DNS records. Signing in there also needs a GitHub OAuth app whose callback is `https://my.agentface.app/auth/callback`.
+
 ### Username Routing
 
 Every request with a username in the path routes to that face's Durable Object:

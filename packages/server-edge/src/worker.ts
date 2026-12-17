@@ -4,6 +4,7 @@
  * Serves static assets for non-API/non-WS requests.
  */
 
+import { addressesFor, isTrustedOrigin, type Addresses } from "./addresses.js";
 import { getSession, getSessionToken, isAdmin } from "./auth-session.js";
 import { isReservedPathSegment } from "./username-policy.js";
 import { handleAuthCallback, handleAuthLogin, handleAuthLogout, handleAuthMe } from "./auth-routes.js";
@@ -36,21 +37,14 @@ export { FaceRoom } from "./durable-object.js";
 interface Env {
 	FACE_ROOM: DurableObjectNamespace;
 	FACE_REGISTRY?: KVNamespace;
+	/** The bundled pages and scripts. */
+	ASSETS?: Fetcher;
 	FACE_API_KEY: string;
 	OPENCLAW_GATEWAY_URL: string;
 	OPENCLAW_GATEWAY_TOKEN: string;
 	OPENCLAW_SESSION_KEY: string;
 	GITHUB_CLIENT_ID: string;
 	GITHUB_CLIENT_SECRET: string;
-}
-
-/**
- * Local dev origins allowed to send credentials: localhost or 127.0.0.1, optional port.
- * Anchored deliberately — `origin.startsWith("http://localhost")` also matches
- * registrable domains such as http://localhost.attacker.example.
- */
-function isLocalDevOrigin(origin: string): boolean {
-	return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 
 /**
@@ -91,11 +85,10 @@ function routeNeedsAuth(route: string, method: string): boolean {
 	}
 }
 
-/** Build CORS headers — supports credentials for openface.live cross-origin auth */
-function corsHeaders(request?: Request): Record<string, string> {
-	const origin = request?.headers.get("Origin") || "";
-	// Allow credentials from openface.live and localhost dev
-	const allowed = origin === "https://openface.live" || isLocalDevOrigin(origin);
+/** Anyone may read a face. Only our own pages may act for a signed-in visitor. */
+function corsHeaders(request: Request, addresses: Addresses): Record<string, string> {
+	const origin = request.headers.get("Origin") || "";
+	const allowed = isTrustedOrigin(addresses, origin);
 	return {
 		"Access-Control-Allow-Origin": allowed ? origin : "*",
 		"Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
@@ -107,7 +100,8 @@ function corsHeaders(request?: Request): Record<string, string> {
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
-		const cors = corsHeaders(request);
+		const addresses = addressesFor(url);
+		const cors = corsHeaders(request, addresses);
 
 		if (request.method === "OPTIONS") {
 			return new Response(null, { status: 204, headers: cors });
@@ -118,23 +112,33 @@ export default {
 			return Response.json({ ok: true, service: "openface-edge" }, { headers: cors });
 		}
 
+		// ── Pages that depend on the address ──
+		// wrangler.toml sends these here before the static files.
+		if (url.pathname === "/" && addresses.home) {
+			return new Response(null, { status: 302, headers: { Location: addresses.home } });
+		}
+		// A face's public address has no sign-in, accounts, names or settings.
+		if (addresses.role === "live" && /^\/(auth|api|dashboard(\.html)?)(\/|$)/.test(url.pathname)) {
+			return Response.json({ error: "Not found" }, { status: 404, headers: cors });
+		}
+
 		// ── GitHub OAuth endpoints ──
 		if (url.pathname === "/auth/login" && request.method === "GET") {
-			return handleAuthLogin(request, env);
+			return handleAuthLogin(request, env, addresses);
 		}
 		if (url.pathname === "/auth/callback" && request.method === "GET") {
-			return handleAuthCallback(request, url, env);
+			return handleAuthCallback(request, url, env, addresses);
 		}
 		if (url.pathname === "/auth/me" && request.method === "GET") {
 			return handleAuthMe(request, env, cors);
 		}
 		if (url.pathname === "/auth/logout" && request.method === "POST") {
-			return handleAuthLogout(request, env, cors);
+			return handleAuthLogout(request, env, cors, addresses);
 		}
 
 		// ── Claim API (Phase 3 — requires KV) ──
 		if (url.pathname === "/api/claim" && request.method === "POST") {
-			return handleClaim(request, env, cors);
+			return handleClaim(request, env, cors, addresses);
 		}
 		if (url.pathname.startsWith("/api/check/")) {
 			const username = url.pathname.slice("/api/check/".length).toLowerCase();
@@ -218,8 +222,7 @@ export default {
 
 		// Root or reserved path → let static assets handle it
 		if (!firstSegment || isReservedPathSegment(firstSegment) || firstSegment.includes(".")) {
-			// Fall through to static assets (Cloudflare handles [assets])
-			return fetch(request);
+			return env.ASSETS ? env.ASSETS.fetch(request) : fetch(request);
 		}
 
 		const username = firstSegment;
@@ -228,7 +231,7 @@ export default {
 		// ── Reject unknown sub-paths before they reach the Durable Object ──
 		// An unrecognised route must 404 at the gate; letting it through is what
 		// allowed a looser downstream matcher to serve it without auth.
-		if (!FACE_ROUTES.has(rest)) {
+		if (!FACE_ROUTES.has(rest) || (addresses.role === "live" && rest === "/dashboard")) {
 			return Response.json({ error: "Not found" }, { status: 404, headers: cors });
 		}
 
@@ -237,7 +240,7 @@ export default {
 			let authorized = await checkFaceAuth(request, url, username, env);
 			// Configuration is the one route a signed-in owner may reach with their
 			// session instead of the face key. Everything else stays key-only.
-			if (!authorized && rest === "/api/config" && request.method === "PUT") {
+			if (!authorized && addresses.role !== "live" && rest === "/api/config" && request.method === "PUT") {
 				authorized = await isFaceOwner(request, username, env);
 			}
 			if (!authorized) {
@@ -255,10 +258,13 @@ export default {
 
 		// ── Serve viewer/dashboard for GET on face root or /dashboard ──
 		if (request.method === "GET" && (rest === "/" || rest === "")) {
-			return serveFaceViewer(username, env, cors);
+			if (addresses.role === "my") {
+				return new Response(null, { status: 302, headers: { Location: `${addresses.live}/${username}${url.search}` } });
+			}
+			return serveFaceViewer(username, env, cors, addresses);
 		}
 		if (request.method === "GET" && rest === "/dashboard") {
-			return serveFaceDashboard(username);
+			return serveFaceDashboard(username, addresses);
 		}
 
 		// ── Route to Durable Object ──

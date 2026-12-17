@@ -1,3 +1,5 @@
+import { type Addresses, OFACE } from "./addresses.js";
+
 export interface SessionData {
 	githubUser: string;
 	githubAvatar: string;
@@ -42,10 +44,6 @@ export async function getSession(token: string, env: { FACE_REGISTRY?: KVNamespa
 export const OAUTH_STATE_TTL_SECONDS = 600;
 const SESSION_TTL_SECONDS = 604800;
 
-/** Origins we will hand a session back to after login. */
-const ALLOWED_RETURN_ORIGINS = new Set(["https://openface.live", "https://oface.io"]);
-export const DEFAULT_RETURN_TO = "https://openface.live";
-
 export interface OAuthStateData {
 	/** PKCE code verifier, kept server-side and never shown to the browser. */
 	verifier: string;
@@ -55,12 +53,12 @@ export interface OAuthStateData {
 }
 
 /** Only redirect to origins we control — an open redirect here would leak the session. */
-export function safeReturnTo(raw: string | null | undefined): string {
-	if (!raw) return DEFAULT_RETURN_TO;
+export function safeReturnTo(raw: string | null | undefined, { trusted, afterLogin }: Pick<Addresses, "trusted" | "afterLogin"> = OFACE): string {
+	if (!raw) return afterLogin;
 	try {
-		return ALLOWED_RETURN_ORIGINS.has(new URL(raw).origin) ? raw : DEFAULT_RETURN_TO;
+		return trusted.includes(new URL(raw).origin) ? raw : afterLogin;
 	} catch {
-		return DEFAULT_RETURN_TO;
+		return afterLogin;
 	}
 }
 
@@ -100,14 +98,14 @@ export function clearOAuthStateCookie(): string {
 	return "oface_oauth=; Path=/auth; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
 }
 
-// SameSite=None is required — openface.live calls oface.io cross-site with
-// credentials. HttpOnly is safe because no page script reads this value.
-export function buildSessionCookie(token: string): string {
-	return `oface_session=${token}; Path=/; Max-Age=${SESSION_TTL_SECONDS}; HttpOnly; Secure; SameSite=None`;
+// SameSite=None is required for oface.io, which openface.live calls cross-site
+// with credentials. agentface.app and its subdomains are one site. HttpOnly is safe because no page script reads this value.
+export function buildSessionCookie(token: string, sameSite: Addresses["cookieSameSite"] = "None"): string {
+	return `oface_session=${token}; Path=/; Max-Age=${SESSION_TTL_SECONDS}; HttpOnly; Secure; SameSite=${sameSite}`;
 }
 
-export function clearSessionCookie(): string {
-	return "oface_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None";
+export function clearSessionCookie(sameSite: Addresses["cookieSameSite"] = "None"): string {
+	return `oface_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=${sameSite}`;
 }
 
 export async function putOAuthState(

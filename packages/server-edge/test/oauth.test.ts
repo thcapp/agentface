@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { OFACE } from "../src/addresses.js";
 import { handleAuthCallback, handleAuthLogin } from "../src/auth-routes.js";
 import {
 	buildOAuthStateCookie,
@@ -101,6 +102,7 @@ describe("login", () => {
 			new Request("https://oface.io/auth/login"),
 			// biome-ignore lint/suspicious/noExplicitAny: test env double
 			env(kv) as any,
+			OFACE,
 		);
 		expect(res.status).toBe(302);
 
@@ -122,6 +124,7 @@ describe("login", () => {
 			new Request("https://oface.io/auth/login?returnTo=https://openface.live/builder"),
 			// biome-ignore lint/suspicious/noExplicitAny: test env double
 			env(kv) as any,
+			OFACE,
 		);
 		const state = new URL(res.headers.get("Location") as string).searchParams.get("state") as string;
 		const stored = JSON.parse(kv._kv.get(`oauthstate:${state}`) as string);
@@ -139,7 +142,7 @@ describe("callback state validation", () => {
 			headers: opts.cookie ? { Cookie: opts.cookie } : {},
 		});
 		// biome-ignore lint/suspicious/noExplicitAny: test env double
-		return handleAuthCallback(req, url, env(opts.kv) as any);
+		return handleAuthCallback(req, url, env(opts.kv) as any, OFACE);
 	};
 
 	// The property that matters: an unsolicited callback must never spend a code.

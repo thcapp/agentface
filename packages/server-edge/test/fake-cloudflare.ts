@@ -114,14 +114,14 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 			open(name).agents.push(socket);
 			return socket;
 		},
-		async call(method: string, path: string, { cookie, key, body }: { cookie?: string; key?: string; body?: unknown } = {}) {
-			const res = await worker.fetch(new Request(`https://oface.io${path}`, {
+		async call(method: string, path: string, { cookie, key, body, host = "oface.io", origin }: { cookie?: string; key?: string; body?: unknown; host?: string; origin?: string } = {}) {
+			const res = await worker.fetch(new Request(`https://${host}${path}`, {
 				method,
-				headers: { "Content-Type": "application/json", ...(cookie && { Cookie: cookie }), ...(key && { Authorization: `Bearer ${key}` }) },
+				headers: { "Content-Type": "application/json", ...(cookie && { Cookie: cookie }), ...(key && { Authorization: `Bearer ${key}` }), ...(origin && { Origin: origin }) },
 				...(body !== undefined && { body: JSON.stringify(body) }),
 			}), env as never);
 			const type = res.headers.get("content-type") ?? "";
-			return { status: res.status, body: type.includes("json") ? await res.json() as any : await res.text() as any };
+			return { status: res.status, headers: res.headers, body: type.includes("json") ? await res.json() as any : await res.text() as any };
 		},
 	};
 }

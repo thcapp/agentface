@@ -11,6 +11,8 @@ export interface ViewerOptions {
 	outfit?: string;
 	/** A resolved definition to load directly, for gallery or snapshot appearances. */
 	pack?: unknown;
+	/** Shown on a live address, where the page is laid over something else. */
+	overlay?: boolean;
 	/** Shown when the configured appearance could not be loaded. */
 	notice?: string;
 }
@@ -23,10 +25,9 @@ function embedJson(value: unknown): string {
 	return JSON.stringify(value).replace(/</g, "\\u003c");
 }
 
-export function renderViewerHtml(username: string, facePack: string, host: string, opts: ViewerOptions = {}): string {
+export function renderViewerHtml(username: string, facePack: string, socketUrl: string, opts: ViewerOptions = {}): string {
 	const safeUsername = escapeHtml(username);
 	const safeFacePack = escapeHtml(facePack);
-	const safeHost = escapeHtml(host);
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -44,7 +45,7 @@ export function renderViewerHtml(username: string, facePack: string, host: strin
 <body>
 <open-face
   id="face"
-  server="wss://${safeHost}/${safeUsername}/ws/viewer"
+  server="${escapeHtml(socketUrl)}"
   face="${safeFacePack}"${opts.outfit ? ` outfit="${escapeHtml(opts.outfit)}"` : ""}
   state="idle"
   emotion="neutral"
@@ -90,7 +91,7 @@ ${opts.notice ? `<div id="face-notice" role="status">${escapeHtml(opts.notice)}<
 </html>`;
 }
 
-export function renderUnclaimedHtml(username: string): string {
+export function renderUnclaimedHtml(username: string, where: { address: string; claimUrl: string }): string {
 	const safeUsername = escapeHtml(username);
 	return `<!DOCTYPE html>
 <html lang="en">
@@ -119,8 +120,8 @@ export function renderUnclaimedHtml(username: string): string {
   </div>
   <h1><span>${safeUsername}</span> is available</h1>
   <p>This face hasn't been claimed yet. Make it yours.</p>
-  <a class="btn" href="https://openface.live/docs/integration">Claim this face</a>
-  <div class="url">oface.io/${safeUsername}</div>
+  <a class="btn" href="${escapeHtml(where.claimUrl)}">Claim this face</a>
+  <div class="url">${escapeHtml(where.address)}</div>
 </div>
 <script type="module" src="/open-face.js"></script>
 </body>

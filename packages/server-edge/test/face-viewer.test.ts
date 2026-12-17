@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { OFACE } from "../src/addresses.js";
 import { serveFaceViewer } from "../src/face-routes.js";
 
 const validPack = {
@@ -22,7 +23,7 @@ function envWith(seed: Record<string, unknown>) {
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: test env double
-const serve = (username: string, env: any) => serveFaceViewer(username, env, {});
+const serve = (username: string, env: any) => serveFaceViewer(username, env, {}, OFACE);
 
 /** The inline data block is conditional; the loader script always mentions its id. */
 const DATA_BLOCK = '<script type="application/json" id="face-pack-data">';
@@ -109,7 +110,7 @@ describe("hosted viewer appearance resolution", () => {
 describe("dashboard identity", () => {
 	test("the redirect names the account explicitly, and keeps the legacy param", async () => {
 		const { serveFaceDashboard } = await import("../src/face-routes.js");
-		const res = serveFaceDashboard("alice");
+		const res = serveFaceDashboard("alice", OFACE);
 		const loc = new URL(res.headers.get("Location") as string, "https://oface.io");
 
 		expect(res.status).toBe(302);

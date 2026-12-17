@@ -1,4 +1,5 @@
 import { parsePackRef, resolvePack } from "@openface/renderer/pack-resolver";
+import { type Addresses, viewerSocket } from "./addresses.js";
 import { getSession, getSessionToken, oauthEnabled } from "./auth-session.js";
 import { callFaceRecord } from "./rooms.js";
 import { validateClaimUsername } from "./username-policy.js";
@@ -67,8 +68,9 @@ interface FaceAppearanceRecord {
 }
 
 /** Serve the face viewer HTML with the username's WebSocket URL injected */
-export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors: Record<string, string>): Promise<Response> {
-	const host = new URL("", "https://oface.io").host;
+export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors: Record<string, string>, addresses: Addresses): Promise<Response> {
+	const socket = viewerSocket(addresses.live, username);
+	const overlay = addresses.role === "live";
 	let record: FaceAppearanceRecord | null = null;
 	let claimed = true; // assume claimed if no KV
 
@@ -80,7 +82,7 @@ export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors
 	}
 
 	if (!claimed) {
-		return serveUnclaimedPage(username, cors);
+		return serveUnclaimedPage(username, cors, addresses);
 	}
 
 	const page = (html: string) => new Response(html, {
@@ -95,7 +97,7 @@ export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors
 	// keep their shared cache. Only gallery and custom appearances are resolved here —
 	// those are the ones the viewer previously could not express and rendered as Default.
 	if (!ref || ref.kind === "builtin") {
-		return page(renderViewerHtml(username, ref?.id ?? "default", host, { outfit }));
+		return page(renderViewerHtml(username, ref?.id ?? "default", socket, { outfit, overlay }));
 	}
 
 	const resolved = await resolvePack(ref, {
@@ -111,17 +113,19 @@ export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors
 		// Never present a different character as this face. Render the default look,
 		// but say plainly that the configured appearance failed rather than passing
 		// the substitute off as the real thing.
-		return page(renderViewerHtml(username, "default", host, {
+		return page(renderViewerHtml(username, "default", socket, {
+			overlay,
 			notice: `This face's configured appearance could not be loaded (${resolved.error}). Showing the default look.`,
 		}));
 	}
 
-	return page(renderViewerHtml(username, "default", host, { pack: resolved.pack, outfit }));
+	return page(renderViewerHtml(username, "default", socket, { pack: resolved.pack, outfit, overlay }));
 }
 
 /** Serve dashboard pointing at a specific face */
-export function serveFaceDashboard(username: string): Response {
-	const wsUrl = `wss://oface.io/${username}/ws/viewer`;
+export function serveFaceDashboard(username: string, addresses: Addresses): Response {
+	// The dashboard saves to this socket's host, which must be where the session cookie is.
+	const wsUrl = viewerSocket(addresses.my, username);
 	// `user` is the account that owns this face. It used to be sent as `face`, which
 	// the dashboard then looked up as a pack name, missed, and replaced with an
 	// unrelated character. `face` is still sent so already-deployed dashboards keep
@@ -138,8 +142,8 @@ export function serveFaceDashboard(username: string): Response {
 }
 
 /** Page shown for unclaimed usernames */
-function serveUnclaimedPage(username: string, cors: Record<string, string>): Response {
-	const html = renderUnclaimedHtml(username);
+function serveUnclaimedPage(username: string, cors: Record<string, string>, addresses: Addresses): Response {
+	const html = renderUnclaimedHtml(username, { address: `${new URL(addresses.live).host}/${username}`, claimUrl: addresses.claim });
 	return new Response(html, {
 		status: 404,
 		headers: { "Content-Type": "text/html; charset=utf-8", ...cors },
@@ -147,7 +151,7 @@ function serveUnclaimedPage(username: string, cors: Record<string, string>): Res
 }
 
 /** Claim a username. If OAuth is configured, requires session. */
-export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Record<string, string>): Promise<Response> {
+export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Record<string, string>, addresses: Addresses): Promise<Response> {
 	if (!env.FACE_REGISTRY) {
 		return Response.json({ error: "Registry not configured" }, { status: 503, headers: cors });
 	}
@@ -205,9 +209,9 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 		ok: true,
 		username,
 		apiKey: record.apiKey,
-		url: `https://oface.io/${username}`,
-		wsUrl: `wss://oface.io/${username}/ws/viewer`,
-		pushUrl: `https://oface.io/${username}/api/state`,
+		url: `${addresses.live}/${username}`,
+		wsUrl: viewerSocket(addresses.live, username),
+		pushUrl: `${addresses.live}/${username}/api/state`,
 	}, { headers: cors });
 }
 

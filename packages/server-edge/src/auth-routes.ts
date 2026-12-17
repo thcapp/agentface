@@ -1,3 +1,4 @@
+import type { Addresses } from "./addresses.js";
 import {
 	buildOAuthStateCookie,
 	buildSessionCookie,
@@ -22,7 +23,7 @@ export interface AuthEnv {
 }
 
 /** GET /auth/login — start a browser-bound, PKCE-protected OAuth flow */
-export async function handleAuthLogin(request: Request, env: AuthEnv): Promise<Response> {
+export async function handleAuthLogin(request: Request, env: AuthEnv, addresses: Addresses): Promise<Response> {
 	if (!oauthEnabled(env)) {
 		return Response.json({ error: "OAuth not configured" }, { status: 503 });
 	}
@@ -30,7 +31,7 @@ export async function handleAuthLogin(request: Request, env: AuthEnv): Promise<R
 		return Response.json({ error: "Registry not configured" }, { status: 503 });
 	}
 
-	const returnTo = safeReturnTo(new URL(request.url).searchParams.get("returnTo"));
+	const returnTo = safeReturnTo(new URL(request.url).searchParams.get("returnTo"), addresses);
 
 	// `state` is stored server-side and mirrored into an HttpOnly cookie. The callback
 	// requires both to be present and equal, so a code obtained in someone else's
@@ -43,7 +44,7 @@ export async function handleAuthLogin(request: Request, env: AuthEnv): Promise<R
 
 	const params = new URLSearchParams({
 		client_id: env.GITHUB_CLIENT_ID,
-		redirect_uri: "https://oface.io/auth/callback",
+		redirect_uri: `${addresses.my}/auth/callback`,
 		scope: "read:user",
 		state,
 		code_challenge: challenge,
@@ -60,7 +61,7 @@ export async function handleAuthLogin(request: Request, env: AuthEnv): Promise<R
 }
 
 /** GET /auth/callback — validate state, exchange code, create session */
-export async function handleAuthCallback(request: Request, url: URL, env: AuthEnv): Promise<Response> {
+export async function handleAuthCallback(request: Request, url: URL, env: AuthEnv, addresses: Addresses): Promise<Response> {
 	if (!oauthEnabled(env)) {
 		return Response.json({ error: "OAuth not configured" }, { status: 503 });
 	}
@@ -162,7 +163,7 @@ export async function handleAuthCallback(request: Request, url: URL, env: AuthEn
 	// same-origin script. Nothing in the site reads it — requests carry it
 	// automatically — so there is no reason for script to see it.
 	const headers = new Headers({ Location: pending.returnTo });
-	headers.append("Set-Cookie", buildSessionCookie(sessionToken));
+	headers.append("Set-Cookie", buildSessionCookie(sessionToken, addresses.cookieSameSite));
 	headers.append("Set-Cookie", clearOAuthStateCookie());
 
 	return new Response(null, { status: 302, headers });
@@ -189,7 +190,7 @@ export async function handleAuthMe(request: Request, env: AuthEnv, cors: Record<
 }
 
 /** POST /auth/logout — delete session, clear cookie */
-export async function handleAuthLogout(request: Request, env: AuthEnv, cors: Record<string, string>): Promise<Response> {
+export async function handleAuthLogout(request: Request, env: AuthEnv, cors: Record<string, string>, addresses: Addresses): Promise<Response> {
 	const token = getSessionToken(request);
 	if (token && env.FACE_REGISTRY) {
 		try {
@@ -200,7 +201,7 @@ export async function handleAuthLogout(request: Request, env: AuthEnv, cors: Rec
 	return new Response(JSON.stringify({ ok: true }), {
 		headers: {
 			"Content-Type": "application/json",
-			"Set-Cookie": clearSessionCookie(),
+			"Set-Cookie": clearSessionCookie(addresses.cookieSameSite),
 			...cors,
 		},
 	});
