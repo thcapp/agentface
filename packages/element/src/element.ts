@@ -1,5 +1,5 @@
 import { dressFace, FaceRenderer, STATES, EMOTIONS } from "@openface/renderer";
-import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant } from "@openface/renderer";
+import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant, Viseme } from "@openface/renderer";
 import { BUILTIN_FACES } from "./builtin-faces.js";
 import { ShapeOutline, isDisplayShape, shapeFit } from "./shapes.js";
 
@@ -307,6 +307,16 @@ export class OpenFaceElement extends HTMLElement {
 		this.renderer?.setArticulation(value);
 	}
 	get articulating(): boolean { return !!this.renderer?.getState().articulating; }
+
+	/** Local Storybook lip sync. Set after entering Speaking or enabling articulation. */
+	get viseme(): Viseme | null { return this.renderer?.getState().viseme ?? null; }
+	set viseme(value: Viseme | null) { this.renderer?.setViseme(value); }
+
+	/** The live wink controls use the same 0-1 range as a state update. */
+	get winkLeft(): number { return this.renderer?.getState().winkLeft ?? 0; }
+	set winkLeft(v: number) { this.renderer?.setState({ winkLeft: v }); }
+	get winkRight(): number { return this.renderer?.getState().winkRight ?? 0; }
+	set winkRight(v: number) { this.renderer?.setState({ winkRight: v }); }
 
 	get amplitude(): number { return this.renderer?.getState().amplitude ?? 0; }
 	set amplitude(v: number) {

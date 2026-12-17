@@ -1,18 +1,8 @@
 import type { CurrentState } from "./types.js";
 
-type Paint = string | CanvasGradient;
-type Context = CanvasRenderingContext2D;
+import { clamp } from "./draw/shared.js";
 
-// Only authored path literals enter the cache. All motion is applied via transforms.
-const paths = new Map<string, Path2D>();
-function vector(data: string) {
-	let path = paths.get(data);
-	if (!path) {
-		path = new Path2D(data);
-		paths.set(data, path);
-	}
-	return path;
-}
+type Context = CanvasRenderingContext2D;
 
 // Work in scene units so the stroke and the aperture scale together on resize.
 export function drawExpressiveMouth(
@@ -25,12 +15,13 @@ export function drawExpressiveMouth(
 	width: number,
 	line: boolean,
 	ink: string,
-	round: boolean,
+	penScale = 1,
+	room = Infinity,
 ) {
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.scale(unit, unit);
-	ctx.rotate(c.mouthAsymmetry * 0.09);
+	if (style === "equalizer") ctx.rotate(c.mouthAsymmetry * 0.09);
 	ctx.lineJoin = "round";
 	const w = Math.min(0.44, (width / unit) * 0.94);
 	const open = Math.max(0, Math.min(1, c.mouthOpen));
@@ -50,56 +41,145 @@ export function drawExpressiveMouth(
 			ctx.stroke();
 		}
 	} else {
-		const narrow = round && !line;
-		const r = w * (narrow ? 0.32 : 1 - 0.23 * c.amplitude);
-		const lift = narrow
-			? -0.084
-			: Math.max(-0.13, Math.min(0.19, w * (0.35 + 0.88 * c.happiness - 0.22 * c.confusion))) -
-				open * 0.15;
-		const gap = line ? 0 : Math.min(0.24, 0.035 + 0.27 * open);
-		const edge = -lift - gap * 0.35;
-		const skew = c.confusion * w * 0.16;
-		const top = edge + lift / 0.75;
-		const side = r * (narrow ? 1 : 0.63);
-		const mouth = new Path2D();
-		mouth.moveTo(-r, edge);
-		mouth.bezierCurveTo(-side, top + skew, side, top - skew, r, edge);
-		ctx.lineWidth = Math.min(0.022, w * 0.085);
-		if (!line) {
-			mouth.bezierCurveTo(side, top + gap / 0.75 - skew, -side, top + gap / 0.75 + skew, -r, edge);
-			mouth.closePath();
-			ctx.save();
-			ctx.clip(mouth);
-			const g = ctx.createLinearGradient(0, -gap * 0.35, 0, gap * 0.65);
-			g.addColorStop(0, "#240e25");
-			g.addColorStop(1, "#84223d");
-			ctx.fillStyle = g;
-			ctx.fill(mouth);
-			ctx.fillStyle = "#ff6983";
-			ctx.beginPath();
-			ctx.ellipse(-r * 0.08, gap * 0.64, r * 0.67, gap * 0.34, 0, 0, Math.PI * 2);
-			ctx.fill();
-			if (!narrow && gap > 0.065) {
-				ctx.fillStyle = "#fffaea";
-				ctx.translate(0, Math.min(0.04, gap * 0.25));
-				const teeth = new Path2D();
-				teeth.moveTo(-r, edge);
-				teeth.bezierCurveTo(-side, top + skew, side, top - skew, r, edge);
-				teeth.lineTo(r, -1);
-				teeth.lineTo(-r, -1);
-				ctx.fill(teeth);
-			}
-			ctx.restore();
-		}
-		ctx.stroke(mouth);
-		if (!narrow && lift > 0.03) {
-			for (const sign of [-1, 1]) {
-				ctx.beginPath();
-				ctx.moveTo(sign * (r - 0.014), edge - 0.012);
-				ctx.quadraticCurveTo(sign * r, edge - 0.011, sign * (r + 0.012), edge + 0.013);
-				ctx.stroke();
-			}
-		}
+		drawSmile(ctx, c, w, line, penScale, room);
 	}
 	ctx.restore();
+}
+
+// The corners and the speaking aperture are independent. Both meet the
+// same cheek curve, so a speaker can keep smiling even on a narrow vowel.
+function drawSmile(ctx: Context, c: CurrentState, width: number, line: boolean, penScale: number, room: number) {
+	const { round, speech, teeth, fill, tongue, purse } =
+		c.storybook ?? { round: 0, speech: 0, teeth: 0.23, fill: line ? 0 : 1, tongue: 0, purse: 0 };
+	if (width <= 0) return;
+	const jaw = clamp(c.mouthOpen, 0, 1) * fill;
+	const ink = Math.min(0.014, width * 0.065) * penScale;
+	const scale = Math.min(1, width / 0.29);
+	const r = width * (1 - round * 0.77 + purse * 0.225 - 0.045 * speech * jaw);
+	const gap = jaw * scale * (0.244 + round * 0.068);
+	const span = 0.58 + jaw * 0.24 - speech * 0.065 - tongue * 0.105;
+	const pucker = clamp((round - 0.52) / 0.34, 0, 1);
+	const spanRound = 1 - (1 - span) * (1 - round) * (1 - pucker * pucker * (3 - 2 * pucker));
+	const k = spanRound * (1 - 0.74 * purse);
+	const a = r * k;
+	// A compressed, uncertain mouth pulls toward the higher cheek.
+	ctx.translate(c.mouthAsymmetry * round * (1 - speech) * width * 1.58, 0);
+	const smile = clamp(0.39 + c.happiness * 0.89 - c.confusion * 0.37, -0.43, 0.56);
+	let lift = r * smile * (1 - 0.98 * round + 0.18 * purse) * (1 - 0.12 * jaw);
+	let wave = r * c.confusion * 0.43 * (1 - round);
+	let skew = r * c.mouthAsymmetry * 0.33 * (1 - round);
+	if (room < Infinity) {
+		// Highest corner plus the interior peak of u^3-u. Leave space for
+		// the dimples without moving the chin into a collar.
+		const peak = Math.max(0, lift * 0.78) + Math.abs(skew) + wave * 0.385;
+		const fit = clamp((room - gap * 0.13) / Math.max(peak, 0.001), 0, 1);
+		lift *= fit;
+		wave *= fit;
+		skew *= fit;
+	}
+	const mid = lift * 0.22 - gap * 0.13;
+
+	const curve = (u: number) => mid - lift * u * u + wave * (u * u * u - u) - skew * u;
+	const slope = (u: number) => -2 * lift * u + wave * (3 * u * u - 1) - skew;
+	const top = mid - gap * (0.37 - smile * 0.24 * (1 - round));
+	const bottom = top + gap;
+	const edgeL = curve(-k);
+	const edgeR = curve(k);
+
+	// Hermite interpolation reproduces the cubic cheek exactly when closed.
+	// Pull the handles out toward vertical tangents for rounded vowels.
+	const t = k / 3;
+	const opening = clamp(jaw * 4, 0, 1);
+	const oval = (round * 0.44 + round * round * 0.56) * opening;
+	const innerX = a * (1 / 3 + opening * 0.15 + oval * 0.07);
+	const outerX = a * (2 / 3 + oval / 3);
+	const centerTangent = t * slope(0) * (1 - oval);
+	const leftTangent = t * slope(-k) * (1 - oval);
+	const rightTangent = t * slope(k) * (1 - oval);
+	const upper = gap * (0.073 + oval * 0.165);
+	const lower = gap * (0.146 + oval * 0.207);
+	function roof(path: Path2D) {
+		path.moveTo(-a, edgeL);
+		path.bezierCurveTo(-outerX, edgeL + leftTangent - upper, -innerX, top - centerTangent, 0, top);
+		path.bezierCurveTo(innerX, top + centerTangent, outerX, edgeR - rightTangent - upper, a, edgeR);
+	}
+	const lips = new Path2D();
+	roof(lips);
+	ctx.lineWidth = ink;
+	if (gap > ink * 0.1) {
+		lips.bezierCurveTo(outerX, edgeR - rightTangent + lower, innerX, bottom + centerTangent, 0, bottom);
+		lips.bezierCurveTo(-innerX, bottom - centerTangent, -outerX, edgeL + leftTangent + lower, -a, edgeL);
+		lips.closePath();
+		ctx.save();
+		ctx.clip(lips);
+		const interior = ctx.createLinearGradient(0, top, 0, bottom);
+		interior.addColorStop(0, "#30132b");
+		interior.addColorStop(0.62, "#641630");
+		interior.addColorStop(1, "#ad2746");
+		ctx.fillStyle = interior;
+		ctx.fill(lips);
+
+		if (gap > ink * 1.5 && teeth < 0.92) {
+			// The tongue rises behind the lower lip; two lobes meet at the notch.
+			const h = gap * (0.33 + jaw * 0.085 - round * 0.26 + 0.46 * tongue);
+			const w = a * (0.77 - tongue * 0.18);
+			const x = -a * c.mouthAsymmetry * 0.19;
+			ctx.beginPath();
+			ctx.moveTo(x - w, bottom);
+			ctx.bezierCurveTo(x - w * 0.85, bottom - h, x - w * 0.18, bottom - h * 1.18, x, bottom - h * 0.76);
+			ctx.bezierCurveTo(x + w * 0.23, bottom - h * 1.16, x + w * 0.86, bottom - h, x + w, bottom);
+			ctx.lineTo(w + x, bottom + gap);
+			ctx.lineTo(x - w, bottom + gap);
+			const tint = ctx.createLinearGradient(x, bottom - h, x, bottom);
+			tint.addColorStop(0, "#ff91a5");
+			tint.addColorStop(1, "#ff597b");
+			ctx.fillStyle = tint;
+			ctx.fill();
+		}
+		if (teeth > 0.02) {
+			const enamel = new Path2D();
+			roof(enamel);
+			enamel.lineTo(a, -1);
+			enamel.lineTo(-a, -1);
+			ctx.translate(0, gap * teeth * (1 - round * 0.9));
+			ctx.fillStyle = "#fff9e9";
+			ctx.fill(enamel);
+		}
+		ctx.restore();
+	}
+	ctx.stroke(lips);
+
+	if (purse > 0.45) {
+		const arc = Math.min(0.034, width * 0.11) * (purse - 0.45) / 0.55;
+		const y = bottom + 1.8 * ink;
+		ctx.beginPath();
+		ctx.moveTo(-arc, y);
+		ctx.quadraticCurveTo(0, y + arc * 0.57, arc, y);
+		ctx.lineWidth = ink * 0.68;
+		ctx.stroke();
+		ctx.lineWidth = ink;
+	}
+	const tail = (1 - k) / 3;
+	if (tail <= 0) return;
+	const dimple = clamp(smile * 5.6, 0, 1) * (1 - round) * (1 - pucker);
+	for (const side of [-1, 1]) {
+		const y = curve(side);
+		const x = side * r;
+		const path = new Path2D();
+		path.moveTo(side * a, curve(side * k));
+		path.bezierCurveTo(
+			side * (a + r * tail), curve(side * k) + side * tail * slope(side * k),
+			x - side * r * tail, y - side * tail * slope(side), x, y,
+		);
+		ctx.stroke(path);
+		if (dimple > 0.02) {
+			const s = side * dimple * Math.min(width * 0.1, 0.032);
+			ctx.beginPath();
+			ctx.moveTo(x - s, y - 0.4 * Math.abs(s));
+			ctx.quadraticCurveTo(x + s * 0.23, y - Math.abs(s) * 0.11, x + s * 0.72, y + Math.abs(s) * 0.82);
+			ctx.lineWidth = ink * 0.77;
+			ctx.stroke();
+			ctx.lineWidth = ink;
+		}
+	}
 }

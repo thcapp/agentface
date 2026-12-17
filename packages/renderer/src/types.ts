@@ -32,10 +32,15 @@ export const DEFAULT_EMOTION_COLORS: Record<FaceEmotion, string | null> = {
 	embarrassed: "#F48FB1", proud: "#FFB300",
 };
 
+/** Local lip shapes for a timed voice track. Not part of the wire protocol. */
+export const VISEMES = ["closed", "teeth", "wide", "round", "open", "purse", "tongue"] as const;
+export type Viseme = (typeof VISEMES)[number];
+
 /** Target state — what the face is animating toward. */
 export interface TargetState {
 	/** Local, opt-in speech articulation. Never serialized as a state update or pack setting. */
 	articulating?: boolean;
+	viseme?: Viseme;
 	state: FaceState;
 	emotion: FaceEmotion;
 	emotionSecondary: FaceEmotion;
@@ -74,6 +79,15 @@ export interface CurrentState {
 	squint: number;
 	mouthWidth: number;
 	mouthAsymmetry: number;
+	/** Continuous Storybook controls: pursed lips, visible teeth and spoken emphasis. */
+	storybook?: {
+		round: number;
+		teeth: number;
+		purse: number;
+		tongue: number;
+		speech: number;
+		fill: number;
+	};
 	/** Eye slope — tilts top bezier control points. Positive = inner up (angry), negative = inner down (sad). */
 	eyeSlopeL: number;
 	eyeSlopeR: number;
@@ -250,6 +264,8 @@ export interface FaceGeometry {
 	eyeLeftOverride: PerEyeOverride;
 	/** Per-eye overrides for right eye (side === 1). Empty = use shared values. */
 	eyeRightOverride: PerEyeOverride;
+	/** Optical weight used by small stills, not a pack property. */
+	inkScale: number;
 	mouthStyle: MouthStyle;
 	mouthW: number;
 	mouthY: number;

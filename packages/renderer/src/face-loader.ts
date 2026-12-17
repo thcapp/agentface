@@ -312,6 +312,7 @@ export function createDefaultGeometry(): FaceGeometry {
 		pupilEnabled: false, pupilShape: "circle", pupilSize: 0.22, pupilShiftX: 0.5, pupilShiftY: 0.5, pupilLookFollow: 0.8, pupilColor: "#111111",
 		eyelidRenderer: "none", eyelidStrength: 0.5, eyelidColor: "#111111",
 		eyelashStyle: "none",
+		inkScale: 1,
 		mouthStyle: "curve", mouthW: 0.16, mouthY: 0.13, speakBase: 0.1,
 		browThick: 0.18, browRange: 0.05, browCurve: 0.025, browVert: 1.2,
 		browRenderer: "line",

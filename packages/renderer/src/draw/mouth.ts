@@ -131,9 +131,6 @@ export function drawMouth(
 	cx: number,
 	mouthCY: number,
 ): void {
-	// Mouth — ALWAYS a single filled bezier shape. Never a stroked line.
-	// A "closed" mouth is just a very thin filled shape (near-zero height).
-	// This eliminates all ghost/double-render artifacts.
 	const mouthW = unit * G.mouthW * (1 + c.mouthWidth * 0.4);
 	const smile = c.happiness;
 	const asym = c.mouthAsymmetry;
@@ -166,7 +163,16 @@ export function drawMouth(
 	const mStyle = G.mouthStyle;
 
 	if (mStyle === "storybook" || mStyle === "equalizer") {
-		drawExpressiveMouth(ctx, mStyle, c, cx, mouthCY, unit, mouthW, useLineMouth, mouthStroke, activeState === "alert" || target.emotion === "surprised");
+		let room = Infinity;
+		if (mStyle === "storybook") {
+			for (const a of G.accessories) {
+				if (a.type !== "glasses" || a.enabled === false) continue;
+				const frame = G.eyeY + a.anchor.y + (a.frameHeight ?? G.eyeH * 1.7);
+				const travel = G.eyeH * 0.2 * (a.followEyes ?? 0.5);
+				room = Math.min(room, G.mouthY - frame - travel - (a.lineWidth ?? 0.01) / 2 - 0.034);
+			}
+		}
+		drawExpressiveMouth(ctx, mStyle, c, cx, mouthCY, unit, mouthW, useLineMouth, mouthStroke, G.inkScale, room);
 	} else if (mStyle !== "curve" && mStyle !== "none") {
 		// Non-default mouth shapes — use drawMouthShape helper
 		const mouthOpenPx = openness * unit * 0.14 + unit * 0.016;

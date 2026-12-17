@@ -155,13 +155,13 @@ export function drawFace(
 	drawHeadLayer(c, ctx, unit, cx, cy, breathY, G, headFillHex);
 
 	for (let side = -1; side <= 1; side += 2) {
-		const eye = computeEyeFrame(side, c, unit, cx, eyeY, eyeSpacing, baseEyeW, baseEyeH);
+		const eye = computeEyeFrame(side, c, unit, cx, eyeY, eyeSpacing, baseEyeW, baseEyeH, G);
 		drawEye(ctx, eye, c, G);
 		drawBlush(ctx, eye, c, G);
 		const browY = drawBrow(ctx, eye, c, G, target, activeState);
-		if (debugOverlay && browY !== null) drawDebugOverlay(ctx, eye.ex, eyeY, eye.ew, eye.openH, eye.bottomH, browY);
+		if (debugOverlay && browY !== null) drawDebugOverlay(ctx, eye.ex, eye.eyeY, eye.ew, eye.openH, eye.bottomH, browY);
 		if (G.eyelashStyle !== "none" && eye.effectiveLid > 0.08) {
-			drawEyelash(ctx, G.eyelashStyle, eye.ex, eyeY, eye.ew, eye.openH, side, G.eyeStrokeColor || G.featureColor, unit);
+			drawEyelash(ctx, G.eyelashStyle, eye.ex, eye.eyeY, eye.ew, eye.openH, side, G.eyeStrokeColor || G.featureColor, unit);
 		}
 	}
 	drawAccessoriesLayer("mid", accessoryContext);
@@ -178,7 +178,7 @@ export function drawFace(
 	drawStateIndicators(ctx, c, G, activeState, stateTime, unit, cx, cy, breathY, (w - scene.cx) / unit);
 
 	// Alert flash (gated on reduced-motion for photosensitivity)
-	if (activeState === "alert" && stateTime < 0.3 && !reducedMotion) {
+	if (activeState === "alert" && G.eyeStyle !== "ink" && stateTime < 0.3 && !reducedMotion) {
 		ctx.save();
 		ctx.globalAlpha = (0.3 - stateTime) * 0.4;
 		ctx.fillStyle = "#f00";

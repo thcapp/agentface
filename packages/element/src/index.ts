@@ -2,14 +2,14 @@ export {
 	ACCESSORY_LAYERS, BODY_ARM_STYLES, BODY_SHAPES, BROW_RENDERERS, DECORATION_TYPES,
 	DEFAULT_EMOTION_COLORS, DEFAULT_STATE_COLORS, EMOTIONS, EYE_STYLES, EYELASH_STYLES,
 	EYELID_RENDERERS, HEAD_SHAPES, MOUTH_RENDERERS, MOUTH_STYLES, NOSE_STYLES, OUTFITS,
-	PUPIL_SHAPES, SPECULAR_SHAPES, STATES, WEARABLES, dressFace, renderFaceStill, validatePack,
+	PUPIL_SHAPES, SPECULAR_SHAPES, STATES, VISEMES, WEARABLES, dressFace, renderFaceStill, validatePack,
 } from "@openface/renderer";
 export { OpenFaceElement } from "./element.js";
 export { DISPLAY_SHAPES, shapePoints, shapeRadii, type DisplayShape } from "./shapes.js";
 
 // Re-export useful types from renderer
-export type { CharacterArt, FaceDefinition, FaceState, FaceEmotion, StateUpdate, StillFocus, StillOptions, StyleVariant } from "@openface/renderer";
-export const OPEN_FACE_BUILD = "2026-12-16-character-art";
+export type { CharacterArt, FaceDefinition, FaceState, FaceEmotion, StateUpdate, StillFocus, StillOptions, StyleVariant, Viseme } from "@openface/renderer";
+export const OPEN_FACE_BUILD = "2026-12-17-classic-performance";
 
 // Register the custom element
 import { OpenFaceElement } from "./element.js";

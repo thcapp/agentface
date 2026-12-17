@@ -3,7 +3,7 @@
  * test all read these lists. To add an option: add its name here, then draw it in the
  * matching file under draw/ (the type checker points at the switch that is missing it).
  */
-export const EYE_STYLES = ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle"] as const;
+export const EYE_STYLES = ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle", "ink"] as const;
 export const PUPIL_SHAPES = ["circle", "slit", "star", "heart", "diamond", "cross", "ring", "flower", "spiral", "none"] as const;
 export const SPECULAR_SHAPES = ["circle", "star", "crescent", "dual", "line", "cross", "ring", "none"] as const;
 export const EYELASH_STYLES = ["none", "simple", "thick", "wing", "bottom", "full", "spider"] as const;

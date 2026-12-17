@@ -23,9 +23,10 @@ export type {
 	StateUpdate,
 	StyleVariant,
 	TargetState,
+	Viseme,
 } from "./types.js";
 
-export { STATES, EMOTIONS, DEFAULT_STATE_COLORS, DEFAULT_EMOTION_COLORS } from "./types.js";
+export { STATES, EMOTIONS, VISEMES, DEFAULT_STATE_COLORS, DEFAULT_EMOTION_COLORS } from "./types.js";
 export { renderFaceStill, type StillFocus, type StillOptions } from "./still.js";
 export { dlerp, hexToRGB, rgbToHex } from "./math.js";
 export { createDefaultGeometry, applyFaceDefinition, createStateColors, createEmotionColors } from "./face-loader.js";
@@ -79,8 +80,9 @@ import type {
 	StateUpdate,
 	StyleVariant,
 	TargetState,
+	Viseme,
 } from "./types.js";
-import { EMOTIONS, STATES } from "./types.js";
+import { EMOTIONS, STATES, VISEMES } from "./types.js";
 
 function clamp(val: number, min: number, max: number): number {
 	return Math.max(min, Math.min(max, val));
@@ -219,8 +221,18 @@ export class FaceRenderer {
 	setArticulation(enabled: boolean): void {
 		const state = this.target.state;
 		const next = enabled && state !== "sleeping" && state !== "listening" && state !== "speaking";
+		if (!enabled) this.setViseme(null);
 		if (next === !!this.target.articulating) return;
 		this.target.articulating = next;
+		this.pacer.invalidate();
+	}
+
+	/** Optional local timing for a speaking mouth. Clear it to resume amplitude alone. */
+	setViseme(shape: Viseme | null): void {
+		const speaking = this.target.state === "speaking" || this.target.articulating;
+		const next = speaking && this.geom.mouthStyle === "storybook" && shape && VISEMES.includes(shape) ? shape : undefined;
+		if (next === this.target.viseme) return;
+		this.target.viseme = next;
 		this.pacer.invalidate();
 	}
 
@@ -262,6 +274,13 @@ export class FaceRenderer {
 		if (update.progress !== undefined) this.target.progress = update.progress === null ? null : clamp(update.progress, 0, 1);
 	}
 
+	private resetExpression(): void {
+		// Preserve the live input envelope, blink and breathing phases while a
+		// draft is edited. No pack-specific expression or lip shape crosses over.
+		const { amplitude, mouthOpen, lidTop, breathe, pulse } = this.current;
+		this.current = { ...createCurrentState(), amplitude, mouthOpen, lidTop, breathe, pulse };
+	}
+
 	/** Load a face definition (from parsed .face.json). */
 	loadFace(def: FaceDefinition): void {
 		// Pack normalization adds defaults. Keep drafts and cached definitions intact,
@@ -279,26 +298,7 @@ export class FaceRenderer {
 		this.stateColors = states;
 		this.emotionColors = emotions;
 
-		// Reset interpolated state — snap to neutral so old pack values don't linger
-		this.current.lookX = 0;
-		this.current.lookY = 0;
-		this.current.eyeScaleL = 1;
-		this.current.eyeScaleR = 1;
-		this.current.browLeft = 0;
-		this.current.browRight = 0;
-		this.current.happiness = 0;
-		this.current.confusion = 0;
-		this.current.squint = 0;
-		this.current.mouthWidth = 0;
-		this.current.mouthAsymmetry = 0;
-		this.current.blushAlpha = 0;
-		this.current.tilt = 0;
-		this.current.shake = 0;
-		this.current.bounce = 1;
-		this.current.winkL = 0;
-		this.current.winkR = 0;
-		this.current.eyeSlopeL = 0;
-		this.current.eyeSlopeR = 0;
+		this.resetExpression();
 
 		// Snap color to new pack's idle color
 		this.colorState.r = r;
@@ -314,25 +314,7 @@ export class FaceRenderer {
 	/** Reset to built-in default face configuration (no external face pack needed). */
 	resetFace(): void {
 		this.resetFaceConfig();
-		this.current.lookX = 0;
-		this.current.lookY = 0;
-		this.current.eyeScaleL = 1;
-		this.current.eyeScaleR = 1;
-		this.current.browLeft = 0;
-		this.current.browRight = 0;
-		this.current.happiness = 0;
-		this.current.confusion = 0;
-		this.current.squint = 0;
-		this.current.mouthWidth = 0;
-		this.current.mouthAsymmetry = 0;
-		this.current.blushAlpha = 0;
-		this.current.tilt = 0;
-		this.current.shake = 0;
-		this.current.bounce = 1;
-		this.current.winkL = 0;
-		this.current.winkR = 0;
-		this.current.eyeSlopeL = 0;
-		this.current.eyeSlopeR = 0;
+		this.resetExpression();
 		const idleColor = this.stateColors.idle || "#4FC3F7";
 		const [r, g, b] = hexToRGB(idleColor);
 		this.colorState.r = r;

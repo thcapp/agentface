@@ -33,7 +33,7 @@ export function wearableFrame(g: FaceGeometry, a: WearableDefinition) {
 			: g.mouthY + 0.19;
 	const clearance = top
 		? g.eyeY - Math.max(0.103, g.eyeH * (g.eyeStyle === "oval" ? 0.56 : 1.1)) - size * down
-		: g.mouthY + 0.095 + size * up;
+		: g.mouthY + (g.mouthStyle === "storybook" ? 0.24 : 0.095) + size * up;
 	const y = top ? Math.min(edge, clearance) : Math.max(edge, clearance);
 	return { x: a.anchor.x, y: y + a.anchor.y, size, up: up * size, down: down * size };
 }

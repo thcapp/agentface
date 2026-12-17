@@ -124,7 +124,7 @@ export function dressFace(face: FaceDefinition, id: string): FaceDefinition {
 			stateOverrides: { sleeping: { restAngle: 69 }, alert: { restAngle: 22 } },
 		});
 	} else if (extra) {
-		const width = Math.min(eyes.spacing * 0.88, Math.max(0.086, eyes.baseWidth * 1.62));
+		const width = Math.min(eyes.spacing * 0.88, Math.max(0.086, eyes.baseWidth * (eyes.style === "ink" ? 2.8 : 1.62)));
 		const height = eyes.baseHeight * (eyes.style === "oval" ? 0.48 : 1);
 		pieces.push({
 			id: "wardrobe-frames",

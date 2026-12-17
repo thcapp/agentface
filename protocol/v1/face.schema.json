@@ -58,7 +58,7 @@
           "properties": {
             "style": {
               "type": "string",
-              "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle"]
+              "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle", "ink"]
             },
             "baseWidth": { "type": "number", "minimum": 0.01, "maximum": 0.3 },
             "baseHeight": { "type": "number", "minimum": 0.01, "maximum": 0.3 },
@@ -130,7 +130,7 @@
               "type": "object",
               "description": "Per-eye overrides for the left eye (heterochromia, mixed styles)",
               "properties": {
-                "style": { "type": "string", "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle"] },
+                "style": { "type": "string", "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle", "ink"] },
                 "pupilShape": { "type": "string", "enum": ["circle", "slit", "star", "heart", "diamond", "cross", "ring", "flower", "spiral", "none"] },
                 "pupilColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
                 "specularShape": { "type": "string", "enum": ["circle", "star", "crescent", "dual", "line", "cross", "ring", "none"] },
@@ -142,7 +142,7 @@
               "type": "object",
               "description": "Per-eye overrides for the right eye (heterochromia, mixed styles)",
               "properties": {
-                "style": { "type": "string", "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle"] },
+                "style": { "type": "string", "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle", "ink"] },
                 "pupilShape": { "type": "string", "enum": ["circle", "slit", "star", "heart", "diamond", "cross", "ring", "flower", "spiral", "none"] },
                 "pupilColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
                 "specularShape": { "type": "string", "enum": ["circle", "star", "crescent", "dual", "line", "cross", "ring", "none"] },

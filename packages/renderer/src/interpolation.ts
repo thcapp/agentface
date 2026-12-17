@@ -1,5 +1,7 @@
 import type { AnticipationState, BlinkState, MicroState } from "./blink.js";
 import { triggerAnticipation, updateAnticipation, updateBlink, updateMicro } from "./blink.js";
+import { inkMotion } from "./ink-motion.js";
+import { updateStorybook } from "./storybook.js";
 import { dlerp, saccadeLerp } from "./math.js";
 import type { CurrentState, FaceEmotion, FaceGeometry, FaceState, TargetState } from "./types.js";
 
@@ -59,6 +61,8 @@ interface EmotionDeltas {
 	confusion: number;
 	slopeL: number;
 	slopeR: number;
+	winkLeft: number;
+	winkRight: number;
 }
 
 function emptyDeltas(): EmotionDeltas {
@@ -67,7 +71,7 @@ function emptyDeltas(): EmotionDeltas {
 		eyeScaleL: 0, eyeScaleR: 0, lidMult: 1, tilt: 0,
 		mouthMin: null, mouthMax: null, mouthMult: null,
 		squint: 0, mouthWidth: 0, mouthAsym: 0, confusion: 0,
-		slopeL: 0, slopeR: 0,
+		slopeL: 0, slopeR: 0, winkLeft: 0, winkRight: 0,
 	};
 }
 
@@ -160,6 +164,8 @@ function scaleDeltas(d: EmotionDeltas, intensity: number): EmotionDeltas {
 		confusion: d.confusion * intensity,
 		slopeL: d.slopeL * intensity,
 		slopeR: d.slopeR * intensity,
+		winkLeft: d.winkLeft * intensity,
+		winkRight: d.winkRight * intensity,
 	};
 }
 
@@ -190,6 +196,8 @@ function blendDeltas(a: EmotionDeltas, b: EmotionDeltas, blend: number): Emotion
 		confusion: a.confusion * inv + b.confusion * blend,
 		slopeL: a.slopeL * inv + b.slopeL * blend,
 		slopeR: a.slopeR * inv + b.slopeR * blend,
+		winkLeft: a.winkLeft * inv + b.winkLeft * blend,
+		winkRight: a.winkRight * inv + b.winkRight * blend,
 	};
 }
 
@@ -221,7 +229,17 @@ function applyEmotionOverride(base: EmotionDeltas, raw: Record<string, unknown> 
 	if (typeof raw.confusion === "number") next.confusion = raw.confusion;
 	if (typeof raw.slopeL === "number") next.slopeL = raw.slopeL;
 	if (typeof raw.slopeR === "number") next.slopeR = raw.slopeR;
+	if (typeof raw.winkLeft === "number") next.winkLeft = raw.winkLeft;
+	if (typeof raw.winkRight === "number") next.winkRight = raw.winkRight;
 	return next;
+}
+
+function limitedJaw(base: number, d: EmotionDeltas): number {
+	let value = base;
+	if (d.mouthMin !== null) value = Math.max(value, d.mouthMin);
+	if (d.mouthMax !== null) value = Math.min(value, d.mouthMax);
+	if (d.mouthMult !== null) value = value * d.mouthMult + 0.02;
+	return value;
 }
 
 /**
@@ -239,6 +257,8 @@ export function interpolate(
 	dt: number,
 ): boolean {
 	const s = target.state;
+	const ink = geom.eyeStyle === "ink";
+	const story = geom.mouthStyle === "storybook";
 	let stateChanged = false;
 
 	// State or emotion transition — track for unified speed boost
@@ -254,16 +274,21 @@ export function interpolate(
 		ctx.stateTime = 0;
 		stateChanged = true;
 
-		if (!ctx.reducedMotion) {
+		if (!ctx.reducedMotion && !ink) {
 			if (s === "alert") current.shake = 15;
 			if (s === "alert" || s === "reacting") current.bounce = 1.06;
 		}
-		// Dampen lingering values on transition
-		current.confusion *= 0.2;
-		current.happiness *= 0.2;
+		// The ink lids and extended smile must start from the previous frame,
+		// not a single neutral frame between two equally strong expressions.
+		if (!story) {
+			current.confusion *= 0.2;
+			current.happiness *= 0.2;
+		}
+		if (!ink) {
+			current.browLeft *= 0.2;
+			current.browRight *= 0.2;
+		}
 		current.pulse *= 0.1;
-		current.browLeft *= 0.2;
-		current.browRight *= 0.2;
 	}
 	ctx.stateTime += dt;
 	ctx.lastLookAtElapsed += dt;
@@ -325,7 +350,7 @@ export function interpolate(
 			browRTarget = 0.5;
 			tiltTarget = 0.02;
 			// Auto-gaze when no external lookAt push
-			if (!ctx.reducedMotion && ctx.lastLookAtElapsed > 2) {
+			if (!ink && !ctx.reducedMotion && ctx.lastLookAtElapsed > 2) {
 				lookXTarget = 0.3 + Math.sin(ctx.stateTime * 0.7) * 0.15;
 				lookYTarget = -0.3 + Math.cos(ctx.stateTime * 0.5) * 0.1;
 			}
@@ -386,7 +411,7 @@ export function interpolate(
 			mouthTarget = 0.04;
 			lidTarget = 1.0;
 			// Occasional subtle glance toward lower-left (input area)
-			if (!ctx.reducedMotion && ctx.lastLookAtElapsed > 3) {
+			if (!ink && !ctx.reducedMotion && ctx.lastLookAtElapsed > 3) {
 				const glanceCycle = Math.sin(ctx.stateTime * 0.4);
 				if (glanceCycle > 0.7) {
 					lookXTarget = -0.2;
@@ -408,6 +433,11 @@ export function interpolate(
 	const stateOverride = geom.stateOverrides[s];
 	if (stateOverride) {
 		if (typeof stateOverride.mouth === "number") mouthTarget = stateOverride.mouth;
+		if (typeof stateOverride.mouthWidth === "number") mouthWidthTarget = stateOverride.mouthWidth;
+		if (typeof stateOverride.mouthAsym === "number") mouthAsymTarget = stateOverride.mouthAsym;
+		if (typeof stateOverride.squint === "number") squintTarget = stateOverride.squint;
+		if (typeof stateOverride.slopeL === "number") slopeLTarget = stateOverride.slopeL;
+		if (typeof stateOverride.slopeR === "number") slopeRTarget = stateOverride.slopeR;
 		if (typeof stateOverride.lid === "number") lidTarget = stateOverride.lid;
 		if (typeof stateOverride.happiness === "number") happyTarget = stateOverride.happiness;
 		if (typeof stateOverride.confusion === "number") confusionTarget = stateOverride.confusion;
@@ -419,6 +449,18 @@ export function interpolate(
 		if (Array.isArray(stateOverride.eyeScale) && stateOverride.eyeScale.length === 2) {
 			if (typeof stateOverride.eyeScale[0] === "number") eyeScaleLTarget = stateOverride.eyeScale[0];
 			if (typeof stateOverride.eyeScale[1] === "number") eyeScaleRTarget = stateOverride.eyeScale[1];
+		}
+	}
+	if (ink && s === "loading" && target.progress !== null) lidTarget += (target.progress - 0.5) * 0.7;
+	if (ink && !ctx.reducedMotion) {
+		const motion = inkMotion(target, ctx);
+		if (motion.gaze) [lookXTarget, lookYTarget] = motion.gaze;
+		current.bounce = dlerp(current.bounce, 1 + motion.zoom, 0.55, dt);
+		tiltTarget += motion.tilt;
+		if (!geom.lockEyes) {
+			lidTarget += motion.lid;
+			eyeScaleLTarget += motion.scale;
+			eyeScaleRTarget += motion.scale;
 		}
 	}
 	const baseMouthTarget = mouthTarget;
@@ -438,22 +480,16 @@ export function interpolate(
 
 	// --- Compute emotion deltas with intensity and blend ---
 	const intensity = target.intensity;
-	let primaryDeltas = computeEmotionDeltas(target.emotion);
-	primaryDeltas = applyEmotionOverride(primaryDeltas, geom.emotionOverrides[target.emotion]);
-	primaryDeltas = scaleDeltas(primaryDeltas, intensity);
-
-	let deltas: EmotionDeltas;
-	if (target.emotionSecondary !== "neutral" && target.emotionBlend > 0) {
-		let secondaryDeltas = computeEmotionDeltas(target.emotionSecondary);
-		secondaryDeltas = applyEmotionOverride(secondaryDeltas, geom.emotionOverrides[target.emotionSecondary]);
-		secondaryDeltas = scaleDeltas(secondaryDeltas, intensity);
-		deltas = blendDeltas(primaryDeltas, secondaryDeltas, target.emotionBlend);
-	} else {
-		deltas = primaryDeltas;
-	}
-
-	// Scale emotion range by personality expressiveness
-	deltas = scaleDeltas(deltas, geom.animRange);
+	const primary = applyEmotionOverride(computeEmotionDeltas(target.emotion), geom.emotionOverrides[target.emotion]);
+	const blend = target.emotionSecondary === "neutral" ? 0 : target.emotionBlend;
+	const secondary = blend > 0
+		? applyEmotionOverride(computeEmotionDeltas(target.emotionSecondary), geom.emotionOverrides[target.emotionSecondary])
+		: primary;
+	const mixed = blend > 0
+		? blendDeltas(scaleDeltas(primary, intensity), scaleDeltas(secondary, intensity), blend)
+		: scaleDeltas(primary, intensity);
+	const strength = intensity * geom.animRange;
+	const deltas = scaleDeltas(mixed, geom.animRange);
 
 	// Apply emotion deltas to targets
 	happyTarget += deltas.happiness;
@@ -471,14 +507,14 @@ export function interpolate(
 	slopeLTarget += deltas.slopeL;
 	slopeRTarget += deltas.slopeR;
 
-	if (deltas.mouthMin !== null) {
-		mouthTarget = Math.max(mouthTarget, deltas.mouthMin);
-	}
-	if (deltas.mouthMax !== null) {
-		mouthTarget = Math.min(mouthTarget, deltas.mouthMax);
-	}
-	if (deltas.mouthMult !== null) {
-		mouthTarget = mouthTarget * deltas.mouthMult + 0.02;
+	if (story) {
+		// Blend the two completed poses, not their limits: a zero-strength
+		// frown must not close an otherwise open grin.
+		const a = limitedJaw(mouthTarget, primary);
+		const b = limitedJaw(mouthTarget, secondary);
+		mouthTarget += (a + (b - a) * blend - mouthTarget) * strength;
+	} else {
+		mouthTarget = limitedJaw(mouthTarget, deltas);
 	}
 
 	// Emotion-specific idle variations (from ESP32/Vector research)
@@ -486,7 +522,7 @@ export function interpolate(
 	if (!ctx.reducedMotion && (s === "idle" || s === "listening" || s === "waiting")) {
 		const t = ctx.stateTime;
 		const emo = target.emotion;
-		const pm = geom.playMult;
+		const pm = geom.playMult * (ink ? intensity : 1);
 		if (emo === "frustrated" || emo === "determined") {
 			// Slight tremble — fast small oscillation
 			tiltTarget += Math.sin(t * 8) * 0.003 * pm;
@@ -547,7 +583,7 @@ export function interpolate(
 	lidTarget *= (1 - squintTarget * 0.15);
 
 	// Micro-expressions affect the pose, never the caller's persistent gaze command.
-	const microActive = geom.microEnabled && !ctx.reducedMotion && (s === "idle" || s === "listening");
+	const microActive = geom.microEnabled && (!ink || ctx.lastLookAtElapsed > 0.3) && !ctx.reducedMotion && (s === "idle" || s === "listening");
 	const microResult = updateMicro(micro, dt, microActive, geom.microFreqMult, {
 		jitterInterval: geom.microJitterInterval,
 		jitterRangeX: geom.microJitterRangeX,
@@ -590,7 +626,9 @@ export function interpolate(
 
 	// Keep emotion, gaze, body and clock on the selected action. Neutral speech
 	// overrides emotional aperture floors, but still obeys the pack's physical bounds.
-	if (target.articulating) {
+	if (story) {
+		mouthTarget = updateStorybook(current, target, geom, mouthTarget, dt);
+	} else if (target.articulating) {
 		const weight = Math.min(1, current.amplitude / 0.05);
 		mouthTarget += weight * (speakingOpening(current.amplitude, ctx.stateTime) - mouthTarget);
 	}
@@ -627,7 +665,9 @@ export function interpolate(
 	const transitionBoost = ctx.transitionElapsed < 0.3 ? 1.5 : 1.0;
 	const ts = spd * transitionBoost;
 
-	current.mouthOpen = dlerp(current.mouthOpen, mouthTarget, geom.lerpMouth * ts, dt);
+	const articulating = story && (target.articulating || s === "speaking");
+	const jawSpeed = articulating ? Math.max(0.55, geom.lerpMouth * spd) : geom.lerpMouth * ts;
+	current.mouthOpen = dlerp(current.mouthOpen, mouthTarget, jawSpeed, dt);
 	current.happiness = dlerp(current.happiness, happyTarget, geom.lerpHappiness * ts, dt);
 	current.confusion = dlerp(current.confusion, confusionTarget, geom.lerpConfusion * ts, dt);
 	current.browLeft = dlerp(current.browLeft, browLTarget, geom.lerpBrows * ts, dt);
@@ -636,8 +676,10 @@ export function interpolate(
 	current.eyeScaleR = dlerp(current.eyeScaleR, eyeScaleRTarget, geom.lerpEyeScale * ts, dt);
 	current.tilt = dlerp(current.tilt, tiltTarget, geom.lerpTilt * ts, dt);
 	current.blushAlpha = dlerp(current.blushAlpha, blushTarget, geom.lerpBlush * ts, dt);
-	current.winkL = dlerp(current.winkL, target.winkLeft || 0, geom.lerpWink * ts, dt);
-	current.winkR = dlerp(current.winkR, target.winkRight || 0, geom.lerpWink * ts, dt);
+	const winkL = geom.lockEyes ? 0 : clamp(deltas.winkLeft, 0, 1);
+	const winkR = geom.lockEyes ? 0 : clamp(deltas.winkRight, 0, 1);
+	current.winkL = dlerp(current.winkL, Math.max(target.winkLeft || 0, winkL), geom.lerpWink * ts, dt);
+	current.winkR = dlerp(current.winkR, Math.max(target.winkRight || 0, winkR), geom.lerpWink * ts, dt);
 	current.squint = dlerp(current.squint, squintTarget, 0.12 * ts, dt);
 	current.mouthWidth = dlerp(current.mouthWidth, mouthWidthTarget, 0.15 * ts, dt);
 	current.mouthAsymmetry = dlerp(current.mouthAsymmetry, mouthAsymTarget, 0.15 * ts, dt);
@@ -654,7 +696,10 @@ export function interpolate(
 		geom.blinkIntervalOverride,
 		geom.doubleBlinkChance,
 	);
-	const blinkLid = ctx.activeState === "sleeping" ? 0 : blink.lid;
+	// Don't accidentally turn a one-eye cue into a double closure.
+	const winking = Math.max(current.winkL, current.winkR) > 0.12;
+	const holdOpen = ink && (ctx.reducedMotion || winking);
+	const blinkLid = s === "sleeping" ? 0 : holdOpen ? 1 : blink.lid;
 	current.lidTop = dlerp(current.lidTop, Math.min(lidTarget, blinkLid), geom.lerpLid * ts, dt);
 
 	return stateChanged;

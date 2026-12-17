@@ -6,7 +6,20 @@ interface EyeSpecularBounds {
 	bottomRadius: number;
 }
 
-export function getEyeSpecularBounds(style: EyeStyle, ew: number, openH: number, bottomH: number): EyeSpecularBounds {
+// Four quarter ellipses share the same seam. A smile pushes the lower
+// arc above that seam; a steep frown flattens the top arc instead.
+export function inkContour(openH: number, bottomH: number, slope: number) {
+	const h = openH * 0.43;
+	const lift = (openH - bottomH) * 0.43;
+	const pinch = Math.min(1, Math.max(0, (Math.abs(slope) - 0.05) * 1.8));
+	return {
+		top: -h * (1 - pinch * 0.44),
+		bottom: h - lift * 1.77,
+		seam: lift * 0.48 - h * pinch * 0.385,
+	};
+}
+
+export function getEyeSpecularBounds(style: EyeStyle, ew: number, openH: number, bottomH: number, slope = 0): EyeSpecularBounds {
 	// Cubic bezier top/bottom arcs peak at 75% of control-point displacement.
 	const bezierPeak = 0.55 * 0.75;
 	switch (style) {
@@ -72,6 +85,10 @@ export function getEyeSpecularBounds(style: EyeStyle, ew: number, openH: number,
 				topRadius: ew * bezierPeak,
 				bottomRadius: 0,
 			};
+		case "ink": {
+			const { top, bottom } = inkContour(openH, bottomH, slope);
+			return { xRadius: ew, topRadius: -top, bottomRadius: bottom };
+		}
 		default:
 			style satisfies "oval";
 			return {
@@ -114,6 +131,18 @@ export function drawEyeShape(
 				ctx.closePath();
 			}
 			break;
+		case "ink": {
+			const { seam: rise, top, bottom: lower } = inkContour(openH, bottomH, slope);
+			const lid = -top;
+			const k = 0.55228475;
+			ctx.moveTo(ex - ew, eyeY + rise);
+			ctx.bezierCurveTo(ex - ew, eyeY + rise - (lid + rise) * k, ex - ew * k, eyeY - lid, ex, eyeY - lid);
+			ctx.bezierCurveTo(ex + ew * k, eyeY - lid, ex + ew, eyeY + rise - (lid + rise) * k, ex + ew, eyeY + rise);
+			ctx.bezierCurveTo(ex + ew, eyeY + rise + (lower - rise) * k, ex + ew * k, eyeY + lower, ex, eyeY + lower);
+			ctx.bezierCurveTo(ex - ew * k, eyeY + lower, ex - ew, eyeY + rise + (lower - rise) * k, ex - ew, eyeY + rise);
+			ctx.closePath();
+			break;
+		}
 		case "dot":
 			{
 				const radius = Math.min(ew, (openH + bottomH) / 2);

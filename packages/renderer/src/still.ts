@@ -10,10 +10,10 @@ import { hexToRGB } from "./math.js";
 import { validatePack } from "./pack-resolver.js";
 import type { CurrentState, FaceDefinition, FaceEmotion, FaceGeometry, FaceState, StyleVariant, TargetState } from "./types.js";
 
-export type StillFocus = "face" | "eyes" | "mouth";
+export type StillFocus = "face" | "eyes" | "mouth" | "icon";
 
 export interface StillOptions {
-	/** The whole face, or a close-up of the eyes (with brows and glasses) or mouth. */
+	/** Whole face, a simplified small icon, or a close-up of eyes or mouth. */
 	focus?: StillFocus;
 	state?: FaceState;
 	emotion?: FaceEmotion;
@@ -54,11 +54,11 @@ function eyeBox(geom: FaceGeometry, current: CurrentState, target: TargetState, 
 	};
 	const hasBrows = resolveBrowRenderer(geom, target.state, target.emotion, target.emotionSecondary, target.emotionBlend) !== "none";
 	for (const side of [-1, 1]) {
-		const eye = computeEyeFrame(side, current, unit, cx, eyeY, spacing, unit * geom.eyeW, unit * geom.eyeH);
-		include(eye.ex - eye.ew, eye.ex + eye.ew, eyeY - eye.eh, eyeY + eye.eh);
+		const eye = computeEyeFrame(side, current, unit, cx, eyeY, spacing, unit * geom.eyeW, unit * geom.eyeH, geom);
+		include(eye.ex - eye.ew, eye.ex + eye.ew, eye.eyeY - eye.eh, eye.eyeY + eye.eh);
 		if (hasBrows) {
 			const raised = side === -1 ? current.browLeft : current.browRight;
-			const browY = eyeY - eye.eh * geom.browVert - raised * unit * geom.browRange;
+			const browY = eye.eyeY - eye.eh * geom.browVert - raised * unit * geom.browRange;
 			const reach = eye.baseEyeW * geom.browThick + unit * 0.02 + Math.max(0, raised) * unit * geom.browCurve;
 			include(eye.ex - eye.ew, eye.ex + eye.ew, browY - reach, browY + reach);
 		}
@@ -107,13 +107,23 @@ export function renderFaceStill(canvas: HTMLCanvasElement, definition: FaceDefin
 	const target = createTargetState();
 	target.state = options.state ?? "idle";
 	target.emotion = options.emotion ?? "neutral";
+	if (target.state === "speaking" && geom.mouthStyle === "storybook") target.amplitude = 0.55;
+	if (focus === "icon" && geom.headShape === "fullscreen" && geom.mouthStyle === "storybook") {
+		// Optical sizing, independent of the backing-store DPR. Use less width
+		// and spend the extra pixels on the eye silhouettes and stroke weight.
+		geom.mouthW = Math.min(geom.mouthW, 0.345);
+		geom.eyeSpacing = Math.min(geom.eyeSpacing, 0.177);
+		geom.eyeW *= 1.26;
+		geom.eyeH *= 1.22;
+		geom.inkScale = 2.22;
+	}
 	const { current, ctx: pose } = settle(target, geom);
 
 	const scale = Math.min(width, height) / LAYOUT_SIZE;
 	const w = width / scale;
 	const h = height / scale;
 	let zoom = 1, left = 0, top = 0;
-	if (focus !== "face") {
+	if (focus === "eyes" || focus === "mouth") {
 		const scene = computeSceneFrame(w, h, geom);
 		const box = focus === "eyes"
 			? eyeBox(geom, current, target, scene.cx, scene.cy, scene.unit)

@@ -2,7 +2,7 @@ import type { CurrentState, FaceGeometry } from "../types.js";
 import { drawEyeShape, getEyeSpecularBounds } from "./eye-shapes.js";
 import { drawPupilShape } from "./pupils.js";
 import { clamp } from "./shared.js";
-import { computeSpecularCenter, drawSpecularShape } from "./speculars.js";
+import { computeSpecularCenter, drawSpecularShape, fitInkMark } from "./speculars.js";
 
 /** Where one eye sits this frame, in pixels. Brows, lashes and blush hang off it. */
 export interface EyeFrame {
@@ -32,8 +32,11 @@ export function computeEyeFrame(
 	eyeSpacing: number,
 	baseEyeW: number,
 	baseEyeH: number,
+	geom: FaceGeometry,
 ): EyeFrame {
-	const ex = cx + eyeSpacing * side;
+	const override = side < 0 ? geom.eyeLeftOverride : geom.eyeRightOverride;
+	const ink = (override.style ?? geom.eyeStyle) === "ink";
+	let ex = cx + eyeSpacing * side;
 	const eScale = side === -1 ? c.eyeScaleL : c.eyeScaleR;
 	const rawEw = baseEyeW * eScale;
 	const maxEw = eyeSpacing * 0.85; // allow large eyes (kawaii), prevent actual overlap
@@ -41,12 +44,26 @@ export function computeEyeFrame(
 	const eyeScaleClamp = rawEw > 0 ? ew / rawEw : 1;
 	const eh = baseEyeH * eScale * eyeScaleClamp;
 	const wink = side === -1 ? c.winkL : c.winkR;
-	const effectiveLid = c.lidTop * (1 - wink);
+	let effectiveLid = c.lidTop * (1 - wink);
+	if (ink && !geom.lockEyes) {
+		// With no separate pupil it is the whole mark that looks at you.
+		const framed = geom.accessories.some(a => a.type === "glasses" && a.enabled !== false);
+		const travel = inkTravel(geom, unit) * (framed ? 0.47 : 1) * clamp((c.lidTop - 0.16) * 3, 0, 1);
+		const spread = (c.browRight - c.browLeft) * side;
+		ex += travel * c.lookX;
+		eyeY += travel * 0.75 * c.lookY - Math.min(unit * (framed ? 0.012 : 0.025), baseEyeH * 0.18) * spread;
+		effectiveLid *= clamp(1 + spread * 0.26, 0.56, 1.23);
+		if (framed) effectiveLid = Math.min(effectiveLid, 1.06);
+	}
 	const openH = eh * Math.max(0.02, effectiveLid);
 	// Squint amount: compress bottom of eye for Duchenne smile
 	const squishFactor = 1 - c.squint * 0.7;
 	const bottomH = openH * squishFactor;
 	return { side, unit, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH };
+}
+
+export function inkTravel(g: FaceGeometry, unit = 1): number {
+	return unit * Math.min(0.05, g.eyeSpacing * 0.24, g.eyeW * 1.1) * (g.pupilEnabled ? 0.3 : 1);
 }
 
 export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: CurrentState, G: FaceGeometry): void {
@@ -64,7 +81,16 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 	const eyeFill = G.eyeFillColor || G.featureColor;
 	const eyeStroke = G.eyeStrokeColor || G.featureColor;
 
-	if (effectiveLid > 0.08) {
+	const ink = eyeStyle === "ink";
+	if (ink) {
+		const slope = side < 0 ? c.eyeSlopeL : c.eyeSlopeR;
+		// Keep the highlight, pupil and closing lid in the same local frame.
+		ctx.save();
+		ctx.translate(ex, eyeY);
+		ctx.rotate(-side * slope * 1.04);
+		ctx.translate(-ex, -eyeY);
+	}
+	if (effectiveLid > (ink ? 0.14 : 0.08)) {
 		// Open eye — draw shape then clip pupil/specular layers inside it
 		ctx.save();
 		ctx.beginPath();
@@ -76,8 +102,9 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 		ctx.clip();
 
 		if (effectiveLid > 0.25) {
+			const { xRadius, topRadius, bottomRadius } = getEyeSpecularBounds(eyeStyle, ew, openH, bottomH, slope);
+			const height = topRadius + bottomRadius;
 			if (G.pupilEnabled) {
-				const { xRadius, topRadius, bottomRadius } = getEyeSpecularBounds(eyeStyle, ew, openH, bottomH);
 				const yRadius = Math.min(topRadius, bottomRadius);
 				const prx = Math.min(ew * G.pupilSize, xRadius * 0.75);
 				const pry = Math.min(openH * G.pupilSize, yRadius * 0.85, prx);
@@ -88,15 +115,25 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 				const py = eyeY - yRadius * 0.35 + sy * (yRadius * 0.7) + c.lookY * yRadius * 0.28 * follow;
 				ctx.fillStyle = pupilColor;
 				ctx.strokeStyle = pupilColor;
-				const pr = Math.max(1, Math.min(prx, pry));
-				drawPupilShape(ctx, pupilShape, px, py, pr);
+				if (ink) {
+					const r = Math.min(prx, height * 0.33);
+					const dy = height * ((sy - 0.5) * 0.35 + c.lookY * 0.14 * follow);
+					const pos = fitInkMark(ew, openH, bottomH, slope, px - ex, (bottomRadius - topRadius) / 2 + dy, r, r);
+					drawPupilShape(ctx, pupilShape, ex + pos.x, eyeY + pos.y, r);
+				} else {
+					drawPupilShape(ctx, pupilShape, px, py, Math.max(1, Math.min(prx, pry)));
+				}
 			}
 			if (G.specularEnabled && G.specularAlpha > 0) {
-				const { xRadius, topRadius, bottomRadius } = getEyeSpecularBounds(eyeStyle, ew, openH, bottomH);
 				const yRadius = Math.min(topRadius, bottomRadius);
 				// Shape-aware specular size responds to true eye contour bounds.
 				let srx = Math.min(baseEyeW * specSize, xRadius * 0.35);
 				let sry = Math.min(baseEyeH * specSize, yRadius * 0.45, xRadius * 0.3);
+				if (ink) {
+					srx = Math.min(ew * specSize, ew * 0.32, height * 0.18);
+					sry = Math.min(srx * 1.16, height * 0.2);
+					if (specShape !== "circle") sry = srx;
+				}
 				if (eyeStyle === "dot") {
 					srx *= 0.85;
 					sry *= 0.85;
@@ -115,9 +152,10 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 					G.specularLookFollow,
 					srx,
 					sry,
+					slope,
 				);
 				ctx.save();
-				ctx.globalAlpha = clamp(G.specularAlpha, 0, 1);
+				ctx.globalAlpha = clamp(G.specularAlpha, 0, 1) * (ink ? clamp((effectiveLid - 0.25) * 5, 0, 1) : 1);
 				ctx.beginPath();
 				drawSpecularShape(ctx, eyeStyle, sx, sy, srx, sry, specShape);
 				ctx.fillStyle = G.specularColor;
@@ -135,6 +173,17 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 			}
 		}
 		ctx.restore();
+	} else if (ink) {
+		// A wink lifts the upper lid; sleeping lets both lids hang softly.
+		const bend = clamp(1 - c.squint * 3 - (side < 0 ? c.winkL : c.winkR) * 2, -1, 1);
+		const bow = Math.min(ew, eh * 0.5) * bend * 0.55;
+		ctx.beginPath();
+		ctx.moveTo(ex - ew, eyeY - bow * 0.36);
+		ctx.quadraticCurveTo(ex, eyeY + bow, ex + ew, eyeY - bow * 0.36);
+		ctx.lineCap = "round";
+		ctx.lineWidth = ew * 0.29 * G.inkScale;
+		ctx.strokeStyle = eyeStroke;
+		ctx.stroke();
 	} else {
 		// Closed eye (line) — tilt endpoints to match slope
 		const slope = side === -1 ? c.eyeSlopeL : c.eyeSlopeR;
@@ -147,6 +196,7 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 		ctx.strokeStyle = eyeStroke;
 		ctx.stroke();
 	}
+	if (ink) ctx.restore();
 }
 
 export function drawBlush(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: CurrentState, G: FaceGeometry): void {

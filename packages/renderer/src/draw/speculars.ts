@@ -1,6 +1,30 @@
 import type { EyeStyle, SpecularShape } from "../types.js";
-import { getEyeSpecularBounds } from "./eye-shapes.js";
+import { getEyeSpecularBounds, inkContour } from "./eye-shapes.js";
 import { clamp, pathRoundedRect } from "./shared.js";
+
+/**
+ * Fit the whole mark, including its corners, into an ink eye. At normalized
+ * distance u from the center, each lid follows seam + (pole - seam) sqrt(1-u^2).
+ * The far edge limits clearance, except on a smiling lower lid which dips inward.
+ */
+export function fitInkMark(
+	ew: number, openH: number, bottomH: number, slope: number,
+	x: number, y: number, rx: number, ry: number,
+) {
+	const { top, bottom, seam } = inkContour(openH, bottomH, slope);
+	const height = bottom - top;
+	const pad = Math.min(ew, height) * 0.045;
+	const roof = Math.max(bottom, seam);
+	const span = Math.max(0.0001, roof - top);
+	const needed = clamp((roof - bottom + 2 * (ry + pad)) / span, 0, 1);
+	const edge = Math.max(0, ew * Math.sqrt(1 - needed * needed) - rx - pad);
+	const dx = clamp(x, -edge, edge);
+	const u = Math.min(1, (Math.abs(dx) + rx + pad) / Math.max(0.0001, ew));
+	const arch = Math.sqrt(1 - u * u);
+	const high = seam + (top - seam) * arch;
+	const low = Math.min(bottom, seam + (bottom - seam) * arch);
+	return { x: dx, y: clamp(y, high + ry + pad, low - ry - pad) };
+}
 
 export function computeSpecularCenter(
 	style: EyeStyle,
@@ -16,8 +40,9 @@ export function computeSpecularCenter(
 	specularLookFollow: number,
 	rx = 0,
 	ry = 0,
+	slope = 0,
 ): { x: number; y: number } {
-	const { xRadius, topRadius, bottomRadius } = getEyeSpecularBounds(style, ew, openH, bottomH);
+	const { xRadius, topRadius, bottomRadius } = getEyeSpecularBounds(style, ew, openH, bottomH, slope);
 	const sx = clamp(specularShiftX, 0, 1);
 	const sy = clamp(specularShiftY, 0, 1);
 	const follow = clamp(specularLookFollow, 0, 1);
@@ -32,6 +57,10 @@ export function computeSpecularCenter(
 
 	const rawX = baseX + gazeX;
 	const rawY = baseY + gazeY;
+	if (style === "ink") {
+		const pos = fitInkMark(ew, openH, bottomH, slope, rawX - ex, rawY - eyeY, rx, ry);
+		return { x: ex + pos.x, y: eyeY + pos.y };
+	}
 	const minX = ex - xRadius + rx;
 	const maxX = ex + xRadius - rx;
 	const minY = top + ry;

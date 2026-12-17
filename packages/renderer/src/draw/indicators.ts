@@ -1,4 +1,5 @@
 import type { CurrentState, FaceGeometry, FaceState } from "../types.js";
+import { inkTravel } from "./eyes.js";
 
 const ORBIT = 0.03;
 const GAP = 0.015;
@@ -29,7 +30,9 @@ function cueAnchor(g: FaceGeometry, sleep: boolean, roomRight: number, roomAbove
 		|| Object.keys(g.browRendererByEmotion).length > 0;
 	const lashes = g.eyelashStyle !== "none";
 	const browPad = hasBrow ? g.eyeW * (g.browThick + Math.max(0, -g.browMin) * 0.1) : 0;
-	const half = Math.max(width * (lashes ? 1.15 : 1.075), width * 0.85 + browPad);
+	const ink = (g.eyeRightOverride.style || g.eyeStyle) === "ink";
+	const half = Math.max(width * (lashes ? 1.15 : 1.075), width * 0.85 + browPad)
+		+ (ink ? (sleep ? 0 : inkTravel(g)) + width * 0.17 : 0);
 	let edge = g.eyeSpacing + half;
 	let glasses = false;
 	for (const a of g.accessories) {
@@ -53,7 +56,7 @@ function cueAnchor(g: FaceGeometry, sleep: boolean, roomRight: number, roomAbove
 	if (minY > y) return null;
 	const sideFits = right <= maxX;
 	if (!hasBrow && !lashes && !glasses) {
-		const rim = g.eyeY - eyeTop(g, width, height, sleep);
+		const rim = g.eyeY - eyeTop(g, width, height, sleep) - (ink ? 0.09 : 0);
 		// Keep the original pose if clear. Compact a raised orbit on a narrow forehead.
 		const orbit = !sleep && y + pad > rim ? 0.022 : ORBIT;
 		const top = Math.min(y, rim - pad + (ORBIT - orbit));
