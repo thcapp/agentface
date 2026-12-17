@@ -78,7 +78,7 @@ const server = Bun.serve({
 	port: 0,
 	fetch(request) {
 		if (new URL(request.url).pathname === "/renderer.js") return new Response(Bun.file(build.outputs[0].path));
-		return new Response("<!doctype html><title>Open Face visual QA</title>", { headers: { "Content-Type": "text/html" } });
+		return new Response("<!doctype html><title>Agentface visual QA</title>", { headers: { "Content-Type": "text/html" } });
 	},
 });
 

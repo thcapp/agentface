@@ -1,5 +1,5 @@
 /**
- * @openface/filter — Filtering/normalization pipeline for raw AI agent output.
+ * @agentface/filter — Filtering/normalization pipeline for raw AI agent output.
  * Transforms raw provider messages into clean StateUpdate messages.
  */
 

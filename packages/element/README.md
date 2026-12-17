@@ -1,4 +1,4 @@
-# @openface/element
+# @agentface/element
 
 `<open-face>` web component. Drop-in animated AI face.
 

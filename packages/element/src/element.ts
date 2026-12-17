@@ -1,5 +1,5 @@
-import { dressFace, FaceRenderer, STATES, EMOTIONS } from "@openface/renderer";
-import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant, Viseme } from "@openface/renderer";
+import { dressFace, FaceRenderer, STATES, EMOTIONS } from "@agentface/renderer";
+import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant, Viseme } from "@agentface/renderer";
 import { BUILTIN_FACES } from "./builtin-faces.js";
 import { ShapeOutline, isDisplayShape, shapeFit } from "./shapes.js";
 

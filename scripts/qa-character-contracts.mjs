@@ -28,7 +28,7 @@ const server = Bun.serve({
 	fetch(request) {
 		if (new URL(request.url).pathname === "/renderer.js") return new Response(Bun.file(build.outputs[0].path));
 		if (new URL(request.url).pathname === "/faces/index.json") return Response.json(manifest);
-		return new Response("<!doctype html><html lang='en'><title>Open Face Character QA</title><body></body></html>", {
+		return new Response("<!doctype html><html lang='en'><title>Agentface Character QA</title><body></body></html>", {
 			headers: { "Content-Type": "text/html" },
 		});
 	},
@@ -249,7 +249,7 @@ try {
 			h1{font-size:22px;margin:0 0 18px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 			.card{border:1px solid #c5c1b8;background:#fff}.card div{padding:9px}
 			canvas{display:block;width:100%;height:204px;background:repeating-conic-gradient(#d8d5cf 0% 25%,#eeeae3 0% 50%) 50%/18px 18px}
-			</style><h1>Open Face / idle / current sources</h1><main class="grid"></main>`;
+			</style><h1>Agentface / idle / current sources</h1><main class="grid"></main>`;
 			const portraits = [];
 			for (const pack of packs) {
 				const card = document.createElement("section"); card.className = "card";
@@ -264,7 +264,7 @@ try {
 			}
 			advance(240);
 			window.showPose = (speaking, transparent) => {
-				document.querySelector("h1").textContent = `Open Face / ${speaking ? "speaking" : "idle"} / ${transparent ? "transparent" : "solid"}`;
+				document.querySelector("h1").textContent = `Agentface / ${speaking ? "speaking" : "idle"} / ${transparent ? "transparent" : "solid"}`;
 				for (const r of portraits) {
 					r.setStyle(transparent ? "minimal" : "classic");
 					r.setState({ state: speaking ? "speaking" : "idle", emotion: speaking ? "happy" : "neutral", amplitude: speaking ? 0.65 : 0 });

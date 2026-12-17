@@ -7,7 +7,7 @@
  * because Durable Object requests may otherwise interleave while waiting on KV.
  */
 
-import { parsePackRef } from "@openface/renderer/pack-resolver";
+import { parsePackRef } from "@agentface/renderer/pack-resolver";
 import { type Owner, ownsRecord } from "./auth-session.js";
 
 export interface ClaimRecord {

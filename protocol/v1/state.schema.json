@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://agentface.app/protocol/v1/state.schema.json",
-  "title": "Open Face State Message",
-  "description": "JSON schema for Open Face state messages. All fields are optional — partial updates merge into current state.",
+  "title": "Agentface State Message",
+  "description": "JSON schema for Agentface state messages. All fields are optional — partial updates merge into current state.",
   "type": "object",
   "properties": {
     "state": {

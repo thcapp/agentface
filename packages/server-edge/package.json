@@ -1,7 +1,7 @@
 {
-  "name": "@openface/server-edge",
+  "name": "@agentface/server-edge",
   "version": "0.1.0",
-  "description": "Open Face edge server — Cloudflare Workers + Durable Objects",
+  "description": "Agentface edge server — Cloudflare Workers + Durable Objects",
   "type": "module",
   "main": "src/worker.ts",
   "scripts": {
@@ -10,8 +10,8 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@openface/renderer": "workspace:*",
-    "@openface/server": "workspace:*"
+    "@agentface/renderer": "workspace:*",
+    "@agentface/server": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250320.0",

@@ -1,10 +1,10 @@
 {
-  "name": "@openface/mcp",
+  "name": "@agentface/mcp",
   "version": "0.1.0",
-  "description": "MCP server for controlling Open Face from Claude and other AI clients",
+  "description": "MCP server for controlling Agentface from Claude and other AI clients",
   "type": "module",
   "bin": {
-    "openface-mcp": "src/index.ts"
+    "agentface-mcp": "src/index.ts"
   },
   "scripts": {
     "start": "bun src/index.ts",

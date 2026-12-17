@@ -1,8 +1,8 @@
-# Open Face Protocol v1
+# Agentface Protocol v1
 
 ## Overview
 
-The Open Face Protocol defines how AI agents express visual state through animated faces. It consists of two schemas:
+The Agentface Protocol defines how AI agents express visual state through animated faces. It consists of two schemas:
 
 1. [State messages](https://agentface.app/protocol/v1/state.schema.json): JSON updates and WebSocket frames.
 2. [Face definitions](https://agentface.app/protocol/v1/face.schema.json): `.face.json` files that define a face's visual identity.

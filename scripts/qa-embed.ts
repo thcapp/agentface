@@ -21,6 +21,7 @@ const ours = Bun.serve({
 		if (pathname === "/ws/viewer") { server.upgrade(request); return; }
 		if (pathname === "/open-face.js") return new Response(script, { headers: { ...cors, "Content-Type": "text/javascript" } });
 		if (pathname === "/same") return page('<open-face face="missing"></open-face>');
+		if (pathname === "/both") return page('<agent-face face="robot"></agent-face><open-face face="robot"></open-face>');
 		served.push(pathname);
 		const file = Bun.file(root + pathname.slice(1));
 		return await file.exists() ? new Response(file, { headers: cors }) : new Response("", { status: 404, headers: cors });
@@ -85,6 +86,15 @@ try {
 	deepEqual(served, ["/faces/index.json", "/faces/missing.face.json", "/faces/community/missing.face.json"],
 		"the same folder is searched once even when the requested face is absent");
 	await same.close();
+
+	// <agent-face> is the current name; it must behave like <open-face>, side by side.
+	const both = await browser.newPage();
+	await both.goto(`http://127.0.0.1:${ours.port}/both`);
+	await both.waitForFunction(() => [...document.querySelectorAll("agent-face, open-face")].every(face => face.getAttribute("loaded-face") === "robot"));
+	await both.evaluate(() => document.querySelector("agent-face")!.setAttribute("face", "frog"));
+	await both.waitForFunction(() => document.querySelector("agent-face")!.getAttribute("loaded-face") === "frog");
+	equal(await both.evaluate(() => document.querySelector("agent-face")!.shadowRoot?.querySelector("canvas") ? "drawn" : "empty"), "drawn");
+	await both.close();
 	console.log("Embedded faces prefer the module, preserve custom mappings and load each file once");
 } finally {
 	await browser.close();

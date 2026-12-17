@@ -1,5 +1,5 @@
 import { getSession, getSessionToken, oauthEnabled } from "./auth-session.js";
-import { validatePack } from "@openface/renderer/pack-resolver";
+import { validatePack } from "@agentface/renderer/pack-resolver";
 import type { GalleryIndexEntry, GalleryRecord } from "./gallery-index.js";
 import { callGallery } from "./rooms.js";
 import { GALLERY_TAGS, checkGalleryRateLimit, randomSuffix, slugify } from "./gallery-utils.js";

@@ -6,9 +6,9 @@
  * deadlines share the room's one alarm. A setTimeout would keep the room awake.
  */
 
-import { PlaybackClock } from "@openface/server/audio";
-import { createDefaultState } from "@openface/server/state";
-import type { FaceStateData } from "@openface/server/state";
+import { PlaybackClock } from "@agentface/server/audio";
+import { createDefaultState } from "@agentface/server/state";
+import type { FaceStateData } from "@agentface/server/state";
 
 interface Saved {
 	state: FaceStateData;

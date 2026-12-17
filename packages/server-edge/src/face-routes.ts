@@ -1,4 +1,4 @@
-import { parsePackRef, resolvePack } from "@openface/renderer/pack-resolver";
+import { parsePackRef, resolvePack } from "@agentface/renderer/pack-resolver";
 import { type Addresses, viewerSocket } from "./addresses.js";
 import { getSession, getSessionToken, oauthEnabled, type Owner } from "./auth-session.js";
 import type { Actor } from "./face-record.js";

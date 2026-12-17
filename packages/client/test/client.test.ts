@@ -105,7 +105,7 @@ describe("setState", () => {
 	test("throws on non-ok response", async () => {
 		setupFetch({ error: "bad" }, 400);
 		client = new OpenFaceClient("http://localhost:9999");
-		expect(client.setState({ state: "invalid" as any })).rejects.toThrow("Open Face API error: 400");
+		expect(client.setState({ state: "invalid" as any })).rejects.toThrow("Agentface API error: 400");
 	});
 });
 
@@ -133,7 +133,7 @@ describe("getState", () => {
 	test("throws on non-ok response", async () => {
 		setupFetch({}, 500);
 		const client = new OpenFaceClient("http://localhost:9999");
-		expect(client.getState()).rejects.toThrow("Open Face API error: 500");
+		expect(client.getState()).rejects.toThrow("Agentface API error: 500");
 	});
 });
 

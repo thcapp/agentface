@@ -7,7 +7,7 @@ export type ContentCategory = "display" | "status" | "summarizable" | "internal"
 /** Emotion signal source for intensity calibration. */
 export type EmotionSource = "pattern" | "state" | "transformer";
 
-/** Face states (mirrored from @openface/renderer). */
+/** Face states (mirrored from @agentface/renderer). */
 export const STATES = [
 	"idle", "thinking", "speaking", "listening",
 	"reacting", "puzzled", "alert", "working", "sleeping",
@@ -15,7 +15,7 @@ export const STATES = [
 ] as const;
 export type FaceState = (typeof STATES)[number];
 
-/** Face emotions (mirrored from @openface/renderer). */
+/** Face emotions (mirrored from @agentface/renderer). */
 export const EMOTIONS = [
 	"neutral", "happy", "sad", "confused",
 	"excited", "concerned", "surprised", "playful",
@@ -23,7 +23,7 @@ export const EMOTIONS = [
 ] as const;
 export type FaceEmotion = (typeof EMOTIONS)[number];
 
-/** StateUpdate compatible with @openface/renderer. */
+/** StateUpdate compatible with @agentface/renderer. */
 export interface StateUpdate {
 	state?: FaceState;
 	emotion?: FaceEmotion;

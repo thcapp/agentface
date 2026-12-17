@@ -1,11 +1,11 @@
 /**
- * @openface/client — Control an Open Face from any agent.
+ * @agentface/client — Control an Agentface from any agent.
  *
  * Works with both self-hosted Bun server and Cloudflare edge server.
  *
  * Usage:
  * ```ts
- * import { OpenFaceClient } from "@openface/client";
+ * import { OpenFaceClient } from "@agentface/client";
  * const face = new OpenFaceClient("https://face.example.com", { apiKey: "secret" });
  * await face.setState({ state: "thinking", emotion: "happy" });
  * await face.setState({ state: "speaking", amplitude: 0.7, text: "Hello!" });
@@ -138,7 +138,7 @@ export class OpenFaceClient {
 				signal: controller.signal,
 			});
 			if (!res.ok) {
-				throw new Error(`Open Face API error: ${res.status} ${res.statusText}`);
+				throw new Error(`Agentface API error: ${res.status} ${res.statusText}`);
 			}
 			return await res.json();
 		} finally {
@@ -154,7 +154,7 @@ export class OpenFaceClient {
 				signal: controller.signal,
 			});
 			if (!res.ok) {
-				throw new Error(`Open Face API error: ${res.status} ${res.statusText}`);
+				throw new Error(`Agentface API error: ${res.status} ${res.statusText}`);
 			}
 			return await res.json() as Record<string, unknown>;
 		} finally {

@@ -1,5 +1,5 @@
 // Build a self-contained OpenClaw plugin folder. Copying packages/plugin by itself
-// cannot work outside this repository, because it imports @openface/filter.
+// cannot work outside this repository, because it imports @agentface/filter.
 import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

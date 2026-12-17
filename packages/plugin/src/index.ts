@@ -1,13 +1,13 @@
-// @openface/plugin — OpenClaw plugin for Open Face
+// @agentface/plugin — OpenClaw plugin for Agentface
 //
 // Drives the face from agent lifecycle events. Single authority model:
 // - This plugin owns state transitions (thinking, working, speaking, idle)
 // - TTS server owns audio delivery (chunks via /api/audio)
 // - Viewer owns amplitude (extracted from audio waveform client-side)
 //
-// Install: see README.md. The built folder bundles @openface/filter.
+// Install: see README.md. The built folder bundles @agentface/filter.
 
-import { cleanForDisplay, detectFromText, blendEmotions, summarizeToolCall } from "@openface/filter";
+import { cleanForDisplay, detectFromText, blendEmotions, summarizeToolCall } from "@agentface/filter";
 
 const DEFAULT_FACE_URL = "http://127.0.0.1:9999";
 const DEFAULT_TTS_URL = "http://127.0.0.1:9200";
@@ -131,8 +131,8 @@ function isInternalTool(name: string, input: unknown): boolean {
 
 const plugin = {
 	id: "openface",
-	name: "Open Face",
-	description: "Drives Open Face from agent lifecycle events",
+	name: "Agentface",
+	description: "Drives Agentface from agent lifecycle events",
 
 	register(api: any) {
 		const cfg = api.pluginConfig ?? api.config?.plugins?.entries?.openface?.config ?? {};

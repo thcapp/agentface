@@ -1,10 +1,10 @@
-# @openface/client
+# @agentface/client
 
 Control a local or hosted Agentface display over HTTP. This package is part of the Bun workspace, not an npm install.
 
 ## Usage
 
-Run `bun install` at the repository root. From a TypeScript file there, use the relative import below. A workspace that declares this package as a dependency can import from `"@openface/client"` instead.
+Run `bun install` at the repository root. From a TypeScript file there, use the relative import below. A workspace that declares this package as a dependency can import from `"@agentface/client"` instead.
 
 ```ts
 import { OpenFaceClient } from "./packages/client/src/index.ts";

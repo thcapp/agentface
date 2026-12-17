@@ -1,12 +1,12 @@
 {
-  "name": "@openface/plugin",
+  "name": "@agentface/plugin",
   "version": "0.1.0",
-  "description": "OpenClaw plugin — drives Open Face from agent lifecycle events",
+  "description": "OpenClaw plugin — drives Agentface from agent lifecycle events",
   "type": "module",
   "main": "src/index.ts",
   "files": ["src/", "openclaw.plugin.json", "README.md"],
   "license": "MIT",
   "dependencies": {
-    "@openface/filter": "workspace:*"
+    "@agentface/filter": "workspace:*"
   }
 }

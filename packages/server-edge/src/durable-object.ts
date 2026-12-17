@@ -7,9 +7,9 @@
 import {
 	DEFAULT_MAX_AUDIO_B64_CHARS, DEFAULT_MAX_AUDIO_BYTES,
 	base64DurationMs, binaryDurationMs, encodeBase64, nextAudioSeq, readAudioSeq,
-} from "@openface/server/audio";
-import { relayChat } from "@openface/server/gateway";
-import { clearEphemeral, holdsWithoutTimeout, mergeState, publicState } from "@openface/server/state";
+} from "@agentface/server/audio";
+import { relayChat } from "@agentface/server/gateway";
+import { clearEphemeral, holdsWithoutTimeout, mergeState, publicState } from "@agentface/server/state";
 import { changeRecord, checkKey, claimHandler, needsKey, providedKey, type RecordChange } from "./face-record.js";
 import { galleryHandler, type GalleryRequest } from "./gallery-index.js";
 import { LiveState } from "./live-state.js";

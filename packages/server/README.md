@@ -1,6 +1,6 @@
-# @openface/server
+# @agentface/server
 
-Open Face server. Bun runtime. Port 9999.
+Agentface server. Bun runtime. Port 9999.
 
 Serves the face viewer, dashboard, state relay, audio relay, and chat proxy.
 

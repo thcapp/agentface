@@ -1,4 +1,4 @@
-# @openface/plugin
+# @agentface/plugin
 
 Animate Agentface from OpenClaw turns. The plugin ID is `openface`.
 
@@ -14,9 +14,9 @@ openclaw plugins install --link ./packages/plugin/dist
 openclaw plugins inspect openface --runtime --json
 ```
 
-Review the local source and the [conversation read request](https://docs.openclaw.ai/plugins/manifest/capabilities) before accepting. The plugin needs it for `before_agent_run` and `agent_end`. Check that inspection reports both under `typedHooks` and no blocked-hook warnings. The package is named `@openface/plugin`, but OpenClaw uses the manifest ID `openface`.
+Review the local source and the [conversation read request](https://docs.openclaw.ai/plugins/manifest/capabilities) before accepting. The plugin needs it for `before_agent_run` and `agent_end`. Check that inspection reports both under `typedHooks` and no blocked-hook warnings. The package is named `@agentface/plugin`, but OpenClaw uses the manifest ID `openface`.
 
-Keep the linked folder in place. It bundles `@openface/filter`; the source folder alone cannot run outside this workspace. After code changes, rebuild with `bun run build:plugin` and reload the plugin in OpenClaw. For a local display, run `bun run dev` in a separate terminal, open [the dashboard](http://127.0.0.1:9999/dashboard) and send a message through your configured OpenClaw gateway.
+Keep the linked folder in place. It bundles `@agentface/filter`; the source folder alone cannot run outside this workspace. After code changes, rebuild with `bun run build:plugin` and reload the plugin in OpenClaw. For a local display, run `bun run dev` in a separate terminal, open [the dashboard](http://127.0.0.1:9999/dashboard) and send a message through your configured OpenClaw gateway.
 
 ## Configure
 

@@ -1,6 +1,9 @@
 /*
   Cache-Control: public, max-age=0, must-revalidate
 
+/agent-face.js
+  Cache-Control: public, max-age=0, must-revalidate
+
 /open-face.js
   Cache-Control: public, max-age=0, must-revalidate
 

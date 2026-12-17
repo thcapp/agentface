@@ -1,4 +1,4 @@
-# @openface/server-edge
+# @agentface/server-edge
 
 The hosted face server: Cloudflare Workers + Durable Objects. It runs [live.agentface.app](https://agentface.app/#claim) and my.agentface.app, and still answers on oface.io, the earlier address.
 

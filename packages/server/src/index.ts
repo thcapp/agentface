@@ -1,5 +1,5 @@
 /**
- * Open Face — WebSocket Relay Server (Bun)
+ * Agentface — WebSocket Relay Server (Bun)
  *
  * Pure state relay. No audio, no image generation.
  * Receives state from agents, broadcasts to viewers.
@@ -428,7 +428,7 @@ export const server = Bun.serve<WsData>({
 	},
 });
 
-log("START", `Open Face server listening on :${PORT}`);
+log("START", `Agentface server listening on :${PORT}`);
 log("START", `API:    http://127.0.0.1:${PORT}/api/state`);
 log("START", `Health: http://127.0.0.1:${PORT}/health`);
 log("START", `WS:     ws://127.0.0.1:${PORT}/ws/viewer`);

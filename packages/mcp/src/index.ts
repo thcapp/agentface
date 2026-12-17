@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 /**
- * @openface/mcp — MCP server for controlling Open Face from Claude and other AI clients.
+ * @agentface/mcp — MCP server for controlling Agentface from Claude and other AI clients.
  *
  * 8 tools: set_face_state, set_face_look, face_wink, face_speak, set_face_progress, face_emote, get_face_state, face_reset
  *

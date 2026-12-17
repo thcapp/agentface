@@ -1,11 +1,11 @@
-# @openface/renderer
+# @agentface/renderer
 
 Canvas2D face rendering engine. Zero dependencies.
 
 ## Usage
 
 ```ts
-import { FaceRenderer } from "@openface/renderer";
+import { FaceRenderer } from "@agentface/renderer";
 
 const renderer = new FaceRenderer({ canvas: myCanvas });
 renderer.start();

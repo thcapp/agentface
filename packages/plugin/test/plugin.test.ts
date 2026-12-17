@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeEach, mock } from "bun:test";
 
-// ── Mock @openface/filter before plugin import ──
-mock.module("@openface/filter", () => ({
+// ── Mock @agentface/filter before plugin import ──
+mock.module("@agentface/filter", () => ({
 	cleanForDisplay: (text: string) => text.trim(),
 	detectFromText: () => [{ emotion: "neutral", intensity: 0.5, source: "pattern" }],
 	blendEmotions: (signals: any[]) => ({
@@ -55,7 +55,7 @@ describe("plugin registration", () => {
 
 	test("exports plugin with id, name, description", () => {
 		expect(plugin.id).toBe("openface");
-		expect(plugin.name).toBe("Open Face");
+		expect(plugin.name).toBe("Agentface");
 		expect(typeof plugin.description).toBe("string");
 		expect(typeof plugin.register).toBe("function");
 	});

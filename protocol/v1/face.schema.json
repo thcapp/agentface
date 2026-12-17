@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://agentface.app/protocol/v1/face.schema.json",
-  "title": "Open Face Definition",
+  "title": "Agentface Definition",
   "description": "Schema for .face.json files — defines the visual identity of a face pack",
   "type": "object",
   "required": ["meta", "geometry", "palette"],

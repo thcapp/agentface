@@ -1,6 +1,6 @@
 {
   "id": "openface",
-  "name": "Open Face",
+  "name": "Agentface",
   "version": "0.1.0",
   "description": "Animates an Agentface display from OpenClaw lifecycle events",
   "contracts": {

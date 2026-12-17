@@ -1,5 +1,5 @@
 {
-  "name": "@openface/renderer",
+  "name": "@agentface/renderer",
   "version": "0.1.0",
   "description": "Canvas2D face rendering engine — zero dependencies",
   "type": "module",

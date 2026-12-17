@@ -41,3 +41,5 @@ queue/
 repos/
 state/
 templates/
+packages/server/public/agent-face.js
+site/agent-face.js

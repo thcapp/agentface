@@ -1,4 +1,4 @@
-# @openface/mcp
+# @agentface/mcp
 
 An MCP stdio server that gives Claude and other MCP clients eight tools to control Agentface. It sends HTTP requests to a running face server.
 

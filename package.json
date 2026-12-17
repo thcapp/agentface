@@ -5,7 +5,7 @@
   "description": "Animated faces for AI agents — protocol, renderer, server",
   "repository": {
     "type": "git",
-    "url": "https://github.com/thcapp/openface.git"
+    "url": "https://github.com/thcapp/agentface.git"
   },
   "homepage": "https://agentface.app",
   "workspaces": [
@@ -13,8 +13,8 @@
   ],
 	"scripts": {
 		"build": "bun run build:element && bun run build:server && bun run build:edge",
-    "build:element": "bun build packages/element/src/index.ts --outdir packages/element/dist --target browser --minify --entry-naming open-face.js",
-    "build:server": "cp packages/element/dist/open-face.js packages/server/public/ && rm -rf packages/server/public/faces && mkdir -p packages/server/public/faces && cp -r faces/* packages/server/public/faces/",
+    "build:element": "bun build packages/element/src/index.ts --outdir packages/element/dist --target browser --minify --entry-naming open-face.js && cp packages/element/dist/open-face.js packages/element/dist/agent-face.js",
+    "build:server": "cp packages/element/dist/open-face.js packages/element/dist/agent-face.js packages/server/public/ && rm -rf packages/server/public/faces && mkdir -p packages/server/public/faces && cp -r faces/* packages/server/public/faces/",
 		"build:plugin": "bun scripts/build-plugin.ts",
 		"build:edge": "mkdir -p packages/server-edge/public && cp packages/server/public/index.html packages/server/public/dashboard.html packages/server/public/_headers packages/element/dist/open-face.js packages/server-edge/public/ && rm -rf packages/server-edge/public/faces && cp -r faces packages/server-edge/public/faces",
     "dev": "bun run build:element && bun run build:server && bun packages/server/src/index.ts",

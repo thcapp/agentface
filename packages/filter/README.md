@@ -1,4 +1,4 @@
-# @openface/filter
+# @agentface/filter
 
 Turn provider responses into Agentface state updates. The filter returns data; it does not send it to a server.
 
@@ -22,7 +22,7 @@ console.log(result.displayText); // I found two matches.
 console.log(result.category);    // display
 ```
 
-Workspaces with an explicit dependency can import from `"@openface/filter"`. Inspect `result.category` before sending `result.stateUpdate`: an `internal` message may still have raw text in `detail`. Cleaning and length limits do not redact sensitive information.
+Workspaces with an explicit dependency can import from `"@agentface/filter"`. Inspect `result.category` before sending `result.stateUpdate`: an `internal` message may still have raw text in `detail`. Cleaning and length limits do not redact sensitive information.
 
 ## Pipeline
 

@@ -1,7 +1,7 @@
 {
-  "name": "@openface/server",
+  "name": "@agentface/server",
   "version": "0.1.0",
-  "description": "Open Face WebSocket relay server (Bun)",
+  "description": "Agentface WebSocket relay server (Bun)",
   "type": "module",
   "main": "src/index.ts",
   "exports": {
