@@ -20,7 +20,7 @@ type FaceManifest = {
 const ROOT = resolve(import.meta.dir, "../../..");
 const MANIFEST_PATH = resolve(ROOT, "faces/index.json");
 const BUILTIN_PATH = resolve(ROOT, "packages/element/src/builtin-faces.ts");
-const SITE_INDEX_PATH = resolve(ROOT, "site/index.html");
+const SITE_MANIFEST_PATH = resolve(ROOT, "site/faces/index.json");
 const SITE_DASHBOARD_PATH = resolve(ROOT, "site/dashboard.html");
 const SITE_TEST_PATH = resolve(ROOT, "site/test.html");
 const SITE_BUILDER_PATH = resolve(ROOT, "site/builder.html");
@@ -107,16 +107,18 @@ describe("face manifest integrity", () => {
 		const manifest = readManifest();
 		const siteDashboardSource = readFileSync(SITE_DASHBOARD_PATH, "utf8");
 		const siteTestSource = readFileSync(SITE_TEST_PATH, "utf8");
-		const siteBuilderSource = readFileSync(SITE_BUILDER_PATH, "utf8");
+		// The Builder consumes this file at runtime. Its offline fallback is exercised
+		// in the private site's browser suite rather than by parsing its bundled JS.
+		const siteManifest = JSON.parse(readFileSync(SITE_MANIFEST_PATH, "utf8"));
 
 		const officialManifestIds = sorted((Array.isArray(manifest.official) ? manifest.official : []).map(face => face.id));
 		const dashboardIds = sorted(parseStringArrayLiteral(siteDashboardSource, "DEFAULT_PACKS"));
 		const testPageDefaultIds = sorted(parseStringArrayLiteral(siteTestSource, "DEFAULT_PACKS"));
-		const builderFallbackIds = sorted(parseStringArrayLiteral(siteBuilderSource, "FALLBACK_PACKS"));
+		expect(siteManifest).toEqual(manifest);
 
 		expect(dashboardIds).toEqual(officialManifestIds);
 		expect(testPageDefaultIds).toEqual(officialManifestIds);
-		expect(builderFallbackIds).toEqual(["default"]);
-		expect(siteBuilderSource).toMatch(/fetch\((?:assetUrl\()?"faces\/index\.json"\)/);
+		expect(officialManifestIds).toContain("default");
+		expect(manifest.official.find(pack => pack.id === "default")?.file).toBe("default.face.json");
 	});
 });
