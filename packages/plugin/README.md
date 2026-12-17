@@ -1,22 +1,26 @@
 # @openface/plugin
 
-OpenClaw plugin that drives an Open Face server from agent lifecycle events.
+Animate Agentface from OpenClaw turns. The plugin ID is `openface`.
 
 ## Install
 
-From the repository root, build a self-contained folder and copy it:
+From the repository root with Bun and OpenClaw installed (tested with OpenClaw 2026.12.14):
 
 ```bash
 bun install
 bun run build:plugin
-cp -r packages/plugin/dist ~/.openclaw/plugins/openface
+openclaw plugins validate --root ./packages/plugin/dist
+openclaw plugins install --link ./packages/plugin/dist
+openclaw plugins inspect openface --runtime --json
 ```
 
-Copy `dist`, not the package folder. The source imports another package from this repository and does not load on its own.
+Review the local source and the [conversation read request](https://docs.openclaw.ai/plugins/manifest/capabilities) before accepting. The plugin needs it for `before_agent_run` and `agent_end`. Check that inspection reports both under `typedHooks` and no blocked-hook warnings. The package is named `@openface/plugin`, but OpenClaw uses the manifest ID `openface`.
+
+Keep the linked folder in place. It bundles `@openface/filter`; the source folder alone cannot run outside this workspace. After code changes, rebuild with `bun run build:plugin` and reload the plugin in OpenClaw. For a local display, run `bun run dev` in a separate terminal, open [the dashboard](http://127.0.0.1:9999/dashboard) and send a message through your configured OpenClaw gateway.
 
 ## Configure
 
-In `~/.openclaw/openclaw.json`:
+Merge these defaults into `~/.openclaw/openclaw.json`. Keep the installer's existing plugin paths and approvals:
 
 ```json
 {
@@ -25,10 +29,10 @@ In `~/.openclaw/openclaw.json`:
       "openface": {
         "enabled": true,
         "config": {
-          "face_url": "http://localhost:9999",
+          "face_url": "http://127.0.0.1:9999",
           "face_api_key": "",
           "tts_enabled": false,
-          "tts_url": "http://localhost:9200"
+          "tts_url": "http://127.0.0.1:9200"
         }
       }
     }
@@ -36,17 +40,22 @@ In `~/.openclaw/openclaw.json`:
 }
 ```
 
+For a hosted face set `face_url` to `https://live.agentface.app/<name>` and provide `face_api_key` privately. Use the base URL, not a dashboard link, query string or `/api` route. Never put the key in a viewer link.
+
+**Choose a trusted destination.** A face can receive up to 200 characters of an incoming message in `detail`, tool summaries and cleaned assistant replies. Hosted face state and audio are public even if captions or sound are off. Use a private server for private conversations. Only enable TTS for a service you trust with reply text and the face key.
+
 ## How It Works
 
 | Agent Event | Face State |
 |-------------|-----------|
 | `message_received` | listening |
-| `before_agent_start` | thinking |
+| `before_agent_run` | thinking |
 | `before_tool_call` | working (with tool description) |
 | `after_tool_call` | thinking |
 | `agent_end` | speaking + text + emotion |
 | `session_start` | idle + happy |
 | `session_end` | sleeping |
+| `gateway_start` | idle |
 
 ### Single Authority Model
 
@@ -59,10 +68,10 @@ The `message_sending` hook is intentionally not used — it caused duplicate spe
 ### Delivery
 
 - Updates are sent one at a time and in order. Only the newest waiting state is kept, so a retry never overwrites a later state.
-- A request is retried once, and only if the server cannot have handled it (connection failure, 429 or 503). A reply is never spoken twice.
-- Each turn cancels timers left by the previous one. During long work the state is refreshed every 20 seconds so the server does not return the face to idle.
+- State and speech requests can retry once after a network or response parsing error, HTTP 429 or HTTP 503. Timeouts are not retried.
+- Each turn cancels timers left by the previous one. During long work the state is refreshed every 20 seconds for up to 30 minutes.
 - `agent_end` awaits `/api/speak` and uses the returned `seq`. If it fails, the face returns to idle.
-- With TTS on, the plugin sends `{text, seq, faceUrl, faceApiKey?}` to `/tts/speak`. Audio is only promised when the reply contains words outside code blocks. If the TTS server refuses, the face returns to idle.
+- With TTS on, the plugin sends `{text, seq, faceUrl, faceApiKey?}` to `/tts/speak`. The speech text is limited to 500 characters, and must contain a letter or digit outside code blocks. The TTS service must deliver matching WAV audio to the face; this plugin does not synthesize it.
 - `faceApiKey` is sent only to a TTS server on this machine or over HTTPS.
 
 ### What Gets Filtered
@@ -74,6 +83,7 @@ The `message_sending` hook is intentionally not used — it caused duplicate spe
 
 ## Troubleshooting
 
-- Face never speaks: confirm `face_url` is reachable and `/api/speak` auth matches `face_api_key`.
+- No thinking or replies: inspect the hooks above. An explicit `plugins.entries.openface.hooks.allowConversationAccess: false` blocks them even after approval. If you use an allowlist, include `openface`.
+- Face never speaks: confirm `face_url` is reachable and `/api/speak` auth matches `face_api_key`. Hosted displays default to silent lip sync. Use `?audio=1&captions=1` on the **viewer** to hear streamed audio and see speech.
 - TTS audio plays but lip sync desyncs: ensure TTS echoes plugin-provided `seq` to `/api/audio` and `/api/audio-done`.
 - Frequent idle fallbacks: indicates `/api/speak` failures/timeouts; check server logs and network path.

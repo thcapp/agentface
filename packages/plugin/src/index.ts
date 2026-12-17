@@ -9,8 +9,8 @@
 
 import { cleanForDisplay, detectFromText, blendEmotions, summarizeToolCall } from "@openface/filter";
 
-const DEFAULT_FACE_URL = "http://localhost:9999";
-const DEFAULT_TTS_URL = "http://localhost:9200";
+const DEFAULT_FACE_URL = "http://127.0.0.1:9999";
+const DEFAULT_TTS_URL = "http://127.0.0.1:9200";
 const PUSH_TIMEOUT_MS = 2500;
 const STATE_PUSH_DEBOUNCE_MS = 5;
 /** Servers return a quiet face to idle after 30 seconds, so refresh during long work. */
@@ -135,17 +135,11 @@ const plugin = {
 	description: "Drives Open Face from agent lifecycle events",
 
 	register(api: any) {
-		let faceUrl = DEFAULT_FACE_URL;
-		let apiKey = "";
-		let ttsUrl = DEFAULT_TTS_URL;
-		let ttsEnabled = false;
-		try {
-			const cfg = api.config?.plugins?.entries?.openface?.config || {};
-			faceUrl = cfg.face_url || DEFAULT_FACE_URL;
-			apiKey = cfg.face_api_key || "";
-			ttsUrl = cfg.tts_url || DEFAULT_TTS_URL;
-			ttsEnabled = !!cfg.tts_enabled;
-		} catch {}
+		const cfg = api.pluginConfig ?? api.config?.plugins?.entries?.openface?.config ?? {};
+		const faceUrl = (cfg.face_url || DEFAULT_FACE_URL).replace(/\/+$/, "");
+		const apiKey = cfg.face_api_key || "";
+		const ttsUrl = (cfg.tts_url || DEFAULT_TTS_URL).replace(/\/+$/, "");
+		const ttsEnabled = cfg.tts_enabled === true;
 
 		const push = createPusher(faceUrl, apiKey);
 		let suppressedToolActive = false;
@@ -237,7 +231,7 @@ const plugin = {
 		});
 
 		// ── Agent starts processing → thinking ──
-		api.on("before_agent_start", async (_event: any, ctx: any) => {
+		api.on("before_agent_run", async (_event: any, ctx: any) => {
 			beginTurn();
 			if (BACKGROUND_TRIGGERS.has(ctx?.trigger)) userIsWaiting = false;
 			else if (ctx?.trigger === "user") userIsWaiting = true;

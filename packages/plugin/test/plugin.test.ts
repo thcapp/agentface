@@ -66,7 +66,21 @@ describe("plugin registration", () => {
 		await Bun.sleep(10);
 		const initCall = fetchCalls.find(c => c.body?.state === "idle");
 		expect(initCall).toBeTruthy();
+		expect(initCall!.url).toBe("http://127.0.0.1:9999/api/state");
 		expect(initCall!.body.emotion).toBe("neutral");
+	});
+
+	test("prefers OpenClaw's scoped pluginConfig and preserves hosted face paths", async () => {
+		const api = createMockApi({ face_url: "http://wrong.test" });
+		plugin.register({ ...api, pluginConfig: {
+			face_url: "https://live.agentface.app/example/", tts_enabled: true, tts_url: "http://127.0.0.1:9200/",
+		} });
+		await api.emit("agent_end", { response: "Hello." });
+		expect(fetchCalls.map(c => c.url)).toEqual([
+			"https://live.agentface.app/example/api/state",
+			"https://live.agentface.app/example/api/speak",
+			"http://127.0.0.1:9200/tts/speak",
+		]);
 	});
 
 	test("uses custom face_url from config", async () => {
@@ -114,15 +128,15 @@ describe("lifecycle events", () => {
 		expect(call!.body.detail).toContain("Array content");
 	});
 
-	test("before_agent_start pushes thinking state", async () => {
-		await api.emit("before_agent_start", {});
+	test("before_agent_run pushes thinking state", async () => {
+		await api.emit("before_agent_run", {});
 		await Bun.sleep(10);
 		const call = fetchCalls.find(c => c.body?.state === "thinking");
 		expect(call).toBeTruthy();
 	});
 
 	test("before_tool_call pushes working state for normal tools", async () => {
-		await api.emit("before_agent_start", {});
+		await api.emit("before_agent_run", {});
 		fetchCalls = [];
 		await api.emit("before_tool_call", { name: "web_search", input: { query: "test" } });
 		await Bun.sleep(10);
@@ -131,7 +145,7 @@ describe("lifecycle events", () => {
 	});
 
 	test("before_tool_call suppresses internal tools", async () => {
-		await api.emit("before_agent_start", {});
+		await api.emit("before_agent_run", {});
 		fetchCalls = [];
 		await api.emit("before_tool_call", { name: "memory_get", input: {} });
 		await Bun.sleep(10);
@@ -159,7 +173,7 @@ describe("lifecycle events", () => {
 
 	test("session_start pushes idle/happy", async () => {
 		// Change state away from idle first (register sets idle)
-		await api.emit("before_agent_start", {});
+		await api.emit("before_agent_run", {});
 		fetchCalls = [];
 		await api.emit("session_start", {});
 		await Bun.sleep(10);
@@ -208,7 +222,7 @@ describe("agent_end", () => {
 
 	test("pushes idle for system messages", async () => {
 		// Change state away from idle first so pushState doesn't dedup
-		await api.emit("before_agent_start", {});
+		await api.emit("before_agent_run", {});
 		fetchCalls = [];
 		await api.emit("agent_end", {
 			messages: [{ role: "assistant", content: "ok" }],
@@ -292,7 +306,7 @@ describe("internal tool detection", () => {
 		mockFetch();
 		api = createMockApi();
 		plugin.register(api);
-		await api.emit("before_agent_start", {});
+		await api.emit("before_agent_run", {});
 		fetchCalls = [];
 	});
 
@@ -348,7 +362,7 @@ describe("state dedup", () => {
 	});
 
 	test("does not dedup same state when emotion changes", async () => {
-		await api.emit("before_agent_start", {});
+		await api.emit("before_agent_run", {});
 		fetchCalls = [];
 		await api.emit("session_start", {}); // idle + happy
 		await Bun.sleep(10);
@@ -358,7 +372,7 @@ describe("state dedup", () => {
 
 	test("coalesces rapid state updates to the latest payload", async () => {
 		fetchCalls = [];
-		await api.emit("before_agent_start", {});
+		await api.emit("before_agent_run", {});
 		await api.emit("before_tool_call", { name: "web_search", input: {} });
 		await api.emit("after_tool_call", { name: "web_search" });
 		await Bun.sleep(20);

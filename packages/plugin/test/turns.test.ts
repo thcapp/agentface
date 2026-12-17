@@ -25,7 +25,7 @@ afterEach(() => { globalThis.fetch = realFetch; });
 function start(config: Record<string, unknown> = {}, target = plugin) {
 	config = { face_url: `http://${++host}.face`, ...config };
 	const handlers: Record<string, (event: unknown, ctx?: unknown) => Promise<void>> = {};
-	target.register({ config: { plugins: { entries: { openface: { config } } } }, on: (name: string, fn: never) => { handlers[name] = fn; } });
+	target.register({ pluginConfig: config, on: (name: string, fn: never) => { handlers[name] = fn; } });
 	return (name: string, event: unknown = {}, ctx?: unknown) => handlers[name](event, ctx);
 }
 const reply = (content: string) => ({ messages: [{ role: "assistant", content }] });
@@ -36,7 +36,7 @@ for (const text of ["Yes.", "No", "Done.", "There are no errors.", "Your cron jo
 	test(`speaks "${text}" to a waiting person`, async () => {
 		const emit = start();
 		await emit("message_received", { text: "?" });
-		await emit("before_agent_start");
+		await emit("before_agent_run");
 		await emit("agent_end", reply(text));
 		expect(spoken()).toEqual([text]);
 	});
@@ -51,7 +51,7 @@ test("a long answer that mentions operations is spoken even without a known send
 
 test("background turns and silent markers stay quiet and end idle", async () => {
 	const emit = start();
-	await emit("before_agent_start", {}, { trigger: "cron" });
+	await emit("before_agent_run", {}, { trigger: "cron" });
 	await emit("agent_end", reply("Nightly report written to disk for review."), { trigger: "cron" });
 	await emit("message_received", { text: "hi" });
 	await emit("agent_end", reply("NO_REPLY"));
@@ -62,10 +62,10 @@ test("background turns and silent markers stay quiet and end idle", async () => 
 
 test("the second turn shows thinking again and is not sent back to idle by the first", async () => {
 	const emit = start();
-	await emit("before_agent_start");
+	await emit("before_agent_run");
 	await Bun.sleep(15);
 	await emit("agent_end", reply("First answer."));
-	await emit("before_agent_start");
+	await emit("before_agent_run");
 	await Bun.sleep(5200);
 	expect(states()).toEqual(["idle", "thinking", "speak", "thinking"]);
 	await emit("session_end");
@@ -78,7 +78,7 @@ test("a retried update never lands after a newer one", async () => {
 		return Response.json({ ok: true });
 	};
 	const emit = start();
-	await emit("before_agent_start");
+	await emit("before_agent_run");
 	await Bun.sleep(20);
 	await emit("before_tool_call", { name: "web_search", input: {} });
 	await Bun.sleep(300);
@@ -121,8 +121,25 @@ test("the built folder works after being copied away from the repository", async
 	expect(built.exitCode).toBe(0);
 	const copy = join(await mkdtemp(join(tmpdir(), "openface-plugin-")), "openface");
 	await cp(join(root, "packages/plugin/dist"), copy, { recursive: true });
-	const { main } = await Bun.file(join(copy, "package.json")).json();
-	const emit = start({}, (await import(join(copy, main))).default);
+	const { main, openclaw } = await Bun.file(join(copy, "package.json")).json();
+	expect(openclaw.extensions).toEqual([`./${main}`]);
+	const manifest = await Bun.file(join(copy, "openclaw.plugin.json")).json();
+	expect(manifest.id).toBe("openface");
+	expect(manifest.contracts.conversationAccess).toEqual(["read"]);
+	expect(manifest.configSchema).toMatchObject({
+		type: "object",
+		additionalProperties: false,
+		properties: {
+			face_url: { type: "string", default: "http://127.0.0.1:9999" },
+			face_api_key: { type: "string", default: "" },
+			tts_enabled: { type: "boolean", default: false },
+			tts_url: { type: "string", default: "http://127.0.0.1:9200" },
+		},
+	});
+	expect(manifest.uiHints.face_api_key.sensitive).toBe(true);
+	const installed = (await import(join(copy, openclaw.extensions[0]))).default;
+	expect(installed.id).toBe(manifest.id);
+	const emit = start({}, installed);
 	await emit("agent_end", reply("**Standalone** and working."));
 	expect(spoken()).toEqual(["Standalone and working."]);
 });
