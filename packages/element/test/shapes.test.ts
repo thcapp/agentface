@@ -58,11 +58,11 @@ describe("display shapes", () => {
 		}
 	});
 
-	test("living shapes change slowly; the circle does not", () => {
+	test("living shapes change slowly; the circle and square do not", () => {
 		for (const shape of DISPLAY_SHAPES) {
 			const move = (a: number, b: number) =>
 				Math.max(...shapeRadii(shape, a).map((r, i) => Math.abs(r - shapeRadii(shape, b)[i])));
-			if (shape === "circle") expect(move(0, 5)).toBe(0);
+			if (shape === "circle" || shape === "square") expect(move(0, 5)).toBe(0);
 			else {
 				expect(move(0, 3)).toBeGreaterThan(0.008);
 				// No visible jump from one frame to the next.

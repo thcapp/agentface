@@ -1,13 +1,23 @@
 /** Outlines for the `shape` attribute: a living silhouette around the face. */
-export const DISPLAY_SHAPES = ["circle", "blob", "bloom", "pulse", "spark"] as const;
+export const DISPLAY_SHAPES = ["circle", "square", "blob", "bloom", "pulse", "spark", "cloud", "prism"] as const;
 export type DisplayShape = (typeof DISPLAY_SHAPES)[number];
 
 const POINTS = 240;
 const MORPH_MS = 650;
 const TURN = Math.PI * 2;
 
+/** Puffs of the cloud: center, size, and the pace at which each one swells. */
+const PUFFS = [
+	[-0.56, 0.16, 0.4, 0.7], [-0.36, -0.3, 0.42, 0.53], [0.14, -0.42, 0.46, 0.61], [0.56, -0.06, 0.41, 0.83],
+	[0.4, 0.34, 0.4, 0.57], [-0.1, 0.38, 0.42, 0.75],
+];
+/** How many neighbors on each side are averaged to round off a shape's corners. */
+const ROUNDING: Partial<Record<DisplayShape, number>> = { spark: 7, cloud: 2, prism: 7 };
+
 /** Share of the display the face may fill without its features crossing the outline. */
-const FIT: Record<DisplayShape, number> = { circle: 0.84, blob: 0.73, bloom: 0.8, pulse: 0.82, spark: 0.52 };
+const FIT: Record<DisplayShape, number> = {
+	circle: 0.84, square: 0.84, blob: 0.73, bloom: 0.8, pulse: 0.82, spark: 0.52, cloud: 0.66, prism: 0.8,
+};
 
 export function isDisplayShape(value: string | null): value is DisplayShape {
 	return DISPLAY_SHAPES.includes(value as DisplayShape);
@@ -21,6 +31,11 @@ function radiusAt(shape: DisplayShape, a: number, t: number, level: number): num
 	switch (shape) {
 		case "circle":
 			return 1;
+		case "square": {
+			// A square with generous corners, small enough to leave room around it.
+			const n = 5;
+			return 0.86 * (Math.abs(Math.cos(a)) ** n + Math.abs(Math.sin(a)) ** n) ** (-1 / n);
+		}
 		case "blob":
 			// Three slow waves drifting against each other never quite repeat.
 			return (1 + 0.075 * Math.sin(2 * a + 0.31 * t + 0.4) + 0.055 * Math.sin(3 * a - 0.43 * t + 1.3) +
@@ -43,6 +58,24 @@ function radiusAt(shape: DisplayShape, a: number, t: number, level: number): num
 			const b = a + 0.07 * Math.sin(0.5 * t);
 			return (Math.abs(Math.cos(b)) ** n + Math.abs(Math.sin(b)) ** n) ** (-1 / n);
 		}
+		case "cloud": {
+			// The far edge of whichever puff reaches furthest, each swelling at its own pace.
+			let reach = 0;
+			PUFFS.forEach(([x, y, size, pace], i) => {
+				const r = size * (1 + 0.1 * Math.sin(pace * t + i * 2.1));
+				const along = x * Math.cos(a) + y * Math.sin(a);
+				const off = r * r - (x * x + y * y - along * along);
+				if (off > 0) reach = Math.max(reach, along + Math.sqrt(off));
+			});
+			return reach * 0.96;
+		}
+		case "prism": {
+			// A turning hexagon whose sides flex between faceted and round.
+			const side = TURN / 6;
+			const b = a - 0.16 * t;
+			const flat = Math.cos(side / 2) / Math.cos(b - side * Math.floor(b / side) - side / 2);
+			return flat + (1 - flat) * (0.22 + 0.2 * Math.sin(0.6 * t));
+		}
 	}
 }
 
@@ -50,12 +83,12 @@ function radiusAt(shape: DisplayShape, a: number, t: number, level: number): num
 export function shapeRadii(shape: DisplayShape, seconds = 0, level = 0): number[] {
 	const loud = Math.max(0, Math.min(1, level || 0));
 	const radii = Array.from({ length: POINTS }, (_, i) => radiusAt(shape, (i / POINTS) * TURN, seconds, loud));
-	if (shape !== "spark") return radii;
-	// Round off the four tips.
+	const near = ROUNDING[shape];
+	if (!near) return radii;
 	return radii.map((_, i) => {
 		let sum = 0;
-		for (let k = -7; k <= 7; k++) sum += radii[(i + k + POINTS) % POINTS];
-		return sum / 15;
+		for (let k = -near; k <= near; k++) sum += radii[(i + k + POINTS) % POINTS];
+		return sum / (2 * near + 1);
 	});
 }
 
