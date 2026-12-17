@@ -22,6 +22,10 @@ rev=$(git -C "$site" rev-parse --verify HEAD) || fail "$site has no commit"
 out=$(bun "$site/tests/stage-pages.mjs") || fail "staging failed"
 out=$(printf '%s\n' "$out" | tail -n 1)
 [[ -n $out && -d $out && -f $out/index.html && -f $out/_headers ]] || fail "staging did not produce an export"
+# A real export is a separate folder with versioned assets and the guide's manifest.
+[[ ! $out -ef $site ]] || fail "staging returned the checkout instead of an export"
+hosted=("$out"/r/*/assets/hosted.js)
+[[ -f $out/docs/faces/index.json && ${#hosted[@]} -eq 1 && -f ${hosted[0]} ]] || fail "staging output is not a versioned export"
 
 # The checkout must not have changed while it was being staged.
 check_clean
