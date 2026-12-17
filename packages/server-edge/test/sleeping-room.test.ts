@@ -132,3 +132,41 @@ test("lip movement and repeated updates do not each cost a write", async () => {
 	expect(fake.counts.writes - writes).toBeLessThanOrEqual(4);
 	expect(fake.counts.alarms - alarms).toBe(0);
 });
+
+test("a room does not wake with its mouth or eyes stuck mid-movement", async () => {
+	const { fake, push, call } = open();
+	await push({ state: "waiting", amplitude: 0.84, lookAt: { x: 1, y: -1 } });
+	at(300);
+	await push({ amplitude: 0, lookAt: { x: 0, y: 0 } });
+	await fake.sleep();
+	expect(await call("/api/state")).toMatchObject({ state: "waiting", amplitude: 0, lookAt: { x: 0, y: 0 } });
+});
+
+for (const [order, httpAt, closeAt] of [["after", 3_200, 1_000], ["before", 1_000, 3_200]] as const) {
+	test(`HTTP control that starts ${order} an old socket closes keeps the face awake`, async () => {
+		const { fake, agent, agents, push, state } = open();
+		agents.push(agent);
+		await fake.room.webSocketMessage(agent as never, JSON.stringify({ state: "working" }));
+		const steps = [
+			[httpAt, () => push({ state: "waiting" })],
+			[closeAt, async () => { agents.length = 0; await fake.room.webSocketClose(agent as never, 1006); }],
+		] as const;
+		for (const [ms, step] of [...steps].sort((a, b) => a[0] - b[0])) { at(ms); await step(); await fake.sleep(); }
+		at(60_000);
+		await fake.ring();
+		expect(await state()).toBe("waiting");
+	});
+}
+
+test("releasing a name leaves a fresh face that its old agent cannot put to sleep", async () => {
+	const { fake, agent, agents, call, state } = open();
+	expect(await call("/internal/claim", { username: "milo" })).toMatchObject({ ok: true });
+	agents.push(agent);
+	await fake.room.webSocketMessage(agent as never, JSON.stringify({ state: "working" }));
+	await fake.fetch(new Request("https://face.test/internal/record", { method: "POST", body: JSON.stringify({ action: "release", username: "milo" }) }));
+	agents.length = 0;
+	await fake.room.webSocketClose(agent as never, 4001);
+	at(60_000);
+	await fake.ring();
+	expect(await state()).toBe("idle");
+});

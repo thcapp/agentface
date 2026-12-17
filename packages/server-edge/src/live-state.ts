@@ -16,6 +16,7 @@ interface Saved {
 	audioEndsAt: number;
 	idleAt: number | null;
 	sleepAt: number | null;
+	socketLed: boolean;
 }
 
 const KEY = "live";
@@ -28,6 +29,8 @@ export class LiveState {
 	playback = new PlaybackClock();
 	idleAt: number | null = null;
 	sleepAt: number | null = null;
+	/** The last agent in control used a socket, so losing the socket means losing the agent. */
+	socketLed = false;
 
 	private storage: DurableObjectStorage;
 	private alarmAt: number | null = null;
@@ -47,6 +50,7 @@ export class LiveState {
 		this.playback = new PlaybackClock(saved.audioEndsAt);
 		this.idleAt = this.savedIdleAt = saved.idleAt;
 		this.sleepAt = saved.sleepAt;
+		this.socketLed = saved.socketLed;
 		this.savedPose = this.pose();
 	}
 
@@ -54,7 +58,14 @@ export class LiveState {
 	reset(): void {
 		this.current = createDefaultState();
 		this.playback.restart();
-		this.idleAt = this.sleepAt = null;
+		this.idleAt = null;
+		this.ledBy("http");
+	}
+
+	/** An agent has taken control. A socket it left behind no longer matters. */
+	ledBy(source: "socket" | "http"): void {
+		this.socketLed = source === "socket";
+		this.sleepAt = null;
 	}
 
 	/** The alarm has gone off and is no longer set. */
@@ -71,8 +82,9 @@ export class LiveState {
 			: Math.abs(this.idleAt - this.savedIdleAt) >= DEADLINE_SLACK_MS;
 		if (pose !== this.savedPose || moved) {
 			const saved: Saved = {
-				state: this.current, audioSeq: this.audioSeq, audioEndsAt: this.playback.endsAt,
-				idleAt: this.idleAt, sleepAt: this.sleepAt,
+				// Movement is saved at rest: a value caught mid-word would stick after waking.
+				state: { ...this.current, amplitude: 0, lookAt: { x: 0, y: 0 } }, audioSeq: this.audioSeq, audioEndsAt: this.playback.endsAt,
+				idleAt: this.idleAt, sleepAt: this.sleepAt, socketLed: this.socketLed,
 			};
 			this.savedPose = pose;
 			this.savedIdleAt = this.idleAt;
@@ -91,6 +103,6 @@ export class LiveState {
 	/** Everything worth a write. Lip and eye movement is replaced many times a second. */
 	private pose(): string {
 		const { amplitude, lookAt, _ts, ...pose } = this.current;
-		return JSON.stringify([pose, this.audioSeq, this.sleepAt]);
+		return JSON.stringify([pose, this.audioSeq, this.sleepAt, this.socketLed]);
 	}
 }

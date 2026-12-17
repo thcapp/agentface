@@ -10,6 +10,7 @@ Object.assign(globalThis, { WebSocketRequestResponsePair: RequestResponsePair })
 export function fakeRoom(env: unknown, sockets: { viewer?: object[]; agent?: object[] } = {}) {
 	const store = new Map<string, unknown>();
 	const counts = { writes: 0, alarms: 0 };
+	const knownAgents = new Set<object>();
 	let alarm: number | null = null;
 	let autoResponse: RequestResponsePair | null = null;
 	let queue: Promise<unknown> = Promise.resolve();
@@ -24,7 +25,11 @@ export function fakeRoom(env: unknown, sockets: { viewer?: object[]; agent?: obj
 			deleteAlarm: async () => { alarm = null; },
 		},
 		getWebSockets: (tag: "viewer" | "agent") => sockets[tag] ?? [],
-		getTags: (ws: object) => sockets.agent?.includes(ws) ? ["agent"] : ["viewer"],
+		// A socket keeps its tag after it has closed and is no longer listed.
+		getTags: (ws: object) => {
+			if (sockets.agent?.includes(ws)) knownAgents.add(ws);
+			return knownAgents.has(ws) ? ["agent"] : ["viewer"];
+		},
 		setWebSocketAutoResponse: (pair: RequestResponsePair) => { autoResponse = pair; },
 		blockConcurrencyWhile<T>(job: () => Promise<T>): Promise<T> {
 			const result = queue.then(job);

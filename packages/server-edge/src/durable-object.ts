@@ -77,7 +77,7 @@ export class FaceRoom implements DurableObject {
 				server.send(JSON.stringify({ type: "state", ...this.live.current }));
 			} else {
 				// The first agent to connect wakes a sleeping face
-				this.live.sleepAt = null;
+				this.live.ledBy("socket");
 				if (this.live.current.state === "sleeping" && this.getAgents().length === 1) {
 					this.live.current.state = "idle";
 					this.live.current._ts = Date.now();
@@ -100,6 +100,7 @@ export class FaceRoom implements DurableObject {
 			try {
 				const data = await request.json() as Record<string, unknown>;
 				mergeState(this.live.current, data);
+				this.live.ledBy("http");
 				this.resetIdleDeadline();
 				this.broadcast();
 				await this.live.save();
@@ -172,6 +173,7 @@ export class FaceRoom implements DurableObject {
 				this.live.playback.restart();
 				data.state = data.state || "speaking";
 				mergeState(this.live.current, data);
+				this.live.ledBy("http");
 				this.resetIdleDeadline();
 				this.broadcast();
 				await this.live.save();
@@ -247,6 +249,7 @@ export class FaceRoom implements DurableObject {
 
 			// Agent message — merge state
 			mergeState(this.live.current, data);
+			this.live.ledBy("socket");
 			this.resetIdleDeadline();
 			this.broadcast();
 			await this.live.save();
@@ -303,7 +306,7 @@ export class FaceRoom implements DurableObject {
 	}
 
 	private async agentLeft(ws: WebSocket): Promise<void> {
-		if (!this.ctx.getTags(ws).includes("agent") || this.getAgents().some((agent) => agent !== ws)) return;
+		if (!this.live.socketLed || !this.ctx.getTags(ws).includes("agent") || this.getAgents().some((agent) => agent !== ws)) return;
 		this.live.sleepAt = Date.now() + SLEEP_AFTER_MS;
 		await this.live.save();
 	}
