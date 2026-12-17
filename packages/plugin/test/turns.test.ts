@@ -14,7 +14,10 @@ beforeEach(() => {
 	calls = [];
 	answer = () => Response.json({ ok: true, seq: 7 });
 	globalThis.fetch = (async (url: string, init: RequestInit) => {
-		if (new URL(url).hostname.endsWith(".face") && new URL(url).hostname !== `${host}.face`) return Response.json({});
+		// Plugins started by earlier tests (in this file or another) may still have timers
+		// running; only calls made for this test's own face, or to a TTS server, count.
+		const { hostname, pathname } = new URL(url);
+		if (hostname !== `${host}.face` && pathname !== "/tts/speak") return Response.json({});
 		const call = { path: new URL(url).pathname, body: JSON.parse(init.body as string) };
 		calls.push(call);
 		return answer(call);
