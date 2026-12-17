@@ -122,6 +122,7 @@ export class FaceRenderer {
 	private height = 0;
 	private pixelRatio = 0;
 	private rafId: number | null = null;
+	private started = false;
 	private lastTime = 0;
 
 	// State
@@ -188,13 +189,19 @@ export class FaceRenderer {
 
 	/** Start the animation loop. */
 	start(): void {
-		if (this.rafId !== null) return;
+		this.started = true;
+		if (!this.pacer.visible || this.rafId !== null) return;
 		this.lastTime = performance.now();
 		this.rafId = requestAnimationFrame(this.loop);
 	}
 
 	/** Stop the animation loop. */
 	stop(): void {
+		this.started = false;
+		this.cancelFrame();
+	}
+
+	private cancelFrame(): void {
 		if (this.rafId !== null) {
 			cancelAnimationFrame(this.rafId);
 			this.rafId = null;
@@ -436,13 +443,13 @@ export class FaceRenderer {
 		this.disconnected = disconnected;
 	}
 
-	/**
-	 * Say whether the face can be seen. A hidden face keeps its state, timing and events
-	 * going but paints nothing until it is visible again.
-	 */
+	/** Hidden faces retain the latest target but pause simulation and paint. */
 	setVisible(visible: boolean): void {
-		if (visible && !this.pacer.visible) this.pacer.invalidate();
+		if (visible === this.pacer.visible) return;
 		this.pacer.visible = visible;
+		if (!visible) return this.cancelFrame();
+		this.pacer.invalidate();
+		if (this.started) this.start();
 	}
 
 	/** Update reduced-motion preference reactively. */
@@ -478,6 +485,8 @@ export class FaceRenderer {
 	// --- Animation loop ---
 
 	private loop = (now: number): void => {
+		// Schedule before dispatching events so a listener can cancel the next frame.
+		this.rafId = requestAnimationFrame(this.loop);
 		const rawDt = (now - this.lastTime) / 1000;
 		const dt = Math.min(rawDt, 0.1);
 		this.lastTime = now;
@@ -490,8 +499,8 @@ export class FaceRenderer {
 		if (changed && this.onStateChange) {
 			this.onStateChange(this.interpCtx.activeState, prevState);
 		}
+		if (!this.running) return;
 		this.updateAccessoryPhysics(dt, rawDt);
-		this.rafId = requestAnimationFrame(this.loop);
 
 		const size = Math.max(this.width, this.height);
 		const { activeState, transitionElapsed } = this.interpCtx;

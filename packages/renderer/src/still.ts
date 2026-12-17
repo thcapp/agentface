@@ -17,6 +17,8 @@ export interface StillOptions {
 	focus?: StillFocus;
 	state?: FaceState;
 	emotion?: FaceEmotion;
+	lookAt?: { x: number; y: number };
+	amplitude?: number;
 	/** "classic" fills the background; "minimal" leaves it transparent. */
 	style?: StyleVariant;
 }
@@ -107,7 +109,9 @@ export function renderFaceStill(canvas: HTMLCanvasElement, definition: FaceDefin
 	const target = createTargetState();
 	target.state = options.state ?? "idle";
 	target.emotion = options.emotion ?? "neutral";
-	if (target.state === "speaking" && geom.mouthStyle === "storybook") target.amplitude = 0.55;
+	target.lookX = options.lookAt?.x ?? 0;
+	target.lookY = options.lookAt?.y ?? 0;
+	if (target.state === "speaking") target.amplitude = options.amplitude ?? (geom.mouthStyle === "storybook" ? 0.55 : 0);
 	if (focus === "icon" && geom.headShape === "fullscreen" && geom.mouthStyle === "storybook") {
 		// Optical sizing, independent of the backing-store DPR. Use less width
 		// and spend the extra pixels on the eye silhouettes and stroke weight.
