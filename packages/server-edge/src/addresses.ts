@@ -47,8 +47,9 @@ export const OFACE: Addresses = {
 const isLocal = (hostname: string) => hostname === "localhost" || hostname === "127.0.0.1";
 
 export function addressesFor(url: URL): Addresses {
-	if (url.hostname === "live.agentface.app") return { ...agentface, trusted: [], role: "live", home: `${SITE}/` };
 	if (url.hostname === "my.agentface.app") return { ...agentface, trusted: [...agentface.trusted], role: "my", home: agentface.afterLogin };
+	// Any other name under the domain can do no more than show a face.
+	if (url.hostname === "agentface.app" || url.hostname.endsWith(".agentface.app")) return { ...agentface, trusted: [], role: "live", home: `${SITE}/` };
 	if (isLocal(url.hostname)) return { ...OFACE, live: url.origin, my: url.origin };
 	return OFACE;
 }
@@ -61,6 +62,15 @@ export function addressesFor(url: URL): Addresses {
 export function isTrustedOrigin(addresses: Addresses, origin: string): boolean {
 	if (addresses.trusted.includes(origin)) return true;
 	return addresses.role === "both" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
+/** How a face is shown. Anything else in a private link, such as a key, stays private. */
+const DISPLAY_OPTIONS = ["bg", "audio", "captions", "tts", "tts-voice", "tts-rate", "tts-pitch"];
+
+/** The public address of a face, keeping the display choices from this one. */
+export function liveFace(addresses: Addresses, username: string, from: URLSearchParams): string {
+	const options = new URLSearchParams([...from].filter(([name]) => DISPLAY_OPTIONS.includes(name)));
+	return `${addresses.live}/${username}${options.size ? `?${options}` : ""}`;
 }
 
 /** The socket a viewer of this face connects to. */

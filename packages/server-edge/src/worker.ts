@@ -4,7 +4,7 @@
  * Serves static assets for non-API/non-WS requests.
  */
 
-import { addressesFor, isTrustedOrigin, type Addresses } from "./addresses.js";
+import { addressesFor, isTrustedOrigin, liveFace, type Addresses } from "./addresses.js";
 import { getSession, getSessionToken, isAdmin } from "./auth-session.js";
 import { isReservedPathSegment } from "./username-policy.js";
 import { handleAuthCallback, handleAuthLogin, handleAuthLogout, handleAuthMe } from "./auth-routes.js";
@@ -259,7 +259,7 @@ export default {
 		// ── Serve viewer/dashboard for GET on face root or /dashboard ──
 		if (request.method === "GET" && (rest === "/" || rest === "")) {
 			if (addresses.role === "my") {
-				return new Response(null, { status: 302, headers: { Location: `${addresses.live}/${username}${url.search}` } });
+				return new Response(null, { status: 302, headers: { Location: liveFace(addresses, username, url.searchParams) } });
 			}
 			return serveFaceViewer(username, env, cors, addresses);
 		}

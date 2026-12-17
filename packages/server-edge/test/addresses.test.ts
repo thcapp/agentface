@@ -53,6 +53,19 @@ test("the private address sends visitors to the live face and opens settings in 
 	expect([to.host, to.pathname, to.searchParams.get("server")]).toEqual([MY, "/dashboard", "wss://my.agentface.app/milo/ws/viewer"]);
 });
 
+test("a key in a private link is not passed on to the public address", async () => {
+	const { cloud, key } = await claimed();
+	const face = await cloud.call("GET", `/milo?token=${key}&bg=face&audio=1&captions=1&tts-voice=Zoe&next=x`, { host: MY });
+	expect(face.headers.get("Location")).toBe("https://live.agentface.app/milo?bg=face&audio=1&captions=1&tts-voice=Zoe");
+});
+
+test("any other agentface.app hostname gets no account access", async () => {
+	const { cloud, cookie } = await claimed();
+	for (const host of ["agentface.app", "www.agentface.app", "my.agentface.app.agentface.app"]) {
+		expect([host, (await cloud.call("GET", "/api/account/claims", { host, cookie })).status]).toEqual([host, 404]);
+	}
+});
+
 test("a bare address leads to the website", async () => {
 	const { cloud } = await claimed();
 	const at = async (host: string) => (await cloud.call("GET", "/", { host })).headers.get("Location");
