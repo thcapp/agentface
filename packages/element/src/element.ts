@@ -1,6 +1,7 @@
 import { dressFace, FaceRenderer, STATES, EMOTIONS } from "@openface/renderer";
 import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant } from "@openface/renderer";
 import { BUILTIN_FACES } from "./builtin-faces.js";
+import { ShapeOutline, isDisplayShape, shapeFit } from "./shapes.js";
 
 /**
  * Build the shadow DOM template programmatically (no innerHTML).
@@ -35,11 +36,12 @@ function createShadowContent(): DocumentFragment {
 
 export class OpenFaceElement extends HTMLElement {
 	static get observedAttributes() {
-		return ["state", "emotion", "amplitude", "look-x", "look-y", "color", "face", "outfit", "server", "style-variant", "audio-enabled", "volume", "debug-overlay", "tts", "tts-voice", "tts-rate", "tts-pitch"];
+		return ["state", "emotion", "amplitude", "look-x", "look-y", "color", "face", "outfit", "server", "style-variant", "shape", "audio-enabled", "volume", "debug-overlay", "tts", "tts-voice", "tts-rate", "tts-pitch"];
 	}
 
 	private renderer: FaceRenderer | null = null;
 	private canvas: HTMLCanvasElement | null = null;
+	private outline: ShapeOutline | null = null;
 	private resizeObserver: ResizeObserver | null = null;
 	private visibilityObserver: IntersectionObserver | null = null;
 	private serverUrl: string | null = null;
@@ -118,11 +120,9 @@ export class OpenFaceElement extends HTMLElement {
 		const reducedMotion = this.reducedMotionMql.matches;
 		this.reducedMotionMql.addEventListener("change", this.onReducedMotionChange);
 
-		const style = (this.getAttribute("style-variant") || "classic") as StyleVariant;
-
 		this.renderer = new FaceRenderer({
 			canvas: this.canvas,
-			style,
+			style: this.paintStyle(),
 			reducedMotion,
 			debugOverlay: this.hasAttribute("debug-overlay"),
 			saveFrames: true,
@@ -136,14 +136,24 @@ export class OpenFaceElement extends HTMLElement {
 			}));
 		});
 
-		this.resize();
+		this.outline = new ShapeOutline(this, () => ({
+			level: this.renderer?.getState().amplitude ?? 0,
+			// "minimal" asks for a transparent background, so only the clipping applies.
+			color: this.getAttribute("style-variant") === "minimal" ? "" : this.renderer?.backgroundColor ?? "",
+		}));
+		this.outline.setReducedMotion(reducedMotion);
+		this.applyShape();
 		this.resizeObserver = new ResizeObserver(() => this.resize());
 		this.resizeObserver.observe(this);
 		// Painting is the expensive part, so skip it while the face is scrolled out of view.
 		// The margin gets a face painted just before it scrolls in.
 		if (typeof IntersectionObserver !== "undefined") {
 			this.visibilityObserver = new IntersectionObserver(
-				(entries) => this.renderer?.setVisible(entries[entries.length - 1].isIntersecting),
+				(entries) => {
+					const visible = entries[entries.length - 1].isIntersecting;
+					this.renderer?.setVisible(visible);
+					this.outline?.setVisible(visible);
+				},
 				{ rootMargin: "200px" },
 			);
 			this.visibilityObserver.observe(this);
@@ -177,6 +187,8 @@ export class OpenFaceElement extends HTMLElement {
 	disconnectedCallback() {
 		this.renderer?.stop();
 		this.renderer = null;
+		this.outline?.set(null);
+		this.outline = null;
 
 		this.resizeObserver?.disconnect();
 		this.resizeObserver = null;
@@ -246,7 +258,10 @@ export class OpenFaceElement extends HTMLElement {
 				}
 				break;
 			case "style-variant":
-				this.renderer?.setStyle((newVal || "classic") as StyleVariant);
+				this.renderer?.setStyle(this.paintStyle());
+				break;
+			case "shape":
+				if (this.renderer) this.applyShape();
 				break;
 			case "audio-enabled":
 				this.audioEnabled = newVal !== null && newVal !== "false";
@@ -441,13 +456,38 @@ export class OpenFaceElement extends HTMLElement {
 
 	private resize(): void {
 		const rect = this.getBoundingClientRect();
-		this.renderer?.resize(rect.width, rect.height);
+		const shape = this.getAttribute("shape");
+		if (isDisplayShape(shape) && this.canvas) {
+			// Draw the face at its final size inside the outline, so its lines stay sharp.
+			const side = Math.max(1, Math.round(Math.min(rect.width, rect.height) * shapeFit(shape)));
+			const left = Math.round((rect.width - side) / 2);
+			const top = Math.round((rect.height - side) / 2);
+			this.canvas.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${side}px;height:${side}px`;
+			this.renderer?.resize(side, side);
+		} else {
+			if (this.canvas) this.canvas.style.cssText = "";
+			this.renderer?.resize(rect.width, rect.height);
+		}
+		this.outline?.resize(rect.width, rect.height);
 		// Flag small sizes so face packs can simplify rendering
 		if (rect.width < 128 || rect.height < 128) {
 			this.setAttribute("data-small", "");
 		} else {
 			this.removeAttribute("data-small");
 		}
+	}
+
+	/** Inside a shape the host paints the background, so the canvas holds only the face. */
+	private paintStyle(): StyleVariant {
+		if (isDisplayShape(this.getAttribute("shape"))) return "minimal";
+		return (this.getAttribute("style-variant") || "classic") as StyleVariant;
+	}
+
+	private applyShape(): void {
+		const shape = this.getAttribute("shape");
+		this.renderer?.setStyle(this.paintStyle());
+		this.resize();
+		this.outline?.set(isDisplayShape(shape) ? shape : null);
 	}
 
 	// --- Accessibility ---
@@ -460,6 +500,7 @@ export class OpenFaceElement extends HTMLElement {
 
 	private onReducedMotionChange = (e: MediaQueryListEvent): void => {
 		this.renderer?.setReducedMotion(e.matches);
+		this.outline?.setReducedMotion(e.matches);
 	};
 
 	// --- postMessage support ---

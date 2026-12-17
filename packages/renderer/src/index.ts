@@ -476,6 +476,12 @@ export class FaceRenderer {
 		return this.target;
 	}
 
+	/** The background color on screen now, part-way through any color change. */
+	get backgroundColor(): string {
+		const { r, g, b } = this.colorState;
+		return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+	}
+
 	/** Get current active state name. */
 	get activeState(): FaceState {
 		return this.interpCtx.activeState;

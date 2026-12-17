@@ -45,6 +45,7 @@ A page file with the same name no longer overrides a working module pack. Give a
 | `face` | Face pack ID (module first, page fallback) |
 | `server` | WebSocket URL for live connection |
 | `style-variant` | classic, gradient, or minimal |
+| `shape` | Display outline: `circle`, or the moving `blob`, `bloom`, `pulse` (ripples with `amplitude`) and `spark`. Leave out for a rectangle |
 | `audio-enabled` | Enable audio playback + lip sync from WS |
 | `volume` | Audio volume (0-1, default 0.8) |
 | `tts` | Enable built-in browser text-to-speech (fallback when no audio chunks) |

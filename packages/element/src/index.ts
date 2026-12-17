@@ -5,6 +5,7 @@ export {
 	PUPIL_SHAPES, SPECULAR_SHAPES, STATES, WEARABLES, dressFace, renderFaceStill, validatePack,
 } from "@openface/renderer";
 export { OpenFaceElement } from "./element.js";
+export { DISPLAY_SHAPES, shapePoints, shapeRadii, type DisplayShape } from "./shapes.js";
 
 // Re-export useful types from renderer
 export type { CharacterArt, FaceDefinition, FaceState, FaceEmotion, StateUpdate, StillFocus, StillOptions, StyleVariant } from "@openface/renderer";
