@@ -5,7 +5,7 @@
 ## Usage
 
 ```html
-<script type="module" src="https://openface.live/open-face.js"></script>
+<script type="module" src="https://agentface.app/open-face.js"></script>
 <open-face state="thinking" emotion="happy" face="cyberpunk"></open-face>
 ```
 
@@ -101,7 +101,7 @@ Use `closed`, `teeth`, `wide`, `round`, `open`, `purse`, or `tongue` (exported a
 `renderFaceStill(canvas, definition, options?)` draws one settled frame, for thumbnails and previews. It fills the canvas at its current pixel size, starts no animation and throws if the definition is invalid.
 
 ```js
-import { dressFace, renderFaceStill } from "https://openface.live/open-face.js";
+import { dressFace, renderFaceStill } from "https://agentface.app/open-face.js";
 renderFaceStill(canvas, dressFace(definition, "snow"), { focus: "eyes", emotion: "happy" });
 ```
 
