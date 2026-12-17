@@ -1,19 +1,28 @@
 # @openface/filter
 
-Output filtering and normalization pipeline. Takes raw AI agent output from any provider and produces clean StateUpdate messages for Open Face.
+Turn provider responses into Agentface state updates. The filter returns data; it does not send it to a server.
 
 ## Usage
 
+After `bun install`, from a TypeScript file in the repository root:
+
 ```ts
-import { createFilter } from "@openface/filter";
+import { createFilter } from "./packages/filter/src/index.ts";
 
-const filter = createFilter({ provider: "claude" });
-
-const result = filter.process(rawMessage);
-// result.stateUpdate  → { state, emotion, intensity, text, ... }
-// result.displayText  → cleaned text for speech bubble
-// result.category     → "display" | "status" | "summarizable" | "internal" | "error"
+const filter = createFilter({
+  provider: "claude",
+  maxBubbleLength: 160,
+  maxDetailLength: 500,
+  maxStatusLength: 80,
+});
+const result = filter.process({
+  content: [{ type: "text", text: "I found **two** matches." }],
+});
+console.log(result.displayText); // I found two matches.
+console.log(result.category);    // display
 ```
+
+Workspaces with an explicit dependency can import from `"@openface/filter"`. Inspect `result.category` before sending `result.stateUpdate`: an `internal` message may still have raw text in `detail`. Cleaning and length limits do not redact sensitive information.
 
 ## Pipeline
 
@@ -29,7 +38,8 @@ Raw agent output → Extract → Classify → Detect Emotion → Summarize → C
 | OpenAI | `extractOpenAI()` | Chat + Responses API, tool_calls |
 | Gemini | `extractGemini()` | Parts-based, functionCall |
 | Ollama | `extractOllama()` | NDJSON streaming |
-| Auto | `extractAuto()` | Detects provider from message shape |
+
+The pipeline defaults to `"claude"`. Choose `"openai"`, `"gemini"` or `"ollama"` for other providers. Use the standalone `extractAuto()` helper for shape detection; `"auto"` is not a `Provider` value.
 
 ### Emotion Detection
 
@@ -43,7 +53,16 @@ Hybrid pipeline:
 - Markdown stripping (headers, bold, lists → plain text)
 - Discord noise removal (snowflake IDs, mentions, embeds)
 - Sentence-boundary chunking for TTS (`chunkBySentence()`, `prepareForTTS()`)
-- No hard truncation — full text preserved, display layers handle overflow
+
+### Length limits
+
+| Setting | Default | Effect |
+|---------|---------|--------|
+| `maxBubbleLength` | Unlimited | Shortens cleaned display text at a sentence boundary when possible, then a word boundary |
+| `maxDetailLength` | Unlimited | Shortens the original message text at a word boundary when possible |
+| `maxStatusLength` | 80 | Limits the generated tool summary, including an ellipsis when shortened |
+
+`displayText` falls back to status text when there is no display message, so a tool summary uses the status limit, not the bubble limit. `showThinking` defaults to `false`. Use `filter.setConfig(...)` to change settings between messages.
 
 ### Tool Summarization
 
@@ -52,4 +71,4 @@ Raw JSON → human-readable:
 - `Read` → "Reading: src/index.ts"
 - `Edit` → "Editing: package.json"
 - `Grep` → "Searching: handleAuth"
-- `WebSearch` → "Searching web: cloudflare workers pricing"
+- `WebSearch` → "Searching: cloudflare workers pricing"

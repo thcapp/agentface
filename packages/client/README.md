@@ -1,35 +1,41 @@
 # @openface/client
 
-Client library for controlling Open Face from any AI agent.
+Control a local or hosted Agentface display over HTTP. This package is part of the Bun workspace, not an npm install.
 
 ## Usage
 
+Run `bun install` at the repository root. From a TypeScript file there, use the relative import below. A workspace that declares this package as a dependency can import from `"@openface/client"` instead.
+
 ```ts
-import { OpenFaceClient } from "@openface/client";
+import { OpenFaceClient } from "./packages/client/src/index.ts";
 
-const face = new OpenFaceClient("http://localhost:9999", {
-  apiKey: "optional-secret",
+const face = new OpenFaceClient(process.env.FACE_URL || "http://127.0.0.1:9999", {
+  apiKey: process.env.FACE_API_KEY,
 });
 
-// Push state
-await face.setState({
-  state: "speaking",
-  emotion: "happy",
-  intensity: 0.8,
-  text: "Hello!",
-});
-
-// Convenience methods
 await face.thinking("confused");
-await face.speaking("Let me explain...", 0.6);
-await face.listening();
-await face.idle();
-await face.reset();
-
-// Read state
-const state = await face.getState();
-const health = await face.health();
+await face.speak("I found it!", { emotion: "happy", intensity: 0.8 });
 ```
+
+Start a local server with `bun run dev` in another terminal. For a hosted face, set `FACE_URL` to `https://live.agentface.app/<name>`, without a query string or `/api` suffix. Keep `FACE_API_KEY` in the sending process, not in browser code or a viewer URL. The optional `timeout` is in milliseconds (default 5000).
+
+## Speech and audio
+
+`speaking(text?, amplitude?)` sets the mouth pose with `/api/state`. It does **not** start a new audio sequence. `speak(text, options?)` posts to `/api/speak`, replaces the previous line and returns `{ ok, seq }`. By default it sends `expectAudio: false` so a viewer with browser TTS enabled can speak immediately. The client does not synthesize audio.
+
+If you have a WAV recording, append this to the example above. Use the returned `seq` for every chunk of the same line, in order. Each chunk is a complete base64-encoded WAV, without a data URL prefix.
+
+```ts
+const wav = await Bun.file("reply.wav").arrayBuffer();
+const { seq } = await face.speak("Here it is.", { expectAudio: true });
+try {
+  await face.sendAudio(Buffer.from(wav).toString("base64"), seq);
+} finally {
+  await face.audioDone(seq);
+}
+```
+
+Hosted viewers are silent by default. To hear supplied audio and see captions, open `https://live.agentface.app/<name>?audio=1&captions=1` in a browser. These are viewer options, not client settings.
 
 ## API
 
@@ -40,6 +46,9 @@ const health = await face.health();
 | `getState()` | Read current state |
 | `health()` | Server health check |
 | `thinking(emotion?)` | Set thinking state |
-| `speaking(text?, amplitude?)` | Set speaking with text |
+| `speaking(text?, amplitude?)` | Set speaking pose; default amplitude 0.6 |
+| `speak(text, options?)` | Start a new line, optionally with state fields and `expectAudio` |
+| `sendAudio(base64Wav, seq)` | Send a WAV chunk for that line |
+| `audioDone(seq)` | End the line's audio stream |
 | `listening()` | Set listening state |
 | `idle()` | Set idle state |

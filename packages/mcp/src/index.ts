@@ -5,7 +5,7 @@
  *
  * 8 tools: set_face_state, set_face_look, face_wink, face_speak, set_face_progress, face_emote, get_face_state, face_reset
  *
- * Usage: FACE_URL=https://face.example.com bunx @openface/mcp
+ * From the repository root: FACE_URL=http://127.0.0.1:9999 bun packages/mcp/src/index.ts
  */
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

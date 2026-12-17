@@ -95,10 +95,10 @@ export interface FilterConfig {
 	provider: Provider;
 	/** Show thinking content (default false). */
 	showThinking?: boolean;
-	/** Max chars for speech bubble (default 200). */
+	/** Display text length limit (unlimited by default). */
 	maxBubbleLength?: number;
-	/** Max chars for detail field (default 500). */
+	/** Detail text length limit (unlimited by default). */
 	maxDetailLength?: number;
-	/** Max chars for status text (default 80). */
+	/** Generated tool summary length limit (default 80). */
 	maxStatusLength?: number;
 }
