@@ -111,8 +111,8 @@ export function drawFace(
 		ctx.fillRect(0, 0, w, h);
 	}
 
-	// Disconnected overlay
-	if (disconnected) {
+	// A transparent source has no backdrop to dim. The sleeping face still shows the disconnect.
+	if (disconnected && style !== "minimal") {
 		ctx.fillStyle = "rgba(128,128,128,0.3)";
 		ctx.fillRect(0, 0, w, h);
 	}
@@ -180,6 +180,7 @@ export function drawFace(
 	// Alert flash (gated on reduced-motion for photosensitivity)
 	if (activeState === "alert" && G.eyeStyle !== "ink" && stateTime < 0.3 && !reducedMotion) {
 		ctx.save();
+		if (style === "minimal") ctx.globalCompositeOperation = "source-atop";
 		ctx.globalAlpha = (0.3 - stateTime) * 0.4;
 		ctx.fillStyle = "#f00";
 		ctx.fillRect(cx - w, cy - h, w * 2, h * 2);

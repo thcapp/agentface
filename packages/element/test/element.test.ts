@@ -99,6 +99,9 @@ describe("audio playback lifecycle", () => {
 				(this as unknown as { chunks: string[] }).chunks.push(d);
 			},
 			// real implementations under test
+			wsDisconnect: P.wsDisconnect,
+			stopAmplitudeLoop: P.stopAmplitudeLoop,
+			showText: P.showText,
 			handleAudioMessage: P.handleAudioMessage,
 			audioEnterPending: P.audioEnterPending,
 			audioEnterActive: P.audioEnterActive,
@@ -223,5 +226,50 @@ describe("audio playback lifecycle", () => {
 		call("handleAudioMessage", { type: "audio-seq", seq: 5 });
 		call("handleAudioMessage", { type: "audio", seq: 2, data: "stale" });
 		expect(stub.chunks).toEqual([]);
+	});
+
+	test("a chunk still decoding after a reconnect cannot join the new stream", async () => {
+		let finish!: (value: unknown) => void;
+		const decoding = new Promise(resolve => { finish = resolve; });
+		Object.assign(stub, {
+			ws: { readyState: 3 }, audioSeq: 4,
+			audioCtx: { decodeAudioData: () => decoding }, ensureAudioCtx() {},
+			audioPlaying: true,
+		});
+		const pending = P.handleAudioChunk.call(stub, "AA==");
+		// The next socket may even announce the same sequence number.
+		stub.ws = { readyState: 1 };
+		finish({});
+		await pending;
+		expect(stub.audioQueue).toEqual([]);
+	});
+
+	test("losing the socket interrupts queued speech and releases fallback without audio-done", () => {
+		let stopped = false;
+		const source = { onended: () => {}, stop() { stopped = true; } };
+		call("handleAudioMessage", { type: "audio-seq", seq: 42 });
+		call("handleAudioMessage", { type: "audio", seq: 42, data: "wav" });
+		stub.audioQueue = ["next"];
+		stub.audioSource = source;
+		call("wsDisconnect");
+		expect(stopped).toBe(true);
+		expect(source.onended).toBeNull();
+		expect(stub.audioSource).toBeNull();
+		expect(stub.audioQueue).toEqual([]);
+		expect(stub.audioPhase).toBe("idle");
+		call("ttsSpeak", "new connection");
+		expect(spoken).toEqual(["new connection"]);
+		call("handleAudioMessage", { type: "audio", seq: 1, data: "fresh" });
+		expect(stub.chunks).toEqual(["wav", "fresh"]);
+	});
+
+	test("a cancelled browser voice can't override the disconnected pose", () => {
+		call("ttsSpeak", "interrupted");
+		const voice = stub.ttsUtterance as SpeechSynthesisUtterance;
+		expect(typeof voice.onend).toBe("function");
+		call("wsDisconnect");
+		expect(voice.onend).toBeNull();
+		expect(voice.onboundary).toBeNull();
+		expect(stub.ttsUtterance).toBeNull();
 	});
 });

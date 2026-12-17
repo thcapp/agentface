@@ -23,6 +23,7 @@
 		"test:faces": "bun test packages/renderer/test/face-manifest.test.ts",
 		"qa:faces": "bun scripts/generate-face-qa-matrix.mjs && bun run test:faces",
 		"qa:embed": "bun scripts/qa-embed.ts",
+		"qa:overlay": "bun scripts/qa-overlay.ts",
 		"qa:dashboard": "bun scripts/qa-dashboard.ts",
 		"qa:characters": "bun scripts/qa-character-contracts.mjs",
 		"qa:faces:capture": "bun scripts/capture-face-matrix.mjs",

@@ -10,6 +10,12 @@ Serves the face viewer, dashboard, state relay, audio relay, and chat proxy.
 bun run dev   # build + start on :9999
 ```
 
+For a silent, caption-free OBS browser source on the same machine, use
+`http://127.0.0.1:9999/?face=classic&bg=transparent&audio=0&captions=0`.
+Streamed speech still moves the mouth. Use `bg=chroma` for green or `bg=face` to
+restore the face's background. The normal viewer keeps its sound and captions;
+`audio=0` also overrides browser speech (`tts=1`) and any saved speech preference.
+
 ## Routes
 
 | Method | Path | Description |

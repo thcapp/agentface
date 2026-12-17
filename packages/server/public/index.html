@@ -6,17 +6,19 @@
   <title>Open Face</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    html { background: #000; }
     open-face { display: block; width: 100%; height: 100%; }
+    open-face[face]:not([loaded-face]) { visibility: hidden; }
   </style>
 </head>
 <body>
   <open-face id="face" audio-enabled></open-face>
   <script type="module" src="/open-face.js"></script>
-  <script type="module">
+  <script>
+  (function () {
     const prefs = {
       get(k, def) { try { return localStorage.getItem("of:" + k) || def; } catch { return def; } },
-      set(k, v) { try { localStorage.setItem("of:" + k, v); } catch {} },
     };
 
     const params = new URLSearchParams(window.location.search);
@@ -29,27 +31,26 @@
     const pack = params.get("face") || params.get("pack") || prefs.get("face", "");
     if (pack) face.setAttribute("face", pack);
 
-    const style = params.get("style") || prefs.get("style", "classic");
+    const bg = params.get("bg");
+    const style = bg === "transparent" || bg === "chroma" ? "minimal"
+      : bg === "face" ? "classic" : params.get("style") || prefs.get("style", "classic");
     face.setAttribute("style-variant", style);
-
-    if (params.get("bg") === "transparent" || params.get("bg") === "chroma") {
-      document.body.style.background = params.get("bg") === "chroma" ? "#00FF00" : "transparent";
+    if (style === "minimal") {
+      document.documentElement.style.backgroundColor = bg === "chroma" ? "#00ff00" : "transparent";
     }
 
-    const ttsParam = params.get("tts");
-    const ttsFromParam = ttsParam !== null;
-    const ttsEnabled = ttsFromParam
-      ? !["0", "false", "off", "no"].includes(String(ttsParam).toLowerCase())
-      : prefs.get("tts", "") === "true";
+    const off = key => ["0", "false", "off", "no"].includes(params.get(key)?.toLowerCase());
+    if (off("audio")) face.setAttribute("volume", "0");
+    if (off("captions")) face.setAttribute("captions", "off");
+    const ttsEnabled = params.has("tts") ? !off("tts") : prefs.get("tts", "") === "true";
 
-    if (ttsEnabled) {
+    if (ttsEnabled && !off("audio")) {
       face.setAttribute("tts", "");
       if (params.get("tts-voice")) face.setAttribute("tts-voice", params.get("tts-voice"));
       if (params.get("tts-rate")) face.setAttribute("tts-rate", params.get("tts-rate"));
       if (params.get("tts-pitch")) face.setAttribute("tts-pitch", params.get("tts-pitch"));
-    } else {
-      face.removeAttribute("tts");
     }
+  })();
   </script>
 </body>
 </html>

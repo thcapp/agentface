@@ -33,6 +33,26 @@ The session cookie is set on `my` alone, so a page showing a face never receives
 
 The agentface.app hostnames are not in `wrangler.toml` yet: adding them there makes the next deploy create DNS records. Signing in there also needs a GitHub OAuth app whose callback is `https://my.agentface.app/auth/callback`.
 
+### OBS and other browser sources
+
+Once the live hostname is configured, paste `https://live.agentface.app/alice` into a browser source, replacing `alice` with a claimed name. No dashboard, sign-in, API key or custom CSS is needed. The face fills the source, with a transparent background, no captions and no sound. Streamed audio still moves the mouth. If audio is already in your mix, keep this default to avoid an echo.
+
+| Append to the live link | Result |
+|---|---|
+| `?bg=face` | Paint the face's own background, for a full-screen display. |
+| `?bg=chroma` | Solid green (`#00ff00`) for a capture that cannot preserve transparency. |
+| `?bg=transparent` | Transparent, the default. |
+| `?audio=1` | Play the agent's streamed audio. |
+| `?tts=1` | Play streamed audio, with browser speech as a fallback for text. Supports `tts-voice`, `tts-rate` and `tts-pitch`. |
+| `?audio=0` | Mute both, even with `tts=1`. |
+| `?captions=1` | Display the text sent with the face's state. |
+
+Combine options with `&`, e.g. `https://live.agentface.app/alice?bg=face&audio=1&captions=1`. A browser may require interaction before playing audio or synthesizing speech. These are **presentation choices, not privacy controls**: every viewer can receive the public state, text and audio. Never put credentials in a display link.
+
+On disconnect the face sleeps and retries automatically. A missing gallery or saved appearance falls back to Default with a console warning, not a banner on the stream. An unclaimed name still returns the availability page. Existing `oface.io` viewers keep their background, audio and text defaults.
+
+Run `bun run qa:overlay` from the repository root to test the viewer locally with Playwright, an in-memory registry and a simulated agent.
+
 ### Username Routing
 
 Every request with a username in the path routes to that face's Durable Object:
