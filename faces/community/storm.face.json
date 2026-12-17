@@ -3,7 +3,7 @@
   "$version": "1.0.0",
   "meta": {
     "name": "Thunderhead",
-    "author": "Open Face",
+    "author": "Agentface",
     "license": "MIT",
     "description": "A pocket storm with a bolt that flashes while it thinks."
   },

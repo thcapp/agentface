@@ -3,7 +3,7 @@
   "$version": "1.0.0",
   "meta": {
     "name": "Side B",
-    "author": "Open Face",
+    "author": "Agentface",
     "license": "MIT",
     "description": "Twin tape reels frame a live audio meter."
   },

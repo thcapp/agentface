@@ -3,7 +3,7 @@
   "$version": "1.0.0",
   "meta": {
     "name": "Rabbit Ears",
-    "author": "Open Face",
+    "author": "Agentface",
     "license": "MIT",
     "description": "A tangerine tabletop TV with tuning knobs that track your gaze."
   },

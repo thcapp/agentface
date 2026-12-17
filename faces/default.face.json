@@ -6,7 +6,7 @@
     "name": "Default",
     "author": "Agent Face",
     "license": "MIT",
-    "description": "The original Open Face: simple shapes, big eyes and a bold, friendly smile."
+    "description": "The original Agentface: simple shapes, big eyes and a bold, friendly smile."
   },
   "geometry": {
     "shape": "fullscreen",

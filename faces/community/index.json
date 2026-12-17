@@ -4,7 +4,7 @@
     {
       "id": "classic",
       "name": "Classic",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "Full-screen color, tiny ink eyes and a wide, talking storybook grin.",
       "tags": ["bold", "minimal"],
@@ -13,7 +13,7 @@
     {
       "id": "colorblind",
       "name": "Colorblind",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A high-contrast dial with bold hour marks and expressions that read without color.",
       "tags": ["accessible", "minimal"],
@@ -22,7 +22,7 @@
     {
       "id": "corporate",
       "name": "Corporate",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "Folded stationery, tortoiseshell specs and a tie for the nine-to-five.",
       "tags": ["minimal", "dark"],
@@ -31,7 +31,7 @@
     {
       "id": "cyberpunk",
       "name": "Cyberpunk",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "A neon alley cat with a glass visor and a voice made of light.",
       "tags": ["dark", "bold", "mechanical"],
@@ -40,7 +40,7 @@
     {
       "id": "halloween",
       "name": "Halloween",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "A ribbed jack-o'-lantern with a crooked stem and a single fang.",
       "tags": ["spooky", "dark", "cute"],
@@ -49,7 +49,7 @@
     {
       "id": "kawaii",
       "name": "Kawaii",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "Candy-pink bunny with a cherry bow and ears that move as it talks.",
       "tags": ["cute", "warm", "bold"],
@@ -58,7 +58,7 @@
     {
       "id": "lobster",
       "name": "Lobster",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A red reef dweller with restless feelers and snapping claws.",
       "tags": ["organic", "warm", "bold"],
@@ -76,7 +76,7 @@
     {
       "id": "retro",
       "name": "Retro",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "A handheld with a pea-green screen, raspberry buttons and a pixel smile.",
       "tags": ["retro", "dark", "mechanical"],
@@ -85,7 +85,7 @@
     {
       "id": "robot",
       "name": "Robot",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "A yellow scout bot with a cherry antenna and a mint audio display.",
       "tags": ["mechanical", "minimal", "dark"],
@@ -94,7 +94,7 @@
     {
       "id": "warm",
       "name": "Warm",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "A little sunrise with tangerine rays and warm, freckled cheeks.",
       "tags": ["warm", "cute", "organic"],
@@ -103,7 +103,7 @@
     {
       "id": "zen",
       "name": "Zen",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "A sprouting garden stone with a slow breath and a quiet smile.",
       "tags": ["minimal", "organic"],
@@ -112,7 +112,7 @@
     {
       "id": "sticker",
       "name": "Sticker",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "A die-cut star with a glossy edge and a mischievous grin.",
       "tags": ["bold", "cute", "retro"],
@@ -121,7 +121,7 @@
     {
       "id": "mono-terminal",
       "name": "Mono Terminal",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "A phosphor-green command window with scanlines and a blinking gaze.",
       "tags": ["minimal", "dark", "retro", "mechanical"],
@@ -130,7 +130,7 @@
     {
       "id": "clay-buddy",
       "name": "Clay Buddy",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "ai",
       "description": "A terracotta bear with a honey muzzle and thumbprint ears.",
       "tags": ["cute", "warm", "organic"],
@@ -139,7 +139,7 @@
     {
       "id": "axolotl",
       "name": "Axolotl",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "Six raspberry gills flutter with its voice.",
       "tags": ["animal", "aquatic", "cute"],
@@ -148,7 +148,7 @@
     {
       "id": "red-panda",
       "name": "Red Panda",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A russet forest scout with a cream mask and swiveling ears.",
       "tags": ["animal", "organic", "warm"],
@@ -157,7 +157,7 @@
     {
       "id": "flapjack",
       "name": "Flapjack",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A little deep-sea octopus that paddles its fins between words.",
       "tags": ["animal", "aquatic", "cute"],
@@ -166,7 +166,7 @@
     {
       "id": "frog",
       "name": "Pond Pop",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A lime-green frog with a voice that puffs out its throat.",
       "tags": ["animal", "aquatic", "bold"],
@@ -175,7 +175,7 @@
     {
       "id": "owl",
       "name": "Night Shift",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A violet night owl with a watchful gaze and folded wings.",
       "tags": ["animal", "dark"],
@@ -184,7 +184,7 @@
     {
       "id": "orbit",
       "name": "Orbit",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A tiny ringed world with a bobbing ice-blue moon.",
       "tags": ["cosmic", "dark"],
@@ -193,7 +193,7 @@
     {
       "id": "storm",
       "name": "Thunderhead",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A pocket storm with a bolt that flashes while it thinks.",
       "tags": ["weather", "bold"],
@@ -202,7 +202,7 @@
     {
       "id": "ember",
       "name": "Ember",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A campfire spirit that flares up when it speaks.",
       "tags": ["warm", "dark"],
@@ -211,7 +211,7 @@
     {
       "id": "wisp",
       "name": "Wisp",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A floating ghost with a gold star and a shy smile.",
       "tags": ["spooky", "cute"],
@@ -220,7 +220,7 @@
     {
       "id": "toadstool",
       "name": "Morello",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A tiny woodland mushroom peeking out under a spotted cap.",
       "tags": ["organic", "cute"],
@@ -229,7 +229,7 @@
     {
       "id": "peach",
       "name": "Peach Pit",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A rosy peach with a leaf that follows your gaze.",
       "tags": ["food", "warm"],
@@ -238,7 +238,7 @@
     {
       "id": "latte",
       "name": "First Cup",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A morning companion with curling steam and a foam heart.",
       "tags": ["food", "warm"],
@@ -247,7 +247,7 @@
     {
       "id": "onigiri",
       "name": "Rice Ball",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A soft triangle of rice wrapped in a strip of seaweed.",
       "tags": ["food", "minimal"],
@@ -256,7 +256,7 @@
     {
       "id": "tape",
       "name": "Side B",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "Twin tape reels frame a live audio meter.",
       "tags": ["retro", "mechanical"],
@@ -265,7 +265,7 @@
     {
       "id": "television",
       "name": "Rabbit Ears",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A tangerine tabletop TV with tuning knobs that track your gaze.",
       "tags": ["retro", "mechanical"],
@@ -274,7 +274,7 @@
     {
       "id": "cactus",
       "name": "Prickles",
-      "author": "Open Face",
+      "author": "Agentface",
       "authorType": "team",
       "description": "A cheerful potted cactus whose flower follows your gaze.",
       "tags": ["nature", "cozy"],

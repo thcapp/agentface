@@ -3,7 +3,7 @@
   "$version": "1.0.0",
   "meta": {
     "name": "Orbit",
-    "author": "Open Face",
+    "author": "Agentface",
     "license": "MIT",
     "description": "A tiny ringed world with a bobbing ice-blue moon."
   },

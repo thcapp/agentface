@@ -3,7 +3,7 @@
   "$version": "1.0.0",
   "meta": {
     "name": "Prickles",
-    "author": "Open Face",
+    "author": "Agentface",
     "license": "MIT",
     "description": "A cheerful potted cactus whose flower follows your gaze."
   },

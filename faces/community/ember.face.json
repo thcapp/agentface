@@ -3,7 +3,7 @@
   "$version": "1.0.0",
   "meta": {
     "name": "Ember",
-    "author": "Open Face",
+    "author": "Agentface",
     "license": "MIT",
     "description": "A campfire spirit that flares up when it speaks."
   },

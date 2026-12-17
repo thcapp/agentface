@@ -4,7 +4,7 @@
     {
       "id": "default",
       "name": "Default",
-      "description": "The original Open Face: simple shapes, big eyes and a bold, friendly smile.",
+      "description": "The original Agentface: simple shapes, big eyes and a bold, friendly smile.",
       "author": "Agent Face",
       "file": "default.face.json"
     }
@@ -56,7 +56,7 @@
       "id": "lobster",
       "name": "Lobster",
       "description": "A red reef dweller with restless feelers and snapping claws.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/lobster.face.json"
     },
     {
@@ -119,112 +119,112 @@
       "id": "axolotl",
       "name": "Axolotl",
       "description": "Six raspberry gills flutter with its voice.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/axolotl.face.json"
     },
     {
       "id": "red-panda",
       "name": "Red Panda",
       "description": "A russet forest scout with a cream mask and swiveling ears.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/red-panda.face.json"
     },
     {
       "id": "flapjack",
       "name": "Flapjack",
       "description": "A little deep-sea octopus that paddles its fins between words.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/flapjack.face.json"
     },
     {
       "id": "frog",
       "name": "Pond Pop",
       "description": "A lime-green frog with a voice that puffs out its throat.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/frog.face.json"
     },
     {
       "id": "owl",
       "name": "Night Shift",
       "description": "A violet night owl with a watchful gaze and folded wings.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/owl.face.json"
     },
     {
       "id": "orbit",
       "name": "Orbit",
       "description": "A tiny ringed world with a bobbing ice-blue moon.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/orbit.face.json"
     },
     {
       "id": "storm",
       "name": "Thunderhead",
       "description": "A pocket storm with a bolt that flashes while it thinks.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/storm.face.json"
     },
     {
       "id": "ember",
       "name": "Ember",
       "description": "A campfire spirit that flares up when it speaks.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/ember.face.json"
     },
     {
       "id": "wisp",
       "name": "Wisp",
       "description": "A floating ghost with a gold star and a shy smile.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/wisp.face.json"
     },
     {
       "id": "toadstool",
       "name": "Morello",
       "description": "A tiny woodland mushroom peeking out under a spotted cap.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/toadstool.face.json"
     },
     {
       "id": "peach",
       "name": "Peach Pit",
       "description": "A rosy peach with a leaf that follows your gaze.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/peach.face.json"
     },
     {
       "id": "latte",
       "name": "First Cup",
       "description": "A morning companion with curling steam and a foam heart.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/latte.face.json"
     },
     {
       "id": "onigiri",
       "name": "Rice Ball",
       "description": "A soft triangle of rice wrapped in a strip of seaweed.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/onigiri.face.json"
     },
     {
       "id": "tape",
       "name": "Side B",
       "description": "Twin tape reels frame a live audio meter.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/tape.face.json"
     },
     {
       "id": "television",
       "name": "Rabbit Ears",
       "description": "A tangerine tabletop TV with tuning knobs that track your gaze.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/television.face.json"
     },
     {
       "id": "cactus",
       "name": "Prickles",
       "description": "A cheerful potted cactus whose flower follows your gaze.",
-      "author": "Open Face",
+      "author": "Agentface",
       "file": "community/cactus.face.json"
     }
   ]
