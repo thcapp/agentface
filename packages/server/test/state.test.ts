@@ -1,6 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import { createDefaultState, mergeState, publicState, VALID_STATES, VALID_EMOTIONS } from "../src/state.js";
 
+test("the published schema covers WebSocket state snapshots and speech boundaries", async () => {
+	const schema = await Bun.file(new URL("../../../protocol/v1/state.schema.json", import.meta.url)).json();
+	const fields = schema.properties;
+	expect(fields.state.enum).toEqual([...VALID_STATES]);
+	expect(fields.emotion.enum).toEqual([...VALID_EMOTIONS]);
+	expect(fields.emotionSecondary.enum).toEqual([...VALID_EMOTIONS]);
+	for (const key of Object.keys(createDefaultState())) expect(fields).toHaveProperty(key);
+	expect(fields._ts).toMatchObject({ type: "integer", readOnly: true });
+	expect(fields.type.enum).toContain("audio-seq");
+	expect(fields.type.enum).toContain("history");
+	expect(fields.entries.type).toBe("array");
+	expect(fields.seq.type).toBe("integer");
+	expect(fields.expectAudio.type).toBe("boolean");
+});
+
 describe("createDefaultState", () => {
 	test("returns idle/neutral defaults", () => {
 		const s = createDefaultState();

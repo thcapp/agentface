@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://openface.live/protocol/v1/state.schema.json",
+  "$id": "https://agentface.app/protocol/v1/state.schema.json",
   "title": "Open Face State Message",
   "description": "JSON schema for Open Face state messages. All fields are optional — partial updates merge into current state.",
   "type": "object",
@@ -90,7 +90,7 @@
     },
     "type": {
       "type": "string",
-      "enum": ["state", "reset", "ping", "pong", "audio", "audio-done", "audio-seq", "error"],
+      "enum": ["state", "reset", "ping", "pong", "audio", "audio-done", "audio-seq", "history", "error"],
       "description": "Message type for WebSocket framing. Omit for HTTP."
     },
     "data": {
@@ -106,6 +106,30 @@
       "type": "integer",
       "minimum": 0,
       "description": "Audio sequence number for stream identity (type=audio/audio-done/audio-seq)"
+    },
+    "expectAudio": {
+      "type": "boolean",
+      "description": "Whether WAV chunks will follow this line (POST /api/speak and audio-seq messages)"
+    },
+    "_ts": {
+      "type": "integer",
+      "minimum": 0,
+      "readOnly": true,
+      "description": "Server timestamp in milliseconds since the Unix epoch, included in WebSocket state snapshots"
+    },
+    "entries": {
+      "type": "array",
+      "readOnly": true,
+      "description": "Recent events replayed by the local server in a history message",
+      "items": {
+        "type": "object",
+        "required": ["type", "ts", "data"],
+        "properties": {
+          "type": { "enum": ["state", "text", "detail"] },
+          "ts": { "type": "integer", "minimum": 0 },
+          "data": { "type": "object" }
+        }
+      }
     },
     "message": {
       "type": "string",

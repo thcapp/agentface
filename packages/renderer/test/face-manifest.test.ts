@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { compileArt } from "../src/character-art.js";
+import { ARCHETYPES, generateFromArchetype, interpolatePacks } from "../src/face-generator.js";
 
 type FaceManifest = {
 	version: string;
@@ -61,6 +62,20 @@ function parseBuiltinIds(source: string): string[] {
 }
 
 describe("face manifest integrity", () => {
+	test("downloaded and generated faces point to the published v1 schema", () => {
+		const schema = (name: string) => JSON.parse(readFileSync(resolve(ROOT, `protocol/v1/${name}.schema.json`), "utf8"));
+		const id = schema("face").$id;
+		expect(id).toBe("https://agentface.app/protocol/v1/face.schema.json");
+		expect(schema("state").$id).toBe("https://agentface.app/protocol/v1/state.schema.json");
+		for (const { file } of allFaces(readManifest())) {
+			expect(JSON.parse(readFileSync(resolve(ROOT, "faces", file), "utf8")).$schema).toBe(id);
+		}
+		const a = generateFromArchetype(ARCHETYPES[0]);
+		const b = generateFromArchetype(ARCHETYPES[1]);
+		expect(a.$schema).toBe(id);
+		expect(interpolatePacks(a, b, 0.5).$schema).toBe(id);
+	});
+
 	test("gallery downloads, artwork and renderer agree", () => {
 		const gallery = JSON.parse(readFileSync(resolve(ROOT, "faces/community/index.json"), "utf8"));
 		const packs = readManifest().community;

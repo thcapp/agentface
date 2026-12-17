@@ -4,8 +4,10 @@
 
 The Open Face Protocol defines how AI agents express visual state through animated faces. It consists of two schemas:
 
-1. **State Messages** — JSON objects that describe the current visual state of a face
-2. **Face Definitions** — `.face.json` files that define a face's visual identity
+1. [State messages](https://agentface.app/protocol/v1/state.schema.json): JSON updates and WebSocket frames.
+2. [Face definitions](https://agentface.app/protocol/v1/face.schema.json): `.face.json` files that define a face's visual identity.
+
+Use the [local state](state.schema.json) and [face](face.schema.json) schemas to match a specific checkout.
 
 ## State Message
 
@@ -131,7 +133,7 @@ Face packs define `geometry.eyes.style` to control eye shape:
 
 The specular reflection (lighting cue) is contained within the rendered eye shape in real-time. Each style uses its own containment geometry — elliptical for ovals, rectangular for rectangles, circular for dots. Pupil motion and specular motion are configured independently per face pack.
 
-Eye style aliases are not supported in v1 strict mode. Use only `oval`, `round`, `rectangle`, or `dot`.
+These are the four basic styles. For the full list, including illustrated styles such as `ink` and `crescent`, see `geometry.eyes.style` in the [face schema](face.schema.json). Use the exact names, not aliases.
 
 ### Rendering Principles
 
@@ -227,7 +229,8 @@ Agent auth: `?token=<key>` query parameter.
 
 | Type | Fields | Description |
 |------|--------|-------------|
-| `state` | (all state fields) | Full state broadcast |
+| `state` | All state fields, `_ts` (Unix milliseconds) | Full state broadcast |
+| `history` | `entries` (array of `{type, ts, data}`) | Local server only, sent on connect if there is recent history |
 | `audio` | `data` (base64), `format` ("wav"), `seq` (int) | Audio chunk for playback |
 | `audio-done` | `seq` (int) | End of audio stream — viewer should play remaining buffer then stop |
 | `audio-seq` | `seq` (int), `expectAudio` (bool) | New speech started — viewer should flush old audio queue |
@@ -371,7 +374,7 @@ Physics runs at a fixed 120Hz timestep with substep cap and long-frame reset for
 
 - `geometry.eyes.pupil` — `color`, `size`, `gazeStrength` (pupil follows gaze)
 - `geometry.eyes.eyelid` — `cover`, `color` (lid overlay)
-- `geometry.eyes.style` — `oval | round | rectangle | dot` (strict, no aliases)
+- `geometry.eyes.style`: one of the [supported eye styles](../../packages/renderer/src/options.ts).
 
 ### Brow Configuration
 

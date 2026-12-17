@@ -1,5 +1,5 @@
 {
-  "$schema": "https://openface.live/protocol/v1/face.schema.json",
+  "$schema": "https://agentface.app/protocol/v1/face.schema.json",
   "$type": "face",
   "$version": "1.0.0",
   "meta": {

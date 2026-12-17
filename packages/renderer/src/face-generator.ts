@@ -19,6 +19,8 @@ import type {
 import { STATES, EMOTIONS } from "./types.js";
 import { hexToRGB, rgbToHex } from "./math.js";
 
+const FACE_SCHEMA = "https://agentface.app/protocol/v1/face.schema.json";
+
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
@@ -934,7 +936,7 @@ export function generateFromArchetype(archetype: Archetype, variation: number = 
 	const speedMult = geomPatch.animSpeed ?? 1.0;
 
 	return {
-		$schema: "https://openface.live/protocol/v1/face.schema.json",
+		$schema: FACE_SCHEMA,
 		$type: "face",
 		$version: "1.0.0",
 		meta: {
@@ -1517,7 +1519,7 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 	const persB = b.personality ?? { energy: 0.5, expressiveness: 0.5, warmth: 0.5, stability: 0.5, playfulness: 0.5 };
 
 	const result: FaceDefinition = {
-		$schema: "https://openface.live/protocol/v1/face.schema.json",
+		$schema: FACE_SCHEMA,
 		$type: "face",
 		$version: "1.0.0",
 		meta: {
