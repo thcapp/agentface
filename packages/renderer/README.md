@@ -42,7 +42,7 @@ FaceRenderer
 
 **Eyes**: The outline clips the pupil, glint and optional cover. Each eye can override its shape and marks. The `ink` style tilts the whole eye, including the lashes, and pulls its two contours together into a curved lid. A squint lifts the lower contour. Pupil and highlight placement use that same opening.
 
-**Mouth**: Choose a style in `geometry.mouth.style` and a base renderer in `geometry.mouth.renderer`. For a simple curve, `line` draws the stroke and `fill` opens the shape. Use `rendererByState` and `rendererByEmotion` for exceptions. A matching fill overrides a matching line. Classic uses a line at rest but opens for speech, reactions, listening, alert and selected emotions.
+**Mouth**: Choose a style in `geometry.mouth.style` and a base renderer in `geometry.mouth.renderer`. For a simple curve, `line` draws the stroke and `fill` opens the shape. Use `rendererByState` and `rendererByEmotion` for exceptions. A matching fill overrides a matching line. Face uses a line at rest but opens for speech, reactions, listening, alert and selected emotions.
 
 **Additional features**: Eyelashes, noses, layered face decorations and independent feature colors.
 
@@ -64,7 +64,7 @@ Each face pack defines `geometry.eyes.style`:
 | `cross` | Plus sign |
 | `diamond` | Rhombus |
 | `semicircle` | Half-circle |
-| `ink` | Expressive oval with a curved wink, as in [Classic](../../faces/community/classic.face.json) |
+| `ink` | Expressive oval with a curved wink, as in [Face](../../faces/community/classic.face.json) |
 
 Face definition eye styles are strict: unsupported values throw at load time.
 
@@ -205,7 +205,7 @@ Emotion colors blend with state colors (not override):
 finalColor = lerp(stateColor, emotionColor, emotionColorBlend * intensity)
 ```
 
-A pack can set `palette.emotionColorBlend` from 0 (state only) to 1 (full emotion color at full intensity). Classic uses 0.965. A missing emotion color uses a procedural shift of the state color. For a non-neutral secondary emotion, `emotionBlend` mixes the two resulting colors. An explicit `color` overrides both.
+A pack can set `palette.emotionColorBlend` from 0 (state only) to 1 (full emotion color at full intensity). Face uses 0.965. A missing emotion color uses a procedural shift of the state color. For a non-neutral secondary emotion, `emotionBlend` mixes the two resulting colors. An explicit `color` overrides both.
 
 ## Key Features
 

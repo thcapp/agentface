@@ -116,7 +116,7 @@ try {
 					}
 				}
 			}
-			// The display-shape tests reserve a disk of radius 0.48 for Classic.
+			// The display-shape tests reserve a disk of radius 0.48 for Face.
 			// Check the painted pixels, including strokes, not just control points.
 			let classicFrames = 0;
 			let maxRadius = 0;
@@ -135,7 +135,7 @@ try {
 				}
 				const radius = Math.sqrt(reach) / side;
 				maxRadius = Math.max(maxRadius, radius);
-				check(radius > 0 && radius < 0.48, `Classic ${label}: ink radius ${radius} at DPR ${dpr}`);
+				check(radius > 0 && radius < 0.48, `Face ${label}: ink radius ${radius} at DPR ${dpr}`);
 				classicFrames++;
 			};
 			for (const state of STATES) for (const emotion of EMOTIONS) {

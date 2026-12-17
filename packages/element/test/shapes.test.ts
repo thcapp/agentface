@@ -15,7 +15,7 @@ describe("display shapes", () => {
 	});
 
 	test("a wide smile and a deep frown never cross the outline", () => {
-		// The rendered Classic envelope includes glints, dimples, tilted
+		// The rendered Face envelope includes glints, dimples, tilted
 		// asymmetric frowns and the settling overshoot after an alert.
 		const reach = 0.48;
 		for (const shape of DISPLAY_SHAPES) {

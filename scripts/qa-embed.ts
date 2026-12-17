@@ -60,7 +60,7 @@ try {
 		await tab.waitForTimeout(300);
 		const names = await tab.locator("open-face").evaluateAll(elements =>
 			elements.map(el => (el as HTMLElement & { baseDefinition: { meta: { name: string } } }).baseDefinition.meta.name));
-		deepEqual(names, Array(names.length).fill("Orbit"), "the module's Orbit, not the page's Classic");
+		deepEqual(names, Array(names.length).fill("Orbit"), "the module's Orbit, not the page's Face");
 		deepEqual(local, [], "no host lookups for stock names");
 		deepEqual(served.sort(), ["/faces/community/orbit.face.json", "/faces/index.json"], `${path}: each file once`);
 		if (path === "/one") {

@@ -49,7 +49,7 @@ test("all shipped characters retain visible indicators at phone, square and land
 	}
 });
 
-test("Classic leaves every dot and sleeping glyph clear of the full right eyelid", async () => {
+test("Face leaves every dot and sleeping glyph clear of the full right eyelid", async () => {
 	const g = await geometry("community/classic.face.json");
 	const edge = g.eyeSpacing + g.eyeW * g.eyeScaleMax * 1.075;
 	for (const state of ["thinking", "working", "sleeping"] as const) {

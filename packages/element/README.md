@@ -72,10 +72,10 @@ A page file with the same name no longer overrides a working module pack. Give a
 
 ## Timed speech
 
-The connected element already drives the jaw from audio. If your app owns the audio clock, it can also supply lip shapes for a `storybook` mouth such as Classic. These are **JavaScript properties** on a connected element, not attributes or new network fields. Load the pack first. No timing track is needed for ordinary amplitude-driven speech.
+The connected element already drives the jaw from audio. If your app owns the audio clock, it can also supply lip shapes for a `storybook` mouth such as Face. These are **JavaScript properties** on a connected element, not attributes or new network fields. Load the pack first. No timing track is needed for ordinary amplitude-driven speech.
 
 ```js
-// The app has already fetched and parsed a Classic face definition.
+// The app has already fetched and parsed the Face character definition.
 face.loadFaceDefinition(definition);
 face.state = "puzzled";
 face.articulating = true; // speak without switching away from Puzzled

@@ -12,7 +12,7 @@
   "community": [
     {
       "id": "classic",
-      "name": "Classic",
+      "name": "Face",
       "description": "Full-screen color, tiny ink eyes and a wide, talking storybook grin.",
       "author": "Agent Face",
       "file": "community/classic.face.json"

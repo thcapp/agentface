@@ -186,7 +186,7 @@ try {
 	await checkClear(page);
 	sockets[1].send(JSON.stringify({ type: "audio", seq: 1, data: tone() }));
 	await page.waitForFunction(() => document.querySelector<Face>("open-face")!.amplitude > 0.1);
-	console.log("PASS transparent Classic, four viewports, disconnect and reconnect");
+	console.log("PASS transparent Face, four viewports, disconnect and reconnect");
 
 	const voiced = await visit(live + "milo?audio=1&captions=1&bg=face", true);
 	await checkVoice(page, voiced, true);
