@@ -25,6 +25,15 @@ const BLOCKED_SUBSTRINGS = [
 	"fuck", "shit", "cunt", "nigger", "nigga", "faggot", "retard", "porn", "hentai", "cock", "pussy", "bitch",
 ];
 
+/**
+ * Whether text contains a blocked word, ignoring case, spaces and punctuation.
+ * One list covers face names and everything published to the Gallery.
+ */
+export function containsBlockedWord(text: string): boolean {
+	const letters = text.toLowerCase().replace(/[^a-z0-9]/g, "");
+	return BLOCKED_SUBSTRINGS.some((word) => letters.includes(word));
+}
+
 export function isReservedPathSegment(segment: string): boolean {
 	return RESERVED.has(segment);
 }
@@ -50,7 +59,7 @@ export function validateClaimUsername(raw: string | undefined | null): UsernameV
 	if (isReservedPathSegment(username)) {
 		return { ok: false, status: 409, error: "Username is reserved", reason: "reserved" };
 	}
-	if (BLOCKED_SUBSTRINGS.some((w) => username.includes(w))) {
+	if (containsBlockedWord(username)) {
 		return { ok: false, status: 400, error: "Username not allowed", reason: "blocked" };
 	}
 	if (username.startsWith("-") || username.endsWith("-") || username.includes("--")) {

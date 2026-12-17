@@ -95,7 +95,9 @@ Username registry stored in Workers KV (`FACE_REGISTRY` binding):
 
 **Reserved names**: 70+ blocked names including system paths (`api`, `health`, `dashboard`, `auth`, `gallery`...), AI assistants (`claude`, `gpt`, `gemini`, `copilot`, `siri`, `alexa`...), platforms (`openai`, `anthropic`, `google`, `github`, `discord`...), and other squattable names.
 
-**Profanity filtering**: 12 substring patterns checked against the full username.
+**Profanity filtering**: 12 blocked words, matched anywhere in the name, ignoring case and punctuation. The same list applies to Gallery names and descriptions.
+
+**Names per account**: a GitHub account can hold 5 names. Admins have no limit. Giving a name up frees its place at once; a name an admin removes is noticed at the account's next claim. Each account's count is kept in its own Durable Object, so claims made at the same moment cannot pass the limit.
 
 **Format rules**: 2-32 chars, lowercase alphanumeric + hyphens. No leading/trailing hyphens, no double hyphens (`--`).
 
@@ -124,7 +126,7 @@ Sessions are stored in KV with 7-day TTL. On my.agentface.app the cookie is `Sam
 
 ### Gallery API
 
-Community gallery for user-submitted face packs. Submissions are limited to about 10 per IP address per hour. The count is kept in KV, which is not atomic, so bursts can get a few more through, and the limit is skipped if KV is unavailable. Treat it as a brake on accidents, not a guarantee.
+Community gallery for user-submitted face packs. When GitHub sign-in is configured, publishing needs a signed-in account, and each account can publish 10 faces an hour, counted exactly in the account's Durable Object. Without sign-in (a private deployment), anyone can publish and a rough limit of about 10 an hour per IP address applies, kept in KV.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
@@ -143,6 +145,13 @@ Admin endpoints need a session whose GitHub account number is listed in the `ADM
 | `PUT` | `/api/admin/gallery/:id` | Admin session | Update submission (featured, name, description, tags) |
 | `GET` | `/api/admin/claims` | Admin session | List all claimed faces |
 | `DELETE` | `/api/admin/claims/:username` | Admin session | Release a claimed face |
+| `GET` | `/api/admin/bans` | Admin session | List banned accounts |
+| `PUT` | `/api/admin/bans/:githubId` | Admin session | Ban a GitHub account number. Optional body: `reason`, `githubUser` |
+| `DELETE` | `/api/admin/bans/:githubId` | Admin session | Lift a ban |
+
+A banned account cannot sign in, and sessions it already has stop working. Bans are kept in KV, so one can take up to a minute to reach every location. Banning doesn't remove the account's faces or Gallery entries; remove those separately. The admin claim and Gallery lists show each owner's account number (`githubId`, `authorId`). Admins cannot be banned.
+
+Each face accepts 30 updates a second from its HTTP API and agent sockets together. Extra HTTP updates get `429`, and extra socket messages are dropped.
 
 ### Per-Face Endpoints
 

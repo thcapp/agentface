@@ -90,7 +90,8 @@ test("invalid or oversized settings change nothing", async () => {
 
 test("simultaneous publishes are all listed", async () => {
 	const cloud = fakeCloudflare();
-	const results = await Promise.all(Array.from({ length: 6 }, (_, i) => cloud.call("POST", "/api/gallery", { body: { name: `Face ${i}`, author: "Artist", tags: ["cute"], pack: PACK } })));
+	const artist = cloud.signIn("artist");
+	const results = await Promise.all(Array.from({ length: 6 }, (_, i) => cloud.call("POST", "/api/gallery", { cookie: artist, body: { name: `Face ${i}`, author: "Artist", tags: ["cute"], pack: PACK } })));
 	expect(results.map(r => r.status)).toEqual(Array(6).fill(201));
 	const list = (await cloud.call("GET", "/api/gallery")).body as any[];
 	expect(list.map(entry => entry.name).sort()).toEqual([0, 1, 2, 3, 4, 5].map(i => `Face ${i}`));
@@ -125,12 +126,13 @@ test("only the author or an admin can remove a published face", async () => {
 
 test("a face that cannot be drawn is refused with a reason", async () => {
 	const cloud = fakeCloudflare();
+	const artist = cloud.signIn("artist");
 	for (const pack of [{ meta: {}, geometry: {}, palette: {} }, { ...PACK, palette: { feature: "#E87C42" } }, null, "x"]) {
-		const res = await cloud.call("POST", "/api/gallery", { body: { name: "Bad", author: "Artist", tags: ["cute"], pack } });
+		const res = await cloud.call("POST", "/api/gallery", { cookie: artist, body: { name: "Bad", author: "Artist", tags: ["cute"], pack } });
 		expect(res.status).toBe(400);
 		expect(res.body.error).toContain("cannot be published");
 	}
-	expect((await cloud.call("POST", "/api/gallery", { body: null })).status).toBe(400);
+	expect((await cloud.call("POST", "/api/gallery", { cookie: artist, body: null })).status).toBe(400);
 });
 
 test("account lists cover every page", async () => {

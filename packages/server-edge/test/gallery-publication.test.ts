@@ -4,6 +4,7 @@ import { PACK, fakeCloudflare } from "./fake-cloudflare.js";
 test("publication links open the submitted face in the gallery's namespaced detail view", async () => {
 	const cloud = fakeCloudflare();
 	const { status, body } = await cloud.call("POST", "/api/gallery", {
+		cookie: cloud.signIn("artist"),
 		body: { name: "Paper Lantern", author: "Test Artist", tags: ["organic"], pack: PACK },
 	});
 	expect(status).toBe(201);

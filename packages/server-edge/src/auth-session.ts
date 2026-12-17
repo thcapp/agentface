@@ -44,7 +44,8 @@ export async function getSession(token: string, env: { FACE_REGISTRY?: KVNamespa
 		const data = await env.FACE_REGISTRY.get(`session:${token}`, "json") as SessionData | null;
 		// Sessions from before account numbers were kept must sign in again, or they
 		// could create names tied only to a login that can change hands.
-		return typeof data?.githubId === "number" ? data : null;
+		if (typeof data?.githubId !== "number") return null;
+		return await isBanned(data.githubId, env) ? null : data;
 	} catch {
 		return null;
 	}
@@ -156,4 +157,21 @@ export async function consumeOAuthState(
 	} catch {
 		return null;
 	}
+}
+
+// ── Ban list ────────────────────────────────────────────────────────────────
+//
+// Stored in KV as ban:<GitHub account number>. A banned account cannot sign in,
+// and every session it already has stops working at its next request. KV can be
+// up to a minute behind, so a ban can take that long to reach every location.
+
+export interface Ban {
+	githubId: number;
+	githubUser?: string;
+	reason?: string;
+	bannedAt: string;
+}
+
+export async function isBanned(githubId: number, env: { FACE_REGISTRY?: KVNamespace }): Promise<boolean> {
+	return !!(await env.FACE_REGISTRY?.get(`ban:${githubId}`));
 }

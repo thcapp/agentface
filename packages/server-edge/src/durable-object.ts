@@ -11,6 +11,8 @@ import {
 import { relayChat } from "@agentface/server/gateway";
 import { clearEphemeral, holdsWithoutTimeout, mergeState, publicState } from "@agentface/server/state";
 import { changeRecord, checkKey, claimHandler, needsKey, providedKey, type RecordChange } from "./face-record.js";
+import { RateLimiter } from "@agentface/server/rate-limit";
+import { type AccountRequest, accountHandler } from "./account-limits.js";
 import { galleryHandler, type GalleryRequest } from "./gallery-index.js";
 import { LiveState } from "./live-state.js";
 
@@ -25,12 +27,17 @@ export interface FaceRoomEnv {
 type WsTag = "viewer" | "agent";
 
 const IDLE_AFTER_MS = 30_000;
+/** Updates a face accepts per second, from its HTTP API and agent sockets together. */
+export const UPDATES_PER_SECOND = 30;
+const AGENT_UPDATES = new Set(["/api/state", "/api/speak", "/api/audio", "/api/audio-done"]);
 const SLEEP_AFTER_MS = 5_000;
 
 export class FaceRoom implements DurableObject {
 	private ctx: DurableObjectState;
 	private env: FaceRoomEnv;
 	private live: LiveState;
+	/** Kept in memory: a room that sleeps has had no updates for a while anyway. */
+	private updates = new RateLimiter(UPDATES_PER_SECOND);
 
 	constructor(ctx: DurableObjectState, env: FaceRoomEnv) {
 		this.ctx = ctx;
@@ -64,6 +71,10 @@ export class FaceRoom implements DurableObject {
 			if (!username || !(await checkKey(this.ctx, this.env, username, providedKey(request)))) {
 				return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders() });
 			}
+		}
+
+		if (request.method === "POST" && AGENT_UPDATES.has(url.pathname) && !this.updates.checkIp("room")) {
+			return Response.json({ error: `Too many updates. A face accepts ${UPDATES_PER_SECOND} a second.` }, { status: 429, headers: corsHeaders() });
 		}
 
 		// WebSocket upgrade — Hibernation API
@@ -225,6 +236,7 @@ export class FaceRoom implements DurableObject {
 
 	private async internal(path: string, request: Request): Promise<Response> {
 		if (path === "/internal/claim") return claimHandler(this.ctx, this.env, request);
+		if (path === "/internal/account") return accountHandler(this.ctx, this.env, await request.json() as AccountRequest);
 		if (path === "/internal/gallery") return galleryHandler(this.ctx, this.env, await request.json() as GalleryRequest);
 		if (path !== "/internal/record") return new Response("Not found", { status: 404 });
 
@@ -256,6 +268,7 @@ export class FaceRoom implements DurableObject {
 				return;
 			}
 			if (role === "viewer") return; // viewers can only ping
+			if (!this.updates.checkIp("room")) return;
 
 			// Agent message — merge state
 			mergeState(this.live.current, data);

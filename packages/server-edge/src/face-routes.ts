@@ -1,8 +1,8 @@
 import { parsePackRef, resolvePack } from "@agentface/renderer/pack-resolver";
 import { type Addresses, viewerSocket } from "./addresses.js";
-import { getSession, getSessionToken, oauthEnabled, type Owner } from "./auth-session.js";
+import { getSession, getSessionToken, isAdmin, oauthEnabled, type Owner } from "./auth-session.js";
 import type { Actor } from "./face-record.js";
-import { callFaceRecord } from "./rooms.js";
+import { callAccount, callFaceRecord } from "./rooms.js";
 import { validateClaimUsername } from "./username-policy.js";
 import { renderUnclaimedHtml, renderViewerHtml } from "./viewer-pages.js";
 
@@ -12,6 +12,7 @@ export interface FaceRoutesEnv {
 	FACE_API_KEY: string;
 	GITHUB_CLIENT_ID: string;
 	GITHUB_CLIENT_SECRET: string;
+	ADMIN_GITHUB_IDS?: string;
 }
 
 /** The parts of a stored face record that decide what the viewer renders. */
@@ -111,6 +112,7 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 
 	// If OAuth is configured, require authentication
 	let owner: Owner | undefined;
+	let limited = false;
 	if (oauthEnabled(env)) {
 		const token = getSessionToken(request);
 		if (!token) {
@@ -121,6 +123,7 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 			return Response.json({ error: "Login required", loginUrl: "/auth/login" }, { status: 401, headers: cors });
 		}
 		owner = { githubUser: session.githubUser, githubId: session.githubId };
+		limited = !isAdmin(session, env);
 	}
 
 	let body: { username?: string; face?: string };
@@ -144,6 +147,13 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 		return Response.json({ error: "Registry not configured" }, { status: 503, headers: cors });
 	}
 
+	// The account's place is held first, so claims made together cannot pass the limit.
+	const accountId = limited ? owner?.githubId : undefined;
+	if (accountId !== undefined && owner) {
+		const place = await callAccount(env, accountId, { action: "reserve", owner, username }, cors);
+		if (!place.ok) return place;
+	}
+
 	const stub = env.FACE_ROOM.get(env.FACE_ROOM.idFromName(username));
 	const claimRes = await stub.fetch("https://face.internal/internal/claim", {
 		method: "POST",
@@ -152,6 +162,7 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 	});
 
 	if (!claimRes.ok) {
+		if (accountId !== undefined) await callAccount(env, accountId, { action: "release", username });
 		const err = await claimRes.json().catch(() => ({ error: "Claim failed" })) as { error?: string };
 		return Response.json({ error: err.error || "Claim failed" }, { status: claimRes.status, headers: cors });
 	}

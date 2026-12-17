@@ -1,5 +1,6 @@
 /** Calls from the worker to the Durable Objects that own stored data. */
 
+import { type AccountRequest, accountRoom } from "./account-limits.js";
 import type { RecordChange } from "./face-record.js";
 import { GALLERY_ROOM, type GalleryRequest } from "./gallery-index.js";
 
@@ -27,4 +28,8 @@ export function callFaceRecord(env: RoomsEnv, change: RecordChange, cors: Record
 
 export function callGallery(env: RoomsEnv, request: GalleryRequest, cors: Record<string, string> = {}): Promise<Response> {
 	return callRoom(env, GALLERY_ROOM, "/internal/gallery", request, cors);
+}
+
+export function callAccount(env: RoomsEnv, githubId: number, request: AccountRequest, cors: Record<string, string> = {}): Promise<Response> {
+	return callRoom(env, accountRoom(githubId), "/internal/account", request, cors);
 }

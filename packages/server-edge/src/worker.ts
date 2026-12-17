@@ -18,6 +18,9 @@ import {
 	handleAccountRegenerateKey,
 	handleAdminClaimDelete,
 	handleAdminClaimsList,
+	handleAdminBan,
+	handleAdminBansList,
+	handleAdminUnban,
 	handleAdminGalleryDelete,
 	handleAdminGalleryList,
 	handleAdminGalleryUpdate,
@@ -87,6 +90,7 @@ function isPrivate(pathname: string): boolean {
 	return pathname === "/auth/me" || pathname === "/api/claim" || /^\/api\/(account|admin)\//.test(pathname);
 }
 
+const ADMIN_BAN = /^\/api\/admin\/bans\/([^/]+)$/;
 const ACCOUNT_CLAIM = /^\/api\/account\/claims\/([^/]+)$/;
 const ACCOUNT_KEY = /^\/api\/account\/claims\/([^/]+)\/regenerate-key$/;
 const ACCOUNT_GALLERY = /^\/api\/account\/gallery\/([^/]+)$/;
@@ -200,6 +204,13 @@ async function route(request: Request, env: Env): Promise<Response> {
 			const username = url.pathname.slice("/api/admin/claims/".length);
 			return handleAdminClaimDelete(username, env, cors);
 		}
+		if (url.pathname === "/api/admin/bans" && request.method === "GET") {
+			return handleAdminBansList(env, cors);
+		}
+		const ban = url.pathname.match(ADMIN_BAN);
+		if (ban && request.method === "PUT") return handleAdminBan(request, ban[1], env, cors);
+		if (ban && request.method === "DELETE") return handleAdminUnban(ban[1], env, cors);
+		return Response.json({ error: "Not found" }, { status: 404, headers: cors });
 	}
 
 	// ── Account API (authenticated user's own data) ──

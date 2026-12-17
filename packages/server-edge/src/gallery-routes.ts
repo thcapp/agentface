@@ -1,7 +1,8 @@
 import { getSession, getSessionToken, oauthEnabled } from "./auth-session.js";
 import { validatePack } from "@agentface/renderer/pack-resolver";
 import type { GalleryIndexEntry, GalleryRecord } from "./gallery-index.js";
-import { callGallery } from "./rooms.js";
+import { callAccount, callGallery } from "./rooms.js";
+import { containsBlockedWord } from "./username-policy.js";
 import { GALLERY_TAGS, checkGalleryRateLimit, randomSuffix, slugify } from "./gallery-utils.js";
 
 export interface GalleryRoutesEnv {
@@ -26,22 +27,18 @@ export async function handleGallerySubmit(
 		return Response.json({ error: "Registry not configured" }, { status: 503, headers: cors });
 	}
 
-	const allowed = await checkGalleryRateLimit(request, env);
-	if (!allowed) {
-		return Response.json({ error: "Rate limit exceeded. Max 10 submissions per hour." }, { status: 429, headers: cors });
-	}
-
+	// With GitHub sign-in turned on, only signed-in accounts publish, and each is
+	// limited exactly. Without it (a private deployment), a rough per-address limit applies.
 	let authenticatedUser: string | null = null;
 	let authorId: number | undefined;
 	if (oauthEnabled(env)) {
 		const token = getSessionToken(request);
-		if (token) {
-			const session = await getSession(token, env);
-			if (session) {
-				authenticatedUser = session.githubUser;
-				authorId = session.githubId;
-			}
-		}
+		const session = token ? await getSession(token, env) : null;
+		if (!session) return Response.json({ error: "Sign in with GitHub to publish", loginUrl: "/auth/login" }, { status: 401, headers: cors });
+		authenticatedUser = session.githubUser;
+		authorId = session.githubId;
+	} else if (!(await checkGalleryRateLimit(request, env))) {
+		return Response.json({ error: "Rate limit exceeded. Max 10 submissions per hour." }, { status: 429, headers: cors });
 	}
 
 	let body: Record<string, unknown>;
@@ -84,6 +81,14 @@ export async function handleGallerySubmit(
 	}
 
 	const description = text(body.description).slice(0, 300);
+	if (containsBlockedWord(name) || containsBlockedWord(description)) {
+		return Response.json({ error: "The name or description contains a word that is not allowed" }, { status: 400, headers: cors });
+	}
+	if (authorId !== undefined) {
+		const counted = await callAccount(env, authorId, { action: "publish" }, cors);
+		if (!counted.ok) return counted;
+	}
+
 	const slug = slugify(name);
 	const id = slug ? `${slug}-${randomSuffix()}` : randomSuffix(10);
 

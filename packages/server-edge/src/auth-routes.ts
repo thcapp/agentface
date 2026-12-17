@@ -7,6 +7,7 @@ import {
 	consumeOAuthState,
 	getOAuthStateCookie,
 	getSession,
+	isBanned,
 	getSessionToken,
 	isAdmin,
 	oauthEnabled,
@@ -145,6 +146,10 @@ export async function handleAuthCallback(request: Request, url: URL, env: AuthEn
 		githubAvatar = userData.avatar_url || "";
 	} catch {
 		return new Response("Failed to fetch GitHub user info", { status: 502 });
+	}
+
+	if (await isBanned(githubId, env)) {
+		return new Response("This GitHub account cannot sign in to Agentface.", { status: 403 });
 	}
 
 	// Generate session token (32 bytes = 64 hex chars)
