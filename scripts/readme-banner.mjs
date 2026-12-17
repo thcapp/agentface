@@ -100,7 +100,7 @@ const encode = `
 import sys, glob
 from PIL import Image
 frames = [Image.open(f).convert("RGBA") for f in sorted(glob.glob(sys.argv[1] + "/*.png"))]
-frames[0].save(sys.argv[2] + "/banner.webp", save_all=True, append_images=frames[1:], duration=${1000 / FPS}, loop=0, quality=70, method=6)
+frames[0].save(sys.argv[2] + "/banner.webp", save_all=True, append_images=frames[1:], duration=${1000 / FPS}, loop=0, lossless=True, quality=100, method=6)
 frames[${Math.round(FPS * HOLD) - 1}].save(sys.argv[2] + "/banner.png", optimize=True)
 `;
 const done = Bun.spawnSync(["python3", "-c", encode, frames, join(root, ".github")], { stdio: ["ignore", "inherit", "inherit"] });
