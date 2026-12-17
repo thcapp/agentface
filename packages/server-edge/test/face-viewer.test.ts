@@ -32,7 +32,7 @@ describe("hosted viewer appearance resolution", () => {
 	test("an unclaimed name gets the unclaimed page", async () => {
 		const res = await serve("nobody", envWith({}));
 		const html = await res.text();
-		expect(html).toContain("Available on Open Face");
+		expect(html).toContain("Available on Agentface");
 	});
 
 	test("a bundled pack is passed by name and not inlined", async () => {

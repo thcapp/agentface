@@ -1,5 +1,5 @@
 /**
- * Open Face Edge Server — Cloudflare Workers entry point.
+ * Agentface Edge Server — Cloudflare Workers entry point.
  * Routes /{username}/* requests to per-user FaceRoom Durable Objects.
  * Serves static assets for non-API/non-WS requests.
  */

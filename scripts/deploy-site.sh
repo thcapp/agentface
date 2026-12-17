@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy openface.live from a staged export of a clean, committed site checkout.
+# Deploy agentface.app from a staged export of a clean, committed site checkout.
 # Never upload site/ itself: the export hides sections the source still contains.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,4 +32,4 @@ check_clean
 [[ $(git -C "$site" rev-parse --verify HEAD) == "$rev" ]] || fail "$site changed during staging"
 
 echo "deploy-site: $rev from $out" >&2
-wr pages deploy "$out" --project-name=openface --branch=main --commit-hash="$rev" --commit-dirty=false
+wr deploy --config scripts/site.toml --assets "$out" --message "site $rev"

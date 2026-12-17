@@ -31,7 +31,7 @@ wr deploy
 
 The session cookie is set on `my` alone, so a page showing a face never receives it. `my.agentface.app/alice` redirects to the live face. A local server acts like `oface.io` under its own address.
 
-The agentface.app hostnames are not in `wrangler.toml` yet: adding them there makes the next deploy create DNS records. Signing in there also needs a GitHub OAuth app whose callback is `https://my.agentface.app/auth/callback`.
+Each hostname is a custom domain in `wrangler.toml`, so a deploy keeps its DNS record. GitHub sign-in returns to `https://my.agentface.app/auth/callback`.
 
 ### OBS and other browser sources
 

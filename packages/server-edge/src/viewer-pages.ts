@@ -33,7 +33,7 @@ export function renderViewerHtml(username: string, facePack: string, socketUrl: 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${safeUsername} — Open Face</title>
+<title>${safeUsername} — Agentface</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; overflow: hidden; background: ${opts.overlay ? "transparent" : "#0a0a0f"}; }
@@ -111,7 +111,7 @@ export function renderUnclaimedHtml(username: string, where: { address: string; 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${safeUsername} — Available on Open Face</title>
+<title>${safeUsername} — Available on Agentface</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: system-ui, sans-serif; background: #0a0a0f; color: #e8e8f0; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
