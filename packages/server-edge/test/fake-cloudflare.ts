@@ -103,10 +103,13 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 	return {
 		kv, control, env,
 		json: (key: string) => kv.has(key) ? JSON.parse(kv.get(key)!) : null,
-		/** Sign in as a GitHub user; returns the cookie. Without an account number, it is a session from before they were kept. */
-		signIn(githubUser: string, githubId?: number): string {
+		/**
+		 * Sign in as a GitHub user; returns the cookie. The account number defaults to one
+		 * derived from the login. `null` makes a session from before account numbers were kept.
+		 */
+		signIn(githubUser: string, githubId: number | null = [...githubUser].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 1_000_000): string {
 			const token = (++sessions).toString(16).padStart(64, "0");
-			kv.set(`session:${token}`, JSON.stringify({ githubUser, ...(githubId !== undefined && { githubId }), githubAvatar: "", createdAt: "now" }));
+			kv.set(`session:${token}`, JSON.stringify({ githubUser, ...(githubId !== null && { githubId }), githubAvatar: "", createdAt: "now" }));
 			return `oface_session=${token}`;
 		},
 		connectAgent(name: string) {

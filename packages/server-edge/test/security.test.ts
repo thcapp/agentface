@@ -86,7 +86,7 @@ test("nobody is an admin unless their GitHub account number is configured", asyn
 	cloud.env.ADMIN_GITHUB_IDS = "9, 12";
 	expect((await cloud.call("GET", "/api/admin/claims", { cookie: cloud.signIn("renamed", 9) })).status).toBe(200);
 	expect((await cloud.call("GET", "/api/admin/claims", { cookie: cloud.signIn("site-admin", 10) })).status).toBe(403);
-	expect((await cloud.call("GET", "/api/admin/claims", { cookie: cloud.signIn("old-session") })).status).toBe(403);
+	expect((await cloud.call("GET", "/api/admin/claims", { cookie: cloud.signIn("old-session", null) })).status).toBe(403);
 });
 
 test("a renamed GitHub account keeps its names, and a newcomer with the old name gets none", async () => {
@@ -120,4 +120,14 @@ test("the Gallery never shows a publisher's GitHub account number", async () => 
 	}
 	// It is still used to recognise the author.
 	expect((await cloud.call("GET", "/api/account/gallery", { cookie: cloud.signIn("renamed", 31) })).body).toHaveLength(1);
+});
+
+test("a sign-in from before account numbers were kept has to sign in again", async () => {
+	const cloud = fakeCloudflare();
+	const old = cloud.signIn("alice-gh", null);
+	expect((await cloud.call("GET", "/auth/me", { cookie: old })).body).toEqual({ authenticated: false });
+	expect((await cloud.call("POST", "/api/claim", { cookie: old, body: { username: "alice" } })).status).toBe(401);
+	expect(cloud.json("face:alice")).toBeNull();
+	const published = await cloud.call("POST", "/api/gallery", { cookie: old, body: { name: "Mine", tags: ["cute"], pack: PACK } });
+	expect(published.body.authorType).not.toBe("github");
 });

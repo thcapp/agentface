@@ -184,7 +184,7 @@ Public endpoints (viewer, `GET /api/state`, `GET /api/config`, `/ws/viewer`) req
 
 Changing a key or releasing a name disconnects agents that are already connected, and the old key stops working. A released name can be claimed again.
 
-Keys are checked by the face's own Durable Object, not by KV, so a new key works and an old one stops at once everywhere. A signed-in owner may change settings (`PUT /api/config`) without the key, but nothing else. Ownership follows the GitHub account number, so renaming a GitHub account keeps its names.
+Keys are checked by the face's own Durable Object, not by KV, so a new key works and an old one stops at once everywhere. A signed-in owner may change settings (`PUT /api/config`) without the key, but nothing else. Ownership follows the GitHub account number, so renaming a GitHub account keeps its names. Sign-ins from before account numbers were kept count as signed out. A name claimed before then is tied to its owner's account number the next time they change it.
 
 Anything done with a sign-in that changes data must come from the server's own address or one of its trusted sites, checked by `Origin`. This blocks another site from using a visitor's sign-in through a hidden form. Account, claim and key responses are sent with `Cache-Control: private, no-store`.
 

@@ -42,7 +42,9 @@ export async function getSession(token: string, env: { FACE_REGISTRY?: KVNamespa
 	if (!env.FACE_REGISTRY || !token) return null;
 	try {
 		const data = await env.FACE_REGISTRY.get(`session:${token}`, "json") as SessionData | null;
-		return data;
+		// Sessions from before account numbers were kept must sign in again, or they
+		// could create names tied only to a login that can change hands.
+		return typeof data?.githubId === "number" ? data : null;
 	} catch {
 		return null;
 	}
