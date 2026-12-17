@@ -1,157 +1,146 @@
 <p align="center">
   <a href="https://openface.live">
-    <img src=".github/banner.svg" alt="Open Face — Animated faces for AI agents" width="100%"/>
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset=".github/banner.png">
+      <img src=".github/banner.webp" width="100%" alt="Open Face: six animated characters all react to the same JSON message, from thinking to speaking to sleeping">
+    </picture>
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/thcapp/openface/actions"><img src="https://github.com/thcapp/openface/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
-  <a href="https://openface.live"><img src="https://img.shields.io/badge/site-openface.live-4FC3F7" alt="openface.live"></a>
-  <a href="https://oface.io"><img src="https://img.shields.io/badge/hosted-oface.io-4FC3F7" alt="oface.io"></a>
+  <a href="https://openface.live"><b>Live demo</b></a> ·
+  <a href="https://openface.live/gallery"><b>Meet the characters</b></a> ·
+  <a href="https://openface.live/builder"><b>Build a face</b></a> ·
+  <a href="https://openface.live/docs/"><b>Docs</b></a>
 </p>
 
----
+<p align="center">
+  <a href="https://github.com/thcapp/openface/actions/workflows/ci.yml"><img src="https://github.com/thcapp/openface/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+</p>
 
-## Quick Start
+Open Face gives your AI agent a face. Your agent sends a small JSON message saying what it is doing and how it feels, and an animated character acts it out in the browser.
 
-```bash
-bun install
-bun run dev          # Start face server on :9999
+```json
+{ "state": "thinking", "emotion": "skeptical" }
 ```
 
-Push state from anywhere:
+It works with any language that can send an HTTP request, and on any screen that can open a web page.
+
+## Put a face on a page
+
+No install, no account, no server:
+
+```html
+<script type="module" src="https://openface.live/open-face.js"></script>
+
+<open-face face="robot" state="thinking" style="width: 320px; height: 320px"></open-face>
+```
+
+Change its attributes and it animates to the new pose:
+
+```js
+const face = document.querySelector("open-face");
+face.setAttribute("state", "speaking");
+face.setAttribute("emotion", "happy");
+```
+
+## Connect an agent
+
+Run the face server with [Bun](https://bun.sh):
 
 ```bash
-curl -X POST http://127.0.0.1:9999/api/state \
+git clone https://github.com/thcapp/openface.git
+cd openface
+bun install
+bun run dev
+```
+
+Open <http://localhost:9999>, then send it a message from anywhere:
+
+```bash
+curl -X POST http://localhost:9999/api/state \
   -H "Content-Type: application/json" \
   -d '{"state":"speaking","emotion":"happy","text":"Hello!"}'
 ```
 
-## Web Component
-
-```html
-<script type="module" src="https://openface.live/open-face.js"></script>
-<open-face state="idle" emotion="neutral"></open-face>
-```
-
-Connect to a live server:
+Every open viewer updates at once. To show the same live face on your own page, point the element at the server:
 
 ```html
 <open-face server="ws://localhost:9999/ws/viewer"></open-face>
 ```
 
-Built-in text-to-speech (no TTS server needed):
+There are other ways to drive it:
 
-```html
-<open-face server="ws://localhost:9999/ws/viewer" tts></open-face>
-```
-
-## Hosted Faces
-
-Get a permanent URL at [oface.io](https://oface.io) — no server needed:
-
-1. Sign in with GitHub at [openface.live](https://openface.live)
-2. Claim a username — you'll get an API key
-3. Push state from your agent:
-
-```bash
-curl -X POST https://oface.io/mybot/api/state \
-  -H "Authorization: Bearer oface_ak_..." \
-  -d '{"state":"speaking","emotion":"happy","text":"Hello!"}'
-```
-
-Anyone can watch at `oface.io/mybot`. Manage your faces at [openface.live/account](https://openface.live/account).
-
-## Expression System
-
-| | Options |
+| From | How |
 |---|---|
-| **States** | idle, thinking, speaking, listening, reacting, puzzled, alert, working, sleeping, waiting, loading |
-| **Emotions** | neutral, happy, sad, confused, excited, concerned, surprised, playful, frustrated, skeptical, determined, embarrassed, proud |
-| **Eyes** | 12 styles, 10 pupil shapes, 8 specular shapes |
-| **Mouth** | 10 shapes |
-| **Head** | 12 shapes |
-| **Plus** | 8 brow styles, 7 eyelash styles, 6 nose styles, 10 face decorations, per-eye overrides, dual-color system, body module, accessories |
+| **Claude and other MCP clients** | [`packages/mcp`](packages/mcp/) has 8 tools for expressions, gaze, winks and speech |
+| **TypeScript** | [`packages/client`](packages/client/) wraps the HTTP API |
+| **Raw model output** | [`packages/filter`](packages/filter/) turns Claude, OpenAI, Gemini or Ollama output into clean text and an emotion |
+| **OpenClaw** | [`packages/plugin`](packages/plugin/) follows the agent's turns automatically |
+| **Anything else** | HTTP or WebSocket, described in the [protocol](protocol/v1/spec.md) |
 
-Blend emotions: `{ "emotion": "happy", "emotionSecondary": "surprised", "emotionBlend": 0.4 }`
+> The server accepts updates from anyone who can reach it unless you set `FACE_API_KEY`. Set it before exposing the server beyond your own machine.
 
-## Packages
+## 11 states, 13 emotions
 
-| Package | Description |
-|---------|-------------|
-| [`@openface/renderer`](packages/renderer/) | Canvas2D engine + face generator (zero deps) |
-| [`@openface/element`](packages/element/) | `<open-face>` web component |
-| [`@openface/server`](packages/server/) | Bun WebSocket relay + HTTP API |
-| [`@openface/client`](packages/client/) | TypeScript client library |
-| [`@openface/mcp`](packages/mcp/) | MCP server (8 tools for Claude) |
-| [`@openface/server-edge`](packages/server-edge/) | Cloudflare Workers + Durable Objects |
-| [`@openface/filter`](packages/filter/) | Output filtering + emotion detection |
-| [`@openface/plugin`](packages/plugin/) | OpenClaw lifecycle plugin |
+States say what the agent is doing. Emotions say how it feels about it. Any pair works together.
 
-## Integrations
+<img src=".github/expressions.png" width="100%" alt="One character shown idle, thinking, listening, working, puzzled, sleeping, happy, surprised, sad, skeptical, frustrated and proud">
 
-**MCP** — 8 tools for Claude: set_face_state, face_speak, set_face_look, face_wink, set_face_progress, face_emote, get_face_state, face_reset
+| | |
+|---|---|
+| **States** | `idle` `thinking` `speaking` `listening` `reacting` `puzzled` `alert` `working` `sleeping` `waiting` `loading` |
+| **Emotions** | `neutral` `happy` `sad` `confused` `excited` `concerned` `surprised` `playful` `frustrated` `skeptical` `determined` `embarrassed` `proud` |
 
-**Client Library:**
+Messages can also set intensity, gaze, progress and text, or blend two emotions:
 
-```js
-import { OpenFaceClient } from "@openface/client";
-const face = new OpenFaceClient("http://127.0.0.1:9999");
-await face.setState({ state: "thinking", emotion: "determined" });
-await face.speak("Hello!");
+```json
+{ "emotion": "happy", "emotionSecondary": "surprised", "emotionBlend": 0.4 }
 ```
 
-**Filter** — normalizes raw AI output into clean state updates. Provider extractors for Claude, OpenAI, Gemini, Ollama.
+## 32 characters
 
-**OpenClaw Plugin** — `bun run build:plugin && cp -r packages/plugin/dist ~/.openclaw/plugins/openface` ([details](packages/plugin/README.md))
+<a href="https://openface.live/gallery"><img src=".github/cast.png" width="100%" alt="All 32 built-in characters, including a robot, a lobster, a frog, a planet, a mushroom, a coffee cup and a cassette tape"></a>
 
-## Audio Pipeline
+Choose one by name, such as `<open-face face="frog">`. The [Gallery](https://openface.live/gallery) shows them all live, with voices and sounds to try.
 
-Single authority model — no race conditions:
+A character is a single `.face.json` file holding its artwork, colors, motion and personality, so you can make one without writing code. Start from an existing face in the [Builder](https://openface.live/builder), or read the [face pack guide](https://openface.live/docs/face-pack-guide).
 
-| Authority | Owns | Transport |
-|-----------|------|-----------|
-| Plugin / Agent | State transitions | `/api/state`, `/api/speak` |
-| TTS Server | Audio delivery | `/api/audio`, `/api/audio-done` |
-| Viewer | Amplitude | Web Audio API RMS extraction |
+## Speech
 
-**Built-in TTS fallback**: Add the `tts` attribute to `<open-face>` for browser-native speech synthesis. No TTS server needed. External audio always takes priority.
+- **No setup:** add the `tts` attribute and the browser reads each message aloud while the face talks.
+- **Your own voice:** send WAV audio to the server and add `audio-enabled`. The mouth follows the sound.
 
-## Server API
+The [element guide](packages/element/README.md) covers both, along with every attribute and event.
 
-```
-POST /api/state          Push state update
-POST /api/speak          Start speaking (atomic seq increment)
-POST /api/audio          Relay audio chunks to viewers
-POST /api/audio-done     End audio stream
-GET  /api/state          Read current state
-GET  /health             Health check
-WS   /ws/viewer          Receive state + audio
-WS   /ws/agent           Push state
-```
+## What's in this repo
 
-## Face Packs
+| Package | What it does |
+|---|---|
+| [`renderer`](packages/renderer/) | Draws and animates faces on a canvas, with no dependencies |
+| [`element`](packages/element/) | The `<open-face>` web component |
+| [`server`](packages/server/) | Relays messages and audio to viewers |
+| [`client`](packages/client/) | TypeScript client |
+| [`mcp`](packages/mcp/) | MCP server |
+| [`filter`](packages/filter/) | Cleans model output and detects emotion |
+| [`plugin`](packages/plugin/) | OpenClaw plugin |
+| [`server-edge`](packages/server-edge/) | The server for Cloudflare Workers |
 
-Default is the only built-in pack. Community packs live in `faces/community/` and load on-demand.
-
-Each pack is a `.face.json` defining geometry, colors, animation, and personality. Create your own in the [builder](https://openface.live/builder) or browse the [gallery](https://openface.live/gallery).
-
-## Protocol
-
-JSON state messages over HTTP or WebSocket. Full spec: [protocol/v1/spec.md](protocol/v1/spec.md)
-
-Schemas: [state.schema.json](protocol/v1/state.schema.json) | [face.schema.json](protocol/v1/face.schema.json)
+The characters are in [`faces/`](faces/) and the message format is in [`protocol/v1/`](protocol/v1/). The packages are not on npm yet, so use them from a clone.
 
 ## Development
 
 ```bash
-bun install              # Install dependencies
-bun run dev              # Build + start server on :9999
-bun run test             # 378+ tests
-bun run build            # Build all targets
+bun run dev            # build, then serve on :9999
+bun run test           # unit tests
+bun run typecheck      # renderer and element types
+bun run qa:visual      # compare every character with its reference picture
+bun run readme:images  # redraw the pictures on this page
 ```
+
+`qa:visual` and `readme:images` need Chromium: `bunx playwright install chromium`. The animated banner also needs Python 3 with Pillow.
 
 ## License
 
-MIT
+[MIT](LICENSE)

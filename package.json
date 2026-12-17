@@ -31,6 +31,7 @@
 		"qa:release": "bun run qa:builder && bun run qa:parity && bun run qa:faces:capture",
 		"qa:visual": "bun scripts/qa-visual-regression.mjs",
 		"qa:visual:update": "bun scripts/qa-visual-regression.mjs --update",
+		"readme:images": "bun run build:element && bun scripts/readme-banner.mjs && bun scripts/readme-images.mjs",
 		"typecheck": "tsc -b packages/element",
 		"check": "biome check .",
     "format": "biome format --write .",
