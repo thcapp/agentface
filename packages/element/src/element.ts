@@ -136,7 +136,7 @@ export class OpenFaceElement extends HTMLElement {
 			}));
 		});
 
-		this.outline = new ShapeOutline(this, () => ({
+		this.outline = new ShapeOutline(this, this.canvas, () => ({
 			level: this.renderer?.getState().amplitude ?? 0,
 			// "minimal" asks for a transparent background, so only the clipping applies.
 			color: this.getAttribute("style-variant") === "minimal" ? "" : this.renderer?.backgroundColor ?? "",
@@ -460,8 +460,8 @@ export class OpenFaceElement extends HTMLElement {
 		if (isDisplayShape(shape) && this.canvas) {
 			// Draw the face at its final size inside the outline, so its lines stay sharp.
 			const side = Math.max(1, Math.round(Math.min(rect.width, rect.height) * shapeFit(shape)));
-			const left = Math.round((rect.width - side) / 2);
-			const top = Math.round((rect.height - side) / 2);
+			const left = (rect.width - side) / 2;
+			const top = (rect.height - side) / 2;
 			this.canvas.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${side}px;height:${side}px`;
 			this.renderer?.resize(side, side);
 		} else {

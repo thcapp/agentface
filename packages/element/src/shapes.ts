@@ -7,7 +7,7 @@ const MORPH_MS = 650;
 const TURN = Math.PI * 2;
 
 /** Share of the display the face may fill without its features crossing the outline. */
-const FIT: Record<DisplayShape, number> = { circle: 0.84, blob: 0.73, bloom: 0.8, pulse: 0.82, spark: 0.55 };
+const FIT: Record<DisplayShape, number> = { circle: 0.84, blob: 0.73, bloom: 0.8, pulse: 0.82, spark: 0.52 };
 
 export function isDisplayShape(value: string | null): value is DisplayShape {
 	return DISPLAY_SHAPES.includes(value as DisplayShape);
@@ -73,6 +73,8 @@ export class ShapeOutline {
 	private shape: DisplayShape | null = null;
 	private radii: number[] | null = null;
 	private from: number[] | null = null;
+	private fit = 1;
+	private fromFit = 1;
 	private morphStart = 0;
 	private clock = 0;
 	private last = 0;
@@ -87,12 +89,14 @@ export class ShapeOutline {
 
 	constructor(
 		private host: HTMLElement,
+		private canvas: HTMLCanvasElement,
 		private read: () => { level: number; color: string },
 	) {}
 
 	set(shape: DisplayShape | null): void {
 		if (shape === this.shape) return;
 		this.from = shape && !this.still ? this.radii : null;
+		this.fromFit = this.fit;
 		this.morphStart = performance.now();
 		this.shape = shape;
 		if (shape) {
@@ -125,6 +129,7 @@ export class ShapeOutline {
 	private clear(): void {
 		this.stop();
 		this.radii = null;
+		this.canvas.style.removeProperty("transform");
 		this.clip = this.fill = "";
 		this.host.style.removeProperty("clip-path");
 		this.host.style.removeProperty("background-color");
@@ -152,13 +157,20 @@ export class ShapeOutline {
 			this.level += (level - this.level) * Math.min(1, step * (level > this.level ? 18 : 7));
 		}
 		let radii = shapeRadii(this.shape, this.still ? 0 : this.clock, this.still ? 0 : this.level);
+		const fit = shapeFit(this.shape);
+		this.fit = fit;
 		if (this.from) {
 			const p = Math.min(1, Math.max(0, (now - this.morphStart) / MORPH_MS));
 			const ease = p * p * (3 - 2 * p);
 			const from = this.from;
 			radii = radii.map((r, i) => from[i] + (r - from[i]) * ease);
 			if (p === 1) this.from = null;
+			else this.fit = this.fromFit + (fit - this.fromFit) * ease;
 		}
+		// The canvas is already laid out at its destination size. Ease only
+		// its presentation, without clearing pixels or resetting physics.
+		if (this.from) this.canvas.style.transform = `scale(${this.fit / fit})`;
+		else if (this.canvas.style.transform) this.canvas.style.removeProperty("transform");
 		this.radii = radii;
 		const points = shapePoints(radii, this.width, this.height);
 		const clip = `polygon(${points.map(([x, y]) => `${x.toFixed(2)}px ${y.toFixed(2)}px`).join(",")})`;

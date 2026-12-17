@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DISPLAY_SHAPES, isDisplayShape, shapeFit, shapePoints, shapeRadii } from "../src/shapes.js";
+import { DISPLAY_SHAPES, ShapeOutline, isDisplayShape, shapeFit, shapePoints, shapeRadii } from "../src/shapes.js";
 
 describe("display shapes", () => {
 	test("every outline stays inside its box for minutes, quiet or loud", () => {
@@ -15,18 +15,46 @@ describe("display shapes", () => {
 	});
 
 	test("a wide smile and a deep frown never cross the outline", () => {
-		// Classic's outermost features, as shares of the face's own square.
-		const features = [[0.39, 0.0], [0.375, 0.2], [0.21, -0.27]];
+		// The rendered Classic envelope includes glints, dimples, tilted
+		// asymmetric frowns and the settling overshoot after an alert.
+		const reach = 0.48;
 		for (const shape of DISPLAY_SHAPES) {
-			for (let t = 0; t < 240; t += 0.5) {
-				const radii = shapeRadii(shape, t, 0);
-				for (const [fx, fy] of features) {
-					for (const x of [fx, -fx]) {
-						const i = Math.round((Math.atan2(fy, x) / (Math.PI * 2)) * radii.length + radii.length) % radii.length;
-						expect(Math.hypot(x, fy) * shapeFit(shape), `${shape} at ${t}s`).toBeLessThan(radii[i] / 2);
-					}
-				}
+			let closest = 1;
+			for (let t = 0; t < 240; t += 0.25) {
+				const radii = shapeRadii(shape, t, 1);
+				// Half a polygon step accounts for the chords between samples.
+				closest = Math.min(closest, Math.min(...radii) * Math.cos(Math.PI / radii.length) / 2);
 			}
+			expect(shapeFit(shape) * reach, shape).toBeLessThan(closest);
+		}
+	});
+
+	test("the face and outline morph together, even when interrupted", () => {
+		const host = { style: {} } as HTMLElement;
+		const canvas = { style: { transform: "", removeProperty() { this.transform = ""; } } } as HTMLCanvasElement;
+		const outline = new ShapeOutline(host, canvas, () => ({ level: 1, color: "#ffffff" }));
+		outline.setVisible(false); // Step the animation ourselves.
+		outline.resize(300, 300);
+		const scale = () => canvas.style.transform ? Number(canvas.style.transform.slice(6, -1)) : 1;
+		const advance = (ms: number) => outline["paint"](outline["morphStart"] + ms);
+		for (const a of DISPLAY_SHAPES) for (const b of DISPLAY_SHAPES) {
+			if (a === b) continue;
+			outline.set(a);
+			advance(700);
+			expect(canvas.style.transform).toBe("");
+			outline.set(b);
+			advance(0);
+			expect(scale() * shapeFit(b)).toBeCloseTo(shapeFit(a), 6);
+			advance(325);
+			const halfway = scale() * shapeFit(b);
+			expect(halfway).toBeCloseTo((shapeFit(a) + shapeFit(b)) / 2, 6);
+			outline.set(a);
+			advance(0);
+			expect(scale() * shapeFit(a)).toBeCloseTo(halfway, 6);
+			outline.setReducedMotion(true);
+			advance(10);
+			expect(canvas.style.transform).toBe("");
+			outline.setReducedMotion(false);
 		}
 	});
 
