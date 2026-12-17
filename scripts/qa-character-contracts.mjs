@@ -44,7 +44,7 @@ try {
 		page.on("pageerror", (error) => browserErrors.push(error.message));
 		await page.goto(`http://127.0.0.1:${server.port}`);
 		const result = await page.evaluate(async ({ packs, dpr }) => {
-			const { FaceRenderer, STATES, EMOTIONS, computeSceneFrame } = await import("/renderer.js");
+			const { FaceRenderer, STATES, EMOTIONS, VISEMES, computeSceneFrame } = await import("/renderer.js");
 			let seed = 17;
 			Math.random = () => {
 				seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -115,6 +115,41 @@ try {
 						check(alpha === (style === "minimal" ? 0 : 255), `${pack.id}: ${style} corner alpha=${alpha} at ${width}x${height}`);
 					}
 				}
+			}
+			// The display-shape tests reserve a disk of radius 0.48 for Classic.
+			// Check the painted pixels, including strokes, not just control points.
+			let classicFrames = 0;
+			let maxRadius = 0;
+			renderer.resize(160, 160);
+			renderer.loadFace(packs.find(pack => pack.id === "classic").definition);
+			renderer.setStyle("minimal");
+			const side = canvas.width;
+			const inspect = label => {
+				const pixels = canvas.getContext("2d").getImageData(0, 0, side, side).data;
+				let reach = 0;
+				for (let i = 0; i < side * side; i++) {
+					if (pixels[4 * i + 3] < 32) continue;
+					const x = i % side + 0.5 - side / 2;
+					const y = Math.floor(i / side) + 0.5 - side / 2;
+					reach = Math.max(reach, x*x + y*y);
+				}
+				const radius = Math.sqrt(reach) / side;
+				maxRadius = Math.max(maxRadius, radius);
+				check(radius > 0 && radius < 0.48, `Classic ${label}: ink radius ${radius} at DPR ${dpr}`);
+				classicFrames++;
+			};
+			for (const state of STATES) for (const emotion of EMOTIONS) {
+				renderer.setState({ state, emotion, amplitude: 0, lookAt: { x: -1, y: 1 } });
+				advance(6, 30);
+				inspect(`${state}/${emotion}`);
+				renderer.setState({ amplitude: 1, lookAt: { x: 1, y: -1 } });
+				renderer.setArticulation(true);
+				for (const shape of VISEMES) {
+					renderer.setViseme(shape);
+					advance(4, 30);
+					inspect(`${state}/${emotion}/${shape}`);
+				}
+				renderer.setArticulation(false);
 			}
 			renderer.stop();
 			canvas.remove();
@@ -212,7 +247,7 @@ try {
 				}
 				advance(240);
 			};
-			return { dpr, packs: packs.length, combinations, attachmentChecks, paintedAntennas, alphaChecks, diagnostics, failures };
+			return { dpr, packs: packs.length, combinations, classicFrames, maxRadius, attachmentChecks, paintedAntennas, alphaChecks, diagnostics, failures };
 		}, { packs, dpr });
 		runs.push(result);
 		await page.screenshot({ path: join(output, `idle-dpr${dpr}.png`), fullPage: true });
@@ -231,6 +266,8 @@ await Bun.write(join(output, "results.json"), JSON.stringify({ runs, browserErro
 console.log(JSON.stringify({
 	output,
 	combinations: runs.reduce((n, run) => n + run.combinations, 0),
+	classicFrames: runs.reduce((n, run) => n + run.classicFrames, 0),
+	maxClassicRadius: Math.max(...runs.map(run => run.maxRadius)),
 	attachmentChecks: runs.reduce((n, run) => n + run.attachmentChecks, 0),
 	paintedAntennas: runs.reduce((n, run) => n + run.paintedAntennas, 0),
 	alphaChecks: runs.reduce((n, run) => n + run.alphaChecks, 0),

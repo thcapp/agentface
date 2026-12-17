@@ -8,12 +8,15 @@ function beat(time: number, start: number, duration: number): number {
 	return t <= 0 || t >= 1 ? 0 : Math.sin(t * Math.PI) ** 2;
 }
 
-/** Secondary acting for the pupil-less eye. Explicit gaze always takes priority. */
+/** Secondary acting for the ink eye. Explicit gaze always takes priority. */
 export function inkMotion(t: TargetState, ctx: InterpolationContext) {
 	const time = ctx.stateTime;
 	const since = ctx.transitionElapsed;
 	const free = ctx.lastLookAtElapsed > 0.3 && t.lookX === 0 && t.lookY === 0;
-	let zoom = 0, tilt = 0, lid = 0, scale = 0;
+	let zoom = 0;
+	let tilt = 0;
+	let lid = 0;
+	let scale = 0;
 	let gaze: [number, number] | undefined;
 	switch (t.state) {
 		case "alert":
@@ -53,8 +56,14 @@ export function inkMotion(t: TargetState, ctx: InterpolationContext) {
 	}
 	if (t.state !== "sleeping") {
 		const pop = beat(since, 0.04, 0.31) - 0.44 * beat(since, 0.33, 0.26);
-		if (t.emotion === "excited" || t.emotion === "surprised") scale += 0.15 * pop * t.intensity;
-		if (t.emotion === "playful" || t.emotion === "skeptical") tilt -= 0.035 * pop * t.intensity;
+		const blend = t.emotionSecondary === "neutral" ? 0 : t.emotionBlend;
+		const accent = (emotion: TargetState["emotion"], weight: number) => {
+			const amount = pop * t.intensity * weight;
+			if (emotion === "excited" || emotion === "surprised") scale += 0.15 * amount;
+			if (emotion === "playful" || emotion === "skeptical") tilt -= 0.035 * amount;
+		};
+		accent(t.emotion, 1 - blend);
+		if (blend) accent(t.emotionSecondary, blend);
 	}
 	return { zoom, tilt, scale, lid, gaze };
 }

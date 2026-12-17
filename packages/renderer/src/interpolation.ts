@@ -517,37 +517,40 @@ export function interpolate(
 		mouthTarget = limitedJaw(mouthTarget, deltas);
 	}
 
-	// Emotion-specific idle variations (from ESP32/Vector research)
-	// These layer on top of the base state, making each emotion feel alive differently
+	// The ink eye itself moves with the brows, so its idle gestures must
+	// follow the same blend and intensity as its expression.
 	if (!ctx.reducedMotion && (s === "idle" || s === "listening" || s === "waiting")) {
 		const t = ctx.stateTime;
-		const emo = target.emotion;
-		const pm = geom.playMult * (ink ? intensity : 1);
-		if (emo === "frustrated" || emo === "determined") {
-			// Slight tremble — fast small oscillation
-			tiltTarget += Math.sin(t * 8) * 0.003 * pm;
-			browLTarget += Math.sin(t * 6) * 0.02 * pm;
-		}
-		if (emo === "excited" || emo === "happy") {
-			// Gentle bounce — slow vertical bob
-			eyeScaleLTarget += Math.sin(t * 2.5) * 0.03 * pm;
-			eyeScaleRTarget += Math.sin(t * 2.5) * 0.03 * pm;
-		}
-		if (emo === "sad" || emo === "concerned") {
-			// Slow droop — eyes and brows drift down slightly
-			browLTarget += Math.sin(t * 0.4) * 0.03 * pm - 0.02;
-			browRTarget += Math.sin(t * 0.4) * 0.03 * pm - 0.02;
-		}
-		if (emo === "playful") {
-			// Asymmetric sway — head and brows move independently
-			tiltTarget += Math.sin(t * 1.2) * 0.015 * pm;
-			browLTarget += Math.sin(t * 1.8) * 0.04 * pm;
-			browRTarget += Math.sin(t * 1.3) * 0.04 * pm;
-		}
-		if (emo === "skeptical") {
-			// One brow twitches periodically
-			browRTarget += Math.sin(t * 3) * 0.03 * pm;
-		}
+		const gesture = (emotion: FaceEmotion, weight: number) => {
+			const pm = geom.playMult * weight;
+			switch (emotion) {
+				case "frustrated":
+				case "determined":
+					tiltTarget += Math.sin(t * 8) * 0.003 * pm;
+					browLTarget += Math.sin(t * 6) * 0.02 * pm;
+					break;
+				case "excited":
+				case "happy":
+					eyeScaleLTarget += Math.sin(t * 2.5) * 0.03 * pm;
+					eyeScaleRTarget += Math.sin(t * 2.5) * 0.03 * pm;
+					break;
+				case "sad":
+				case "concerned":
+					browLTarget += Math.sin(t * 0.4) * 0.03 * pm - 0.02 * weight;
+					browRTarget += Math.sin(t * 0.4) * 0.03 * pm - 0.02 * weight;
+					break;
+				case "playful":
+					tiltTarget += Math.sin(t * 1.2) * 0.015 * pm;
+					browLTarget += Math.sin(t * 1.8) * 0.04 * pm;
+					browRTarget += Math.sin(t * 1.3) * 0.04 * pm;
+					break;
+				case "skeptical":
+					browRTarget += Math.sin(t * 3) * 0.03 * pm;
+					break;
+			}
+		};
+		gesture(target.emotion, ink ? intensity * (1 - blend) : 1);
+		if (ink && blend) gesture(target.emotionSecondary, intensity * blend);
 	}
 
 	// Curiosity-mode gaze scaling — eyes grow slightly when looking toward edges

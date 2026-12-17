@@ -2,6 +2,21 @@ import type { EyeStyle, SpecularShape } from "../types.js";
 import { getEyeSpecularBounds, inkContour } from "./eye-shapes.js";
 import { clamp, pathRoundedRect } from "./shared.js";
 
+/** Largest square half-size that fits between the arcs, including padding. */
+export function inkPupilRadius(ew: number, openH: number, bottomH: number, slope: number) {
+	if (ew <= 0 || openH <= 0) return 0;
+	const { top, bottom, seam } = inkContour(openH, bottomH, slope);
+	const roof = Math.max(bottom, seam);
+	const span = roof - top;
+	const dip = roof - bottom;
+	// At a centered square's outer edge q, the available height is
+	// span * sqrt(1 - (q/ew)^2) - dip. Solve it for a height of 2q.
+	const a = 4 + (span / ew) ** 2;
+	const area = span ** 2 - dip ** 2;
+	const limit = area / (2 * dip + Math.sqrt(4 * dip ** 2 + a * area));
+	return Math.max(0, limit - Math.min(ew, bottom - top) * 0.045);
+}
+
 /**
  * Fit the whole mark, including its corners, into an ink eye. At normalized
  * distance u from the center, each lid follows seam + (pole - seam) sqrt(1-u^2).
@@ -67,7 +82,7 @@ export function computeSpecularCenter(
 	const maxY = eyeY + bottomRadius - ry;
 
 	let x = minX <= maxX ? clamp(rawX, minX, maxX) : ex;
-	let y = minY <= maxY ? clamp(rawY, minY, maxY) : eyeY;
+	const y = minY <= maxY ? clamp(rawY, minY, maxY) : eyeY;
 
 	// For curved eye styles, keep specular center inside an inscribed ellipse rather
 	// than a rectangular box so reflections don't clip at the corners/edges.

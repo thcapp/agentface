@@ -3,7 +3,7 @@ import { drawEyeShape, getEyeSpecularBounds } from "./eye-shapes.js";
 import { drawInkLashes } from "./eyelashes.js";
 import { drawPupilShape } from "./pupils.js";
 import { clamp } from "./shared.js";
-import { computeSpecularCenter, drawSpecularShape, fitInkMark } from "./speculars.js";
+import { computeSpecularCenter, drawSpecularShape, fitInkMark, inkPupilRadius } from "./speculars.js";
 
 /** Where one eye sits this frame, in pixels. Brows, lashes and blush hang off it. */
 export interface EyeFrame {
@@ -30,7 +30,7 @@ export function computeEyeFrame(
 	c: CurrentState,
 	unit: number,
 	cx: number,
-	eyeY: number,
+	anchorY: number,
 	eyeSpacing: number,
 	baseEyeW: number,
 	baseEyeH: number,
@@ -39,6 +39,7 @@ export function computeEyeFrame(
 	const override = side < 0 ? geom.eyeLeftOverride : geom.eyeRightOverride;
 	const ink = (override.style ?? geom.eyeStyle) === "ink";
 	let ex = cx + eyeSpacing * side;
+	let eyeY = anchorY;
 	const eScale = side === -1 ? c.eyeScaleL : c.eyeScaleR;
 	const rawEw = baseEyeW * eScale;
 	const maxEw = eyeSpacing * 0.85; // allow large eyes (kawaii), prevent actual overlap
@@ -126,10 +127,11 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 				ctx.fillStyle = pupilColor;
 				ctx.strokeStyle = pupilColor;
 				if (ink) {
-					const r = Math.min(prx, height * 0.33);
+					const outer = pupilShape === "spiral" ? 1.075 : 1;
+					const r = Math.max(0, Math.min(prx * outer, height * 0.33, inkPupilRadius(ew, openH, bottomH, slope)));
 					const dy = height * ((sy - 0.5) * 0.35 + c.lookY * 0.14 * follow);
 					const pos = fitInkMark(ew, openH, bottomH, slope, px - ex, (bottomRadius - topRadius) / 2 + dy, r, r);
-					drawPupilShape(ctx, pupilShape, ex + pos.x, eyeY + pos.y, r);
+					drawPupilShape(ctx, pupilShape, ex + pos.x, eyeY + pos.y, r / outer);
 				} else {
 					drawPupilShape(ctx, pupilShape, px, py, Math.max(1, Math.min(prx, pry)));
 				}
@@ -140,7 +142,7 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 				let srx = Math.min(baseEyeW * specSize, xRadius * 0.35);
 				let sry = Math.min(baseEyeH * specSize, yRadius * 0.45, xRadius * 0.3);
 				if (ink) {
-					srx = Math.min(ew * specSize, ew * 0.32, height * 0.18);
+					srx = Math.max(0, Math.min(ew * specSize, ew * 0.32, height * 0.18));
 					sry = Math.min(srx * 1.16, height * 0.2);
 					if (specShape !== "circle") sry = srx;
 				}

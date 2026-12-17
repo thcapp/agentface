@@ -163,7 +163,7 @@ export function drawMouth(
 	const mStyle = G.mouthStyle;
 
 	if (mStyle === "storybook" || mStyle === "equalizer") {
-		let room = Infinity;
+		let room = Number.POSITIVE_INFINITY;
 		if (mStyle === "storybook") {
 			for (const a of G.accessories) {
 				if (a.type !== "glasses" || a.enabled === false) continue;

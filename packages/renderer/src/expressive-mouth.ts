@@ -16,7 +16,7 @@ export function drawExpressiveMouth(
 	line: boolean,
 	ink: string,
 	penScale = 1,
-	room = Infinity,
+	room = Number.POSITIVE_INFINITY,
 ) {
 	ctx.save();
 	ctx.translate(x, y);
@@ -70,7 +70,7 @@ function drawSmile(ctx: Context, c: CurrentState, width: number, line: boolean, 
 	let lift = r * smile * (1 - 0.98 * round + 0.09 * purse) * (1 - 0.12 * jaw);
 	let wave = r * c.confusion * 0.43 * (1 - round);
 	let skew = r * c.mouthAsymmetry * 0.33 * (1 - round);
-	if (room < Infinity) {
+	if (room < Number.POSITIVE_INFINITY) {
 		// Highest corner plus the interior peak of u^3-u. Leave space for
 		// the dimples without moving the chin into a collar.
 		const peak = Math.max(0, lift * 0.78) + Math.abs(skew) + wave * 0.385;

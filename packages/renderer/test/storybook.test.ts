@@ -1,11 +1,22 @@
 import { expect, test } from "bun:test";
 import { createAnticipationState, createBlinkState, createMicroState } from "../src/blink.js";
-import { applyFaceDefinition, createDefaultGeometry, normalizeFaceDefinition } from "../src/face-loader.js";
-import { FaceRenderer, EMOTIONS, STATES, VISEMES } from "../src/index.js";
-import { createCurrentState, createTargetState, interpolate, type InterpolationContext } from "../src/interpolation.js";
+import {
+	applyFaceDefinition,
+	createDefaultGeometry,
+	normalizeFaceDefinition,
+} from "../src/face-loader.js";
+import { EMOTIONS, FaceRenderer, STATES, VISEMES } from "../src/index.js";
+import {
+	type InterpolationContext,
+	createCurrentState,
+	createTargetState,
+	interpolate,
+} from "../src/interpolation.js";
 import type { FaceDefinition, TargetState } from "../src/types.js";
 
-const classic: FaceDefinition = await Bun.file(import.meta.dir + "/../../../faces/community/classic.face.json").json();
+const classic: FaceDefinition = await Bun.file(
+	`${import.meta.dir}/../../../faces/community/classic.face.json`,
+).json();
 
 function rig(update: Partial<TargetState>, reducedMotion = true) {
 	const definition = structuredClone(classic);
@@ -13,11 +24,15 @@ function rig(update: Partial<TargetState>, reducedMotion = true) {
 	normalizeFaceDefinition(definition);
 	applyFaceDefinition(definition, geom, {}, {});
 	const ctx: InterpolationContext = {
-		activeState: "idle", activeEmotion: "neutral", stateTime: 0,
-		lastLookAtElapsed: 0, transitionElapsed: 1, reducedMotion,
+		activeState: "idle",
+		activeEmotion: "neutral",
+		stateTime: 0,
+		lastLookAtElapsed: 0,
+		transitionElapsed: 1,
+		reducedMotion,
 		anticipation: createAnticipationState(),
 	};
-	const blink = { ...createBlinkState(), nextBlink: Infinity };
+	const blink = { ...createBlinkState(), nextBlink: Number.POSITIVE_INFINITY };
 	const micro = createMicroState();
 	const current = createCurrentState();
 	const target = { ...createTargetState(), ...update };
@@ -34,15 +49,22 @@ test("all expressions release to the underlying action, including a capped frown
 		const base = settle({ state });
 		for (const emotion of EMOTIONS) {
 			const off = settle({ state, emotion, intensity: 0 });
-			for (const key of ["mouthOpen", "happiness", "squint", "eyeScaleL", "tilt", "winkR"] as const) {
-				expect(off[key], state + "/" + emotion + ": " + key).toBeCloseTo(base[key], 8);
+			for (const key of [
+				"mouthOpen",
+				"happiness",
+				"squint",
+				"eyeScaleL",
+				"tilt",
+				"winkR",
+			] as const) {
+				expect(off[key], `${state}/${emotion}: ${key}`).toBeCloseTo(base[key], 8);
 			}
-			expect(off.lipRound).toBeCloseTo(base.lipRound!, 8);
-			expect(off.lipTeeth).toBeCloseTo(base.lipTeeth!, 8);
-			expect(off.lipFill).toBeCloseTo(base.lipFill!, 8);
+			expect(off.lipRound).toBeCloseTo(base.lipRound ?? Number.NaN, 8);
+			expect(off.lipTeeth).toBeCloseTo(base.lipTeeth ?? Number.NaN, 8);
+			expect(off.lipFill).toBeCloseTo(base.lipFill ?? Number.NaN, 8);
 			const on = settle({ state, emotion });
 			expect(Object.values(on).every(Number.isFinite)).toBe(true);
-			if (state === "sleeping") expect(on.lidTop + on.lipFill!).toBeLessThan(0.001);
+			if (state === "sleeping") expect(on.lidTop + (on.lipFill ?? Number.NaN)).toBeLessThan(0.001);
 		}
 	}
 });
@@ -53,7 +75,12 @@ test("two feelings interpolate completed mouths, not the minimum and maximum con
 	expect(a.happiness).toBeGreaterThan(0);
 	expect(b.happiness).toBeLessThan(-0.3);
 	for (const blend of [0, 0.25, 0.5, 0.75, 1]) {
-		const c = settle({ state: "reacting", emotion: "excited", emotionSecondary: "concerned", emotionBlend: blend });
+		const c = settle({
+			state: "reacting",
+			emotion: "excited",
+			emotionSecondary: "concerned",
+			emotionBlend: blend,
+		});
 		expect(c.mouthOpen).toBeCloseTo(a.mouthOpen * (1 - blend) + b.mouthOpen * blend, 6);
 	}
 });
@@ -81,16 +108,18 @@ test("lip timing respects the physical stop and doesn't replace the acting pose"
 		expect(r.ctx.activeState).toBe("puzzled");
 		expect(r.ctx.activeEmotion).toBe("concerned");
 		expect(c.mouthOpen).toBeLessThanOrEqual(0.56);
-		expect(c.lipFill!).toBeCloseTo(1);
-		expect(c.lipPurse!).toBeCloseTo(viseme === "purse" ? 1 : 0);
-		expect(c.lipTongue!).toBeCloseTo(viseme === "tongue" ? 1 : 0);
-		if (viseme === "round") expect(c.lipRound!).toBeCloseTo(1);
-		if (viseme === "teeth") expect(c.lipTeeth!).toBeCloseTo(1);
+		expect(c.lipFill).toBeCloseTo(1);
+		expect(c.lipPurse).toBeCloseTo(viseme === "purse" ? 1 : 0);
+		expect(c.lipTongue).toBeCloseTo(viseme === "tongue" ? 1 : 0);
+		if (viseme === "round") expect(c.lipRound).toBeCloseTo(1);
+		if (viseme === "teeth") expect(c.lipTeeth).toBeCloseTo(1);
 	}
 });
 
 test("visemes are local to live Storybook speech, and never survive a reset or replacement", () => {
-	const f = new FaceRenderer({ canvas: { getContext: () => ({}) } as unknown as HTMLCanvasElement });
+	const f = new FaceRenderer({
+		canvas: { getContext: () => ({}) } as unknown as HTMLCanvasElement,
+	});
 	f.loadFace(classic);
 	f.setViseme("open");
 	expect(f.getState().viseme).toBeUndefined();

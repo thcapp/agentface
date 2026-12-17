@@ -63,11 +63,22 @@ describe("renderFaceStill", () => {
 	afterEach(() => { scope.Path2D = original; });
 
 	test("draws the same still every time, for every pack and focus", () => {
-		for (const def of packs) for (const focus of ["face", "eyes", "mouth"] as const) {
+		for (const def of packs) for (const focus of ["face", "eyes", "mouth", "icon"] as const) {
 			const first = draw(def, { focus, state: "thinking", emotion: "playful" });
 			expect(first.calls.length).toBeGreaterThan(10);
 			expect(draw(def, { focus, state: "thinking", emotion: "playful" }).calls).toEqual(first.calls);
 		}
+	});
+
+	test("icon focus adjusts only the fullscreen Storybook drawing, not its source pack", () => {
+		const classic = pack("classic");
+		const before = structuredClone(classic);
+		const icon = draw(classic, { focus: "icon" }, 36, 36);
+		expect(icon.calls).not.toEqual(draw(classic, { focus: "face" }, 36, 36).calls);
+		expect(icon.calls).not.toEqual(draw(classic, { focus: "icon", state: "speaking" }, 36, 36).calls);
+		expect(classic).toEqual(before);
+		const robot = pack("robot");
+		expect(draw(robot, { focus: "icon" }).calls).toEqual(draw(robot, { focus: "face" }).calls);
 	});
 
 	test("never schedules a frame", () => {
@@ -95,7 +106,7 @@ describe("renderFaceStill", () => {
 	});
 
 	test("fills the whole canvas with the pack's background at any crop and shape", () => {
-		for (const [w, h] of [[160, 120], [96, 96], [60, 200], [400, 80]]) for (const focus of ["face", "eyes", "mouth"] as const) {
+		for (const [w, h] of [[160, 120], [96, 96], [60, 200], [400, 80]]) for (const focus of ["face", "eyes", "mouth", "icon"] as const) {
 			const [a, b] = draw(pack("robot"), { focus }, w, h).marks.filter(m => m.op === "fillRect");
 			expect(a.x).toBeLessThanOrEqual(0.01);
 			expect(a.y).toBeLessThanOrEqual(0.01);

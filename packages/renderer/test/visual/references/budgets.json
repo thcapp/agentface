@@ -4,8 +4,8 @@
 		"gradients": 0
 	},
 	"classic": {
-		"draws": 13,
-		"gradients": 1
+		"draws": 15,
+		"gradients": 2
 	},
 	"colorblind": {
 		"draws": 25,

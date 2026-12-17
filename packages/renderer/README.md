@@ -38,38 +38,33 @@ FaceRenderer
 
 ## Rendering Design
 
-### Single-Path Philosophy
+### Outlines and layers
 
-Every visual element is **one path, one fill call**. No threshold branching between render modes. No alpha crossfade between overlapping shapes.
+**Eyes**: The outline clips the pupil, glint and optional cover. Each eye can override its shape and marks. The `ink` style tilts the whole eye, including the lashes, and pulls its two contours together into a curved lid. A squint lifts the lower contour. Pupil and highlight placement use that same opening.
 
-**Eyes**: One continuous bezier per eye. Top half curves normally, bottom half compressed by squint. 12 eye styles via `drawEyeShape()` — always a single closed path. Supports per-eye overrides for heterochromia (independent style, pupil shape, color per eye).
+**Mouth**: Choose a style in `geometry.mouth.style` and a base renderer in `geometry.mouth.renderer`. For a simple curve, `line` draws the stroke and `fill` opens the shape. Use `rendererByState` and `rendererByEmotion` for exceptions. A matching fill overrides a matching line. Classic uses a line at rest but opens for speech, reactions, listening, alert and selected emotions.
 
-**Mouth**: 10 mouth shapes, each with fill or line renderer controlled by `geometry.mouth.renderer`:
-- `"fill"` (default): Filled bezier shape. "Closed" = near-zero height fill. Smile, waviness, asymmetry all modulate the same control points.
-- `"line"` (Classic pack): Stroked bezier curve. Openness increases curve deflection + line width. The OG MVP look.
+**Additional features**: Eyelashes, noses, layered face decorations and independent feature colors.
 
-**Additional features**: Eyelash rendering (7 styles), nose rendering (6 styles), face decorations (10 types), and a dual-color system (per-feature fill and stroke colors).
-
-**Why**: Threshold-based rendering (if open > 0.12 → fill, else → stroke) causes visual pops during transitions when the lerp crosses the threshold. Two overlapping shapes with crossfading alpha cause ghost artifacts. One path eliminates both classes of bugs.
-
-### Eye Styles (12)
+### Eye Styles (13)
 
 Each face pack defines `geometry.eyes.style`:
 
-| Style | Shape | Used by |
-|-------|-------|---------|
-| `oval` | Bezier ellipse | Default, Corporate, Lobster, Colorblind |
-| `round` | Circular with squint | Kawaii, Warm |
-| `rectangle` | Rounded-corner rectangle | Robot, Cyberpunk |
-| `dot` | Perfect circle | Zen, Halloween |
-| `almond` | Tapered almond shape | — |
-| `crescent` | Crescent/moon curve | — |
-| `star` | Star-shaped eye | — |
-| `heart` | Heart-shaped eye | — |
-| `cat` | Vertically-slit cat eye | — |
-| `cross` | Cross/plus shape | — |
-| `diamond` | Diamond/rhombus | — |
-| `semicircle` | Half-circle | — |
+| Style | Shape |
+|-------|-------|
+| `oval` | Bezier ellipse |
+| `round` | Circular with squint |
+| `rectangle` | Rounded-corner rectangle |
+| `dot` | Perfect circle |
+| `almond` | Tapered almond |
+| `crescent` | Moon curve |
+| `star` | Star |
+| `heart` | Heart |
+| `cat` | Vertical slit |
+| `cross` | Plus sign |
+| `diamond` | Rhombus |
+| `semicircle` | Half-circle |
+| `ink` | Expressive oval with a curved wink, as in [Classic](../../faces/community/classic.face.json) |
 
 Face definition eye styles are strict: unsupported values throw at load time.
 
@@ -81,9 +76,17 @@ Set via `geometry.eyes.pupil.shape`: circle, slit, star, heart, diamond, cross, 
 
 Set via `geometry.eyes.specular.shape`: circle, star, crescent, dual, line, cross, ring, none.
 
-### Mouth Shapes (10)
+### Mouth Shapes (12)
 
-Set via `geometry.mouth.shape`: curve, cat, slit, zigzag, pixel, circle, fang, smirk, wave, none.
+Set via `geometry.mouth.style`: curve, cat, slit, zigzag, pixel, circle, fang, storybook, equalizer, smirk, wave, none.
+
+### Authoring an expressive face
+
+- Set `geometry.eyes.style` to `ink` for a glancing eye. When the pupil is disabled the whole eye moves; with a pupil the body of the eye travels less. Mixed eye styles use their own contours. Use the main Ink style for its action-specific glances, nods and alert spring.
+- Under `states.<state>`, set `mouth` (opening), `mouthWidth`, `mouthAsym`, `happiness`, `confusion`, `squint`, `slopeL` and `slopeR` to shape the resting expression. Under `emotionDeltas.<emotion>`, add adjustments, including `winkLeft` and `winkRight` (0 open, 1 closed). A direct wink can still close an eye.
+- With `storybook`, `mouthRound` pulls the corners in for an O and `mouthTeeth` sets the visible bite. Use 0-1 in states, signed offsets in emotion deltas. The mouth blends completed resting poses, including the effects of `mouthMin`, `mouthMax` and `mouthMult`. Set `geometry.mouth.rendererByState.speaking` to `fill` for a talking mouth.
+- To speak, drive `amplitude` in Speaking or call `renderer.setArticulation(true)` over another awake action. Listening and sleeping do not articulate. Storybook replaces the resting jaw with the speech gesture, not the emotion. Physical mouth constraints still apply. Supply optional local timing with `renderer.setViseme(shape)`; see the [element example](../element/README.md#timed-speech). No recording or phoneme model is bundled in the renderer.
+
 
 ### Head Shapes (12)
 
@@ -162,7 +165,7 @@ Each frame:
 
 ### Unified Transitions
 
-When state or emotion changes, all lerp speeds get a 1.5x boost for 300ms. This makes the entire expression morph together — no more brows arriving before eyes, or mouth settling before tilt. After 300ms, speeds return to normal for smooth idle behavior.
+When the state or primary emotion changes, the main pose channels get a 1.5x speed boost for 300 ms. A speaking Storybook mouth uses separate lip and cheek speeds so a brief consonant does not pull the entire face out of pose.
 
 ### Pose Constraints
 
@@ -202,15 +205,12 @@ Emotion colors blend with state colors (not override):
 finalColor = lerp(stateColor, emotionColor, emotionColorBlend * intensity)
 ```
 
-Per-pack `emotionColorBlend`:
-- 0.3: strong identity packs (Cyberpunk, Robot) — state colors dominate
-- 0.5: balanced (Default, Classic, Zen)
-- 0.7: expressive (Kawaii, Warm) — emotions show through
+A pack can set `palette.emotionColorBlend` from 0 (state only) to 1 (full emotion color at full intensity). Classic uses 0.965. A missing emotion color uses a procedural shift of the state color. For a non-neutral secondary emotion, `emotionBlend` mixes the two resulting colors. An explicit `color` overrides both.
 
 ## Key Features
 
-- 12 eye styles, 10 pupil shapes, 8 specular shapes with per-style containment math
-- Single-path bezier mouth (zero ghost artifacts)
+- 13 eye styles, 10 pupil shapes, 8 specular shapes with per-style containment math
+- 12 mouth styles, including amplitude-driven Equalizer and timing-aware Storybook
 - Saccade-aware gaze (large jumps snap, small adjustments drift)
 - Anticipation (50-120ms pre-movement before state transitions)
 - Two-tier micro-saccades (barely-visible jitter + deliberate glances)

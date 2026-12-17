@@ -36,7 +36,8 @@ export function updateStorybook(
 	const opening = clamp(current.amplitude, 0, 1);
 	let round = control("mouthRound", state === "alert" ? 0.85 : 0);
 	let teeth = control("mouthTeeth", 0.22);
-	let purse = 0, tongue = 0;
+	let purse = 0;
+	let tongue = 0;
 	let jaw = state === "sleeping" ? 0 : rest;
 	if (speaking) {
 		// A timed closure can occur during quite a loud /m/. In the absence of

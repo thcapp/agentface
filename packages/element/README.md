@@ -69,6 +69,32 @@ A page file with the same name no longer overrides a working module pack. Give a
 - `loadFaceDefinition(def)` — load a face definition object directly
 - `setText(text, duration?)` — show/hide text overlay imperatively
 
+## Timed speech
+
+The connected element already drives the jaw from audio. If your app owns the audio clock, it can also supply lip shapes for a `storybook` mouth such as Classic. These are **JavaScript properties** on a connected element, not attributes or new network fields. Load the pack first. No timing track is needed for ordinary amplitude-driven speech.
+
+```js
+// The app has already fetched and parsed a Classic face definition.
+face.loadFaceDefinition(definition);
+face.state = "puzzled";
+face.articulating = true; // speak without switching away from Puzzled
+
+// Call from the playback clock, with a normalized level and optional shape.
+function onFrame(level, shape) {
+  face.amplitude = level;
+  face.viseme = shape; // e.g. "closed" during a loud M
+}
+
+function onStop() { // also use on error or interruption
+  face.viseme = null;
+  face.articulating = false;
+  face.amplitude = 0;
+  face.winkLeft = face.winkRight = 0;
+}
+```
+
+Use `closed`, `teeth`, `wide`, `round`, `open`, `purse`, or `tongue` (exported as `VISEMES`). Choose by audio position rather than frame count, taking any lead-in silence into account. `null` returns to amplitude. Speaking already articulates; Listening and Sleeping do not. Changing action, loading a pack, or setting `articulating = false` clears the shape. A direct `winkLeft` or `winkRight` is a separate 0-1 closure. For reduced motion, skip timed lip and gaze changes and use one low, constant speaking level.
+
 ## Still pictures
 
 `renderFaceStill(canvas, definition, options?)` draws one settled frame, for thumbnails and previews. It fills the canvas at its current pixel size, starts no animation and throws if the definition is invalid.
@@ -78,7 +104,9 @@ import { dressFace, renderFaceStill } from "https://openface.live/open-face.js";
 renderFaceStill(canvas, dressFace(definition, "snow"), { focus: "eyes", emotion: "happy" });
 ```
 
-Options: `focus` (`face`, `eyes` or `mouth`), `state`, `emotion`, and `style` (`classic` for a full background, `minimal` for a transparent one).
+Options: `focus` (`face`, `icon`, `eyes` or `mouth`), `state`, `emotion`, and `style` (`classic` for a full background, `minimal` for a transparent one).
+
+With `focus: "icon"` a fullscreen Storybook face uses a narrower smile, larger eyes and a stronger pen at small sizes. Other packs use the normal full-face framing. Storybook Speaking stills use a representative 0.55 amplitude.
 
 ## Audio
 
