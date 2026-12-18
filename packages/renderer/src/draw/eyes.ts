@@ -51,7 +51,7 @@ export function computeEyeFrame(
 	if (ink && !geom.lockEyes) {
 		// With no separate pupil it is the whole mark that looks at you.
 		const framed = geom.accessories.some(a => a.type === "glasses" && a.enabled !== false);
-		const travel = inkTravel(geom, unit) * (framed ? 0.47 : 1) * clamp((c.lidTop - 0.16) * 3, 0, 1);
+		const travel = inkTravel(geom, unit) * (framed ? 0.47 : 1) * clamp((c.lidTop - 0.16) * 3, 0, 1) * inkRoundness(c);
 		const spread = (c.browRight - c.browLeft) * side;
 		ex += travel * c.lookX;
 		eyeY += travel * 0.75 * c.lookY - Math.min(unit * (framed ? 0.012 : 0.025), baseEyeH * 0.18) * spread;
@@ -63,6 +63,18 @@ export function computeEyeFrame(
 	const squishFactor = 1 - c.squint * 0.7;
 	const bottomH = openH * squishFactor;
 	return { side, unit, ink, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH };
+}
+
+/**
+ * 1 while both ink eyes are plain round marks, falling smoothly to 0 as they squint,
+ * tilt or wink. A sliding dot reads as a look; a sliding smile, frown or wink does not.
+ * Both eyes share it so they never drift apart.
+ */
+export function inkRoundness(c: CurrentState): number {
+	const squint = clamp(1 - (c.squint - 0.05) / 0.3, 0, 1);
+	const tilt = clamp(1 - (Math.max(Math.abs(c.eyeSlopeL), Math.abs(c.eyeSlopeR)) - 0.05) / 0.2, 0, 1);
+	const wink = 1 - clamp(Math.max(c.winkL, c.winkR), 0, 1);
+	return squint * tilt * wink;
 }
 
 export function inkTravel(g: FaceGeometry, unit = 1): number {

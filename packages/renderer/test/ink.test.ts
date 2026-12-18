@@ -134,6 +134,37 @@ test("a gaze command takes priority over directed glances, with less travel for 
 	expect(eye(1).ex).toBe(g.eyeSpacing);
 });
 
+test("only round ink eyes slide to follow a gaze; squinted, tilted or winking eyes stay put", () => {
+	const travel = (opts: Partial<TargetState>) => {
+		const { tick, eye, target, ctx, g } = rig(opts);
+		g.microEnabled = false;
+		target.lookX = 1;
+		target.lookY = 1;
+		ctx.lastLookAtElapsed = 0;
+		tick(240);
+		return [-1, 1].map(side => {
+			const { ex, eyeY } = eye(side);
+			const rest = rig(opts);
+			rest.g.microEnabled = false;
+			rest.tick(240);
+			const still = rest.eye(side);
+			return Math.hypot(ex - still.ex, eyeY - still.eyeY);
+		});
+	};
+	for (const round of [{}, { emotion: "excited" as const }, { state: "listening" as const }])
+		for (const d of travel(round)) expect(d).toBeGreaterThan(0.012);
+	for (const shaped of [
+		{ state: "speaking" as const, emotion: "happy" as const },
+		{ emotion: "proud" as const },
+		{ emotion: "sad" as const },
+		{ emotion: "determined" as const },
+		{ emotion: "frustrated" as const },
+		{ state: "alert" as const, emotion: "concerned" as const },
+		{ state: "listening" as const, emotion: "playful" as const },
+	])
+		for (const d of travel(shaped)) expect(d).toBeLessThan(0.001);
+});
+
 test("the ends of a live emotion blend include the second feeling's motion", () => {
 	const mixed = rig({ emotion: "excited", emotionSecondary: "skeptical", emotionBlend: 1 });
 	const pure = rig({ emotion: "skeptical" });
