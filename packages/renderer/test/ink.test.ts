@@ -126,15 +126,9 @@ test("a gaze command takes priority over directed glances, with less travel for 
 	tick(220);
 	expect(c.lookX).toBeCloseTo(-1, 5);
 	expect(c.lookY).toBeCloseTo(1, 5);
-	const d = g.eyeSpacing - eye(1).ex;
-	expect(d).toBeGreaterThan(0.025);
-	g.pupilEnabled = true;
-	expect(g.eyeSpacing - eye(1).ex).toBeLessThan(d / 2);
-	g.lockEyes = true;
-	expect(eye(1).ex).toBe(g.eyeSpacing);
 });
 
-test("only round ink eyes slide to follow a gaze; squinted, tilted or winking eyes stay put", () => {
+test("ink eyes never slide to follow a gaze, whatever their shape", () => {
 	const travel = (opts: Partial<TargetState>) => {
 		const { tick, eye, target, ctx, g } = rig(opts);
 		g.microEnabled = false;
@@ -151,9 +145,11 @@ test("only round ink eyes slide to follow a gaze; squinted, tilted or winking ey
 			return Math.hypot(ex - still.ex, eyeY - still.eyeY);
 		});
 	};
-	for (const round of [{}, { emotion: "excited" as const }, { state: "listening" as const }])
-		for (const d of travel(round)) expect(d).toBeGreaterThan(0.012);
 	for (const shaped of [
+		{},
+		{ emotion: "excited" as const },
+		{ state: "listening" as const },
+		{ state: "thinking" as const },
 		{ state: "speaking" as const, emotion: "happy" as const },
 		{ emotion: "proud" as const },
 		{ emotion: "sad" as const },

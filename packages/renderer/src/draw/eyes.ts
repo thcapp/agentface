@@ -38,7 +38,7 @@ export function computeEyeFrame(
 ): EyeFrame {
 	const override = side < 0 ? geom.eyeLeftOverride : geom.eyeRightOverride;
 	const ink = (override.style ?? geom.eyeStyle) === "ink";
-	let ex = cx + eyeSpacing * side;
+	const ex = cx + eyeSpacing * side;
 	let eyeY = anchorY;
 	const eScale = side === -1 ? c.eyeScaleL : c.eyeScaleR;
 	const rawEw = baseEyeW * eScale;
@@ -49,12 +49,11 @@ export function computeEyeFrame(
 	const wink = side === -1 ? c.winkL : c.winkR;
 	let effectiveLid = c.lidTop * (1 - wink);
 	if (ink && !geom.lockEyes) {
-		// With no separate pupil it is the whole mark that looks at you.
+		// Ink marks hold their place for a gaze: sliding the whole eye reads wrong once it
+		// squints, tilts or winks. Only a raised brow shifts them.
 		const framed = geom.accessories.some(a => a.type === "glasses" && a.enabled !== false);
-		const travel = inkTravel(geom, unit) * (framed ? 0.47 : 1) * clamp((c.lidTop - 0.16) * 3, 0, 1) * inkRoundness(c);
 		const spread = (c.browRight - c.browLeft) * side;
-		ex += travel * c.lookX;
-		eyeY += travel * 0.75 * c.lookY - Math.min(unit * (framed ? 0.012 : 0.025), baseEyeH * 0.18) * spread;
+		eyeY -= Math.min(unit * (framed ? 0.012 : 0.025), baseEyeH * 0.18) * spread;
 		effectiveLid *= clamp(1 + spread * 0.26, 0.56, 1.23);
 		if (framed) effectiveLid = Math.min(effectiveLid, 1.06);
 	}
@@ -65,18 +64,7 @@ export function computeEyeFrame(
 	return { side, unit, ink, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH };
 }
 
-/**
- * 1 while both ink eyes are plain round marks, falling smoothly to 0 as they squint,
- * tilt or wink. A sliding dot reads as a look; a sliding smile, frown or wink does not.
- * Both eyes share it so they never drift apart.
- */
-export function inkRoundness(c: CurrentState): number {
-	const squint = clamp(1 - (c.squint - 0.05) / 0.3, 0, 1);
-	const tilt = clamp(1 - (Math.max(Math.abs(c.eyeSlopeL), Math.abs(c.eyeSlopeR)) - 0.05) / 0.2, 0, 1);
-	const wink = 1 - clamp(Math.max(c.winkL, c.winkR), 0, 1);
-	return squint * tilt * wink;
-}
-
+/** Room beside an ink eye that state cues keep clear of. */
 export function inkTravel(g: FaceGeometry, unit = 1): number {
 	return unit * Math.min(0.05, g.eyeSpacing * 0.24, g.eyeW * 1.1) * (g.pupilEnabled ? 0.3 : 1);
 }
