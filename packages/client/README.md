@@ -35,7 +35,7 @@ try {
 }
 ```
 
-Hosted viewers are silent by default. To hear supplied audio and see captions, open `https://live.agentface.app/<name>?audio=1&captions=1` in a browser. These are viewer options, not client settings.
+Hosted viewers receive the pose and mouth movement by default. To share the recording and text with everyone watching, enable **Viewers hear the voice** and **Viewers see captions** for that address in [Account](https://agentface.app/account). Then open `https://live.agentface.app/<name>?audio=1&captions=1`. These URL options only change playback and display.
 
 ## API
 

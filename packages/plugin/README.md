@@ -49,7 +49,9 @@ For a hosted face set `face_url` to `https://live.agentface.app/<name>` and prov
 - `share_captions: true` sends the cleaned reply text, so the face can show captions or read it aloud with the browser's voice.
 - `share_activity: true` sends the first 200 characters of each incoming message and a summary of each tool call.
 
-Anyone who can open the face can read whatever you share. With `tts_enabled`, the reply text goes straight to your TTS server, not through the face, and the audio it produces is sent to every viewer. Only enable TTS for a service you trust with reply text and the face key.
+These settings control what the **plugin sends**. For a hosted address, [Account](https://agentface.app/account) separately controls what **everyone watching receives**. **Viewers see captions** shares both text and activity details if supplied. **Viewers hear the voice** shares recordings instead of just mouth movement. Both are off by default on hosted faces; the local loopback relay shares both by default.
+
+With `tts_enabled`, the reply also goes directly to your TTS server, even with captions off. Only enable TTS for a service you trust with reply text and the face key.
 
 ## How It Works
 
@@ -57,9 +59,9 @@ Anyone who can open the face can read whatever you share. With `tts_enabled`, th
 |-------------|-----------|
 | `message_received` | listening |
 | `before_agent_run` | thinking |
-| `before_tool_call` | working (with tool description) |
+| `before_tool_call` | working (tool summary only with `share_activity`) |
 | `after_tool_call` | thinking |
-| `agent_end` | speaking + text + emotion |
+| `agent_end` | speaking + emotion (reply text only with `share_captions`) |
 | `session_start` | idle + happy |
 | `session_end` | sleeping |
 | `gateway_start` | idle |
@@ -68,7 +70,7 @@ Anyone who can open the face can read whatever you share. With `tts_enabled`, th
 
 - **This plugin** owns state transitions — it's the only thing that pushes `speaking`
 - **TTS server** owns audio delivery — just streams WAV chunks
-- **Viewer** owns amplitude — extracts RMS from the waveform client-side
+- **Viewer** moves the mouth using the waveform or the relay's loudness track
 
 The `message_sending` hook is intentionally not used — it caused duplicate speaking pushes. `agent_end` is the single authority for the speaking transition.
 
@@ -91,6 +93,6 @@ The `message_sending` hook is intentionally not used — it caused duplicate spe
 ## Troubleshooting
 
 - No thinking or replies: inspect the hooks above. An explicit `plugins.entries.openface.hooks.allowConversationAccess: false` blocks them even after approval. If you use an allowlist, include `openface`.
-- Face never speaks: confirm `face_url` is reachable and `/api/speak` auth matches `face_api_key`. Hosted displays default to silent lip sync. Use `?audio=1&captions=1` on the **viewer** to hear streamed audio and see speech.
+- Face never speaks: confirm `face_url` and `face_api_key`, then check the sender and owner settings above. Use `?audio=1` on the viewer to play shared audio or `?tts=1&captions=1` for browser speech from shared text.
 - TTS audio plays but lip sync desyncs: ensure TTS echoes plugin-provided `seq` to `/api/audio` and `/api/audio-done`.
 - Frequent idle fallbacks: indicates `/api/speak` failures/timeouts; check server logs and network path.

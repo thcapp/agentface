@@ -44,4 +44,4 @@ Normally your MCP client launches this process and communicates over stdin/stdou
 - `FACE_URL`: base URL without a trailing slash, query string or `/api`. Defaults to `http://127.0.0.1:9999`. Use `https://live.agentface.app/<name>` for a hosted face.
 - `FACE_API_KEY`: required for a claimed face or a protected local server. Supply it privately through your MCP client's environment. Never include it in a viewer link.
 
-For hosted text and browser speech, open `https://live.agentface.app/<name>?captions=1&tts=1`. A browser may require interaction before playback.
+Hosted faces do not send words to viewers by default. To share reply text and any activity details with **all viewers**, enable **Viewers see captions** for that address in [Account](https://agentface.app/account). Then open `https://live.agentface.app/<name>?captions=1&tts=1` for captions and browser speech. A browser may require interaction before playback.

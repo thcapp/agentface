@@ -47,7 +47,9 @@ Once the live hostname is configured, paste `https://live.agentface.app/alice` i
 | `?audio=0` | Mute both, even with `tts=1`. |
 | `?captions=1` | Display the text sent with the face's state. |
 
-Combine options with `&`, e.g. `https://live.agentface.app/alice?bg=face&audio=1&captions=1`. A browser may require interaction before playing audio or synthesizing speech. These are **presentation choices, not privacy controls**: every viewer can receive the public state, text and audio. Never put credentials in a display link.
+The owner controls what reaches **all viewers** of a hosted face. Both options are off by default. In [Account](https://agentface.app/account), enable **Viewers see captions** to share reply text and activity details, or **Viewers hear the voice** to share WAV recordings. Without voice sharing, supported WAV clips produce a loudness track (`audio-level`) for lip sync instead. Browser TTS needs shared text, not voice sharing.
+
+Combine options with `&`, e.g. `https://live.agentface.app/alice?bg=face&audio=1&captions=1`. A browser may require interaction before playback. These are **presentation choices, not permissions**: they cannot request withheld content, and muting a screen does not make shared data private. Never put credentials in a display link.
 
 On disconnect the face sleeps and retries automatically. A missing gallery or saved appearance falls back to Default with a console warning, not a banner on the stream. An unclaimed name still returns the availability page. Existing `oface.io` viewers keep their background, audio and text defaults.
 
@@ -130,7 +132,7 @@ Community gallery for user-submitted face packs. When GitHub sign-in is configur
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `POST` | `/api/gallery` | Optional session | Submit a pack (authenticated users get verified GitHub username) |
+| `POST` | `/api/gallery` | Session when OAuth is enabled | Submit a pack under your signed-in GitHub name |
 | `GET` | `/api/gallery` | None | List all gallery packs (metadata only) |
 | `GET` | `/api/gallery/:id` | None | Get a single gallery pack (full JSON) |
 
@@ -164,7 +166,7 @@ All per-face endpoints are namespaced under `/{username}/`:
 | `GET` | `/{username}/api/state` | None | Read current state |
 | `POST` | `/{username}/api/state` | API key | Push state update |
 | `GET` | `/{username}/api/config` | None | Read face config |
-| `PUT` | `/{username}/api/config` | API key | Update face config |
+| `PUT` | `/{username}/api/config` | API key or owner session on the account host | Update appearance or viewer sharing |
 | `POST` | `/{username}/api/speak` | API key | Start speaking sequence |
 | `POST` | `/{username}/api/audio` | API key | Push audio chunks |
 | `POST` | `/{username}/api/audio-done` | API key | End audio sequence |

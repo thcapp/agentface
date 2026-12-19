@@ -19,13 +19,13 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
 </p>
 
-Agentface gives your AI agent a face. Your agent sends a small JSON message saying what it is doing and how it feels, and an animated character acts it out in the browser.
+Agentface gives your AI agent a face. Send one message and watch the same character react in a browser window and an OBS overlay:
 
 ```json
 { "state": "thinking", "emotion": "skeptical" }
 ```
 
-It works with any language that can send an HTTP request, and on any screen that can open a web page.
+The viewer's device draws every frame. The [MIT-licensed](LICENSE) renderer and local relay are free to run, with no watermark, per-minute fee or idle charge. You can use any language that sends HTTP. Hosting is optional and has [usage limits](packages/server-edge/README.md); any external voice service you choose may charge separately.
 
 ## Put a face on a page
 
@@ -56,19 +56,25 @@ bun install
 bun run dev
 ```
 
-Open <http://localhost:9999>, then send it a message from another terminal on the same machine:
+Open [Face in a browser](http://127.0.0.1:9999/?face=classic). For a second view on the same computer, add this URL as an OBS browser source:
+
+```text
+http://127.0.0.1:9999/?face=classic&bg=transparent&audio=0&captions=0
+```
+
+Send this from another terminal. Both views should start thinking:
 
 ```bash
-curl -X POST http://localhost:9999/api/state \
+curl -X POST http://127.0.0.1:9999/api/state \
   -H "Content-Type: application/json" \
-  -d '{"state":"speaking","emotion":"happy","text":"Hello!"}'
+  -d '{"state":"thinking","emotion":"skeptical"}'
 ```
 
 Every open viewer updates at once. To show the same live face on your own page, point the element at the server:
 
 ```html
 <script type="module" src="https://agentface.app/agent-face.js"></script>
-<agent-face server="ws://localhost:9999/ws/viewer"></agent-face>
+<agent-face face="classic" server="ws://127.0.0.1:9999/ws/viewer"></agent-face>
 ```
 
 There are other ways to drive it:
@@ -81,7 +87,7 @@ There are other ways to drive it:
 | **OpenClaw** | [`packages/plugin`](packages/plugin/) follows the agent's turns automatically |
 | **Anything else** | HTTP or WebSocket, described in the [protocol](protocol/v1/spec.md) |
 
-> The server listens on this computer only (`127.0.0.1`). To reach it from other machines, set `FACE_HOST=0.0.0.0` and `FACE_API_KEY`; it refuses to open up without a key. Docker Compose publishes on `127.0.0.1` and needs `FACE_API_KEY` set.
+> The default local relay listens on `127.0.0.1` and shares text and voice with connected viewers. Set `FACE_SHARE_CAPTIONS=0` and `FACE_SHARE_VOICE=0` to send just the pose and mouth movement. To listen beyond loopback, set `FACE_HOST=0.0.0.0` and `FACE_API_KEY`; sharing then defaults to off. [Relay settings](packages/server/README.md)
 
 ## Use a hosted face
 
@@ -95,7 +101,17 @@ curl -X POST https://live.agentface.app/alice/api/state \
   -d '{"state":"speaking","emotion":"happy"}'
 ```
 
-Open the address on any screen. In OBS or another streaming app, add it as a browser source: the face comes with no background, no sound and no captions, and its mouth still moves while it talks. Add `?audio=1` to play audio you stream to it, `?tts=1` to have the browser read message text aloud, `?captions=1` to show the text, or `?bg=face` for a background. Muting only changes what that screen shows: everything you send is public at that address. The [edge server guide](packages/server-edge/README.md) has every option.
+Paste the **public address**, never the key, into OBS. By default the hosted viewer is transparent and silent. It gets the pose and a loudness track for lip sync, not the words or the recording. Add `?bg=face` for a background.
+
+Choose what to share in [Account](https://agentface.app/account) for that address. **Everyone with the link can receive whatever you enable**, even on a muted screen.
+
+| To show | Owner enables | Append to the viewer URL |
+|---|---|---|
+| Reply text | Viewers see captions (also shares any activity details sent) | `?captions=1` |
+| Browser speech from text | Viewers see captions | `?tts=1` |
+| Streamed WAV audio | Viewers hear the voice | `?audio=1` |
+
+Viewer options cannot override the owner's settings. Your agent must supply the text or audio; the [OpenClaw plugin](packages/plugin/README.md) sends poses only by default. [All display options](packages/server-edge/README.md#obs-and-other-browser-sources)
 
 ## 11 states, 13 emotions
 
