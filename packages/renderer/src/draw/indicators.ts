@@ -82,6 +82,7 @@ export function drawStateIndicators(
 	cy: number,
 	breathY: number,
 	roomRight: number,
+	reducedMotion = false,
 ): void {
 	const sleep = activeState === "sleeping";
 	const working = activeState === "working";
@@ -92,10 +93,11 @@ export function drawStateIndicators(
 	if (!anchor) return;
 	const originX = cx + unit * anchor.x;
 	const originY = cy + breathY + unit * anchor.y;
+	const time = reducedMotion ? 0 : stateTime;
 	ctx.save();
 	ctx.fillStyle = G.featureColor;
 	if (sleep) {
-		const ph = stateTime * 0.5;
+		const ph = time * 0.5;
 		for (let i = 0; i < 3; i++) {
 			const p = ((ph + i * 0.5) % 2) / 2;
 			ctx.globalAlpha = 0.7 * (1 - p);
@@ -106,7 +108,7 @@ export function drawStateIndicators(
 		ctx.globalAlpha = c.pulse * (working ? 0.5 : 0.6);
 		const count = working ? 4 : 3;
 		for (let i = 0; i < count; i++) {
-			const a = stateTime * (working ? 2 : 1.5) + i * (Math.PI * 2 / count);
+			const a = time * (working ? 2 : 1.5) + i * (Math.PI * 2 / count);
 			const r = working ? 0.007 : DOT * (1 - i * 0.15);
 			ctx.beginPath();
 			ctx.arc(originX + Math.cos(a) * unit * anchor.orbit,

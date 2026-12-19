@@ -299,11 +299,14 @@ export function interpolate(
 		? 0.5
 		: Math.sin(ctx.stateTime * (s === "sleeping" ? 0.8 : 1.5)) * 0.5 + 0.5;
 
-	// Pulse (thinking/working/waiting/loading indicator dots)
-	const pulseTarget = (s === "thinking" || s === "working" || s === "waiting" || s === "loading")
-		? 0.5 + Math.sin(ctx.stateTime * 3) * 0.5
-		: 0;
-	current.pulse = dlerp(current.pulse, pulseTarget, 0.15 * geom.animSpeed, dt);
+	// Indicators and pulse-driven artwork stay lit without flashing in reduced motion.
+	const hasPulse = s === "thinking" || s === "working" || s === "waiting" || s === "loading";
+	if (ctx.reducedMotion) {
+		current.pulse = hasPulse ? 1 : 0;
+	} else {
+		const pulseTarget = hasPulse ? 0.5 + Math.sin(ctx.stateTime * 3) * 0.5 : 0;
+		current.pulse = dlerp(current.pulse, pulseTarget, 0.15 * geom.animSpeed, dt);
+	}
 
 	// Shake decay
 	current.shake *= Math.pow(0.85, dt * 60);

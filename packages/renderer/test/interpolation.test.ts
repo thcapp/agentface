@@ -120,6 +120,26 @@ describe("interpolate", () => {
 		}
 	});
 
+	test("reduced motion holds a visible cue without pulsing or freezing the action clock", () => {
+		const { current, target, ctx, step } = fixture();
+		for (const state of ["thinking", "working", "waiting", "loading"] as const) {
+			target.state = state;
+			ctx.reducedMotion = true;
+			step(120);
+			expect(current.pulse).toBe(1);
+			step(120);
+			expect(current.pulse).toBe(1);
+			expect(ctx.stateTime).toBeCloseTo(2, 10);
+			ctx.reducedMotion = false;
+			step(1);
+			expect(current.pulse).toBeLessThan(1);
+		}
+		ctx.reducedMotion = true;
+		target.state = "idle";
+		step(1);
+		expect(current.pulse).toBe(0);
+	});
+
 	test("preserves neutral zero and exact authored pose values", () => {
 		const { current, geom, step } = fixture();
 		geom.stateOverrides.idle = { mouth: 0, lid: 1, eyeScale: [1, 1] };

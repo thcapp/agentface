@@ -175,7 +175,7 @@ export function drawFace(
 	drawDecorations(ctx, { unit, cx, eyeY, eyeSpacing, eyeW: baseEyeW, mouthCY }, G.decorations);
 	drawAccessoriesLayer("front", accessoryContext);
 	drawAccessoriesLayer("overlay", accessoryContext);
-	drawStateIndicators(ctx, c, G, activeState, stateTime, unit, cx, cy, breathY, (w - scene.cx) / unit);
+	drawStateIndicators(ctx, c, G, activeState, stateTime, unit, cx, cy, breathY, (w - scene.cx) / unit, reducedMotion);
 
 	// Alert flash (gated on reduced-motion for photosensitivity)
 	if (activeState === "alert" && G.eyeStyle !== "ink" && stateTime < 0.3 && !reducedMotion) {

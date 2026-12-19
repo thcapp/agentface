@@ -14,7 +14,7 @@ async function geometry(file: string) {
 	return g;
 }
 
-function marks(g: FaceGeometry, state: FaceState, time = 0, patch: Partial<CurrentState> = {}, w = 320, h = 320) {
+function marks(g: FaceGeometry, state: FaceState, time = 0, patch: Partial<CurrentState> = {}, w = 320, h = 320, reducedMotion = false) {
 	const { unit, cx, cy } = computeSceneFrame(w, h, g);
 	const c = { ...createCurrentState(), pulse: 1, lidTop: state === "sleeping" ? 0 : 1, ...patch };
 	const result: { x: number; y: number; r: number }[] = [];
@@ -25,9 +25,19 @@ function marks(g: FaceGeometry, state: FaceState, time = 0, patch: Partial<Curre
 		save() {}, restore() {}, beginPath() {}, fill() {}, arc: record,
 		fillText(_text: string, x: number, y: number) { record(x, y, 0); },
 	} as unknown as CanvasRenderingContext2D;
-	drawStateIndicators(ctx, c, g, state, time, unit, cx, cy, c.breathe * unit * g.breathY, (w - cx) / unit);
+	drawStateIndicators(ctx, c, g, state, time, unit, cx, cy, c.breathe * unit * g.breathY, (w - cx) / unit, reducedMotion);
 	return result;
 }
+
+test("reduced motion keeps the dots and sleeping glyphs visible and stationary", () => {
+	const g = createDefaultGeometry();
+	for (const state of ["thinking", "working", "sleeping"] as const) {
+		const still = (time: number) => marks(g, state, time, {}, 320, 320, true);
+		expect(still(2)).toHaveLength(state === "working" ? 4 : 3);
+		expect(still(2)).toEqual(still(3));
+		expect(marks(g, state, 2)).not.toEqual(marks(g, state, 3));
+	}
+});
 
 test("all shipped characters retain visible indicators at phone, square and landscape sizes", async () => {
 	const { official, community } = await Bun.file(root + "index.json").json();
