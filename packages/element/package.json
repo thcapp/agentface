@@ -5,18 +5,18 @@
   "description": "<agent-face> web component — drop-in animated AI face",
   "type": "module",
   "main": "dist/agent-face.js",
-  "types": "dist/index.d.ts",
+  "types": "src/index.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
+      "types": "./src/index.ts",
       "import": "./dist/agent-face.js"
     },
     "./agent-face.js": {
-      "types": "./dist/index.d.ts",
+      "types": "./src/index.ts",
       "import": "./dist/agent-face.js"
     },
     "./open-face.js": {
-      "types": "./dist/index.d.ts",
+      "types": "./src/index.ts",
       "import": "./dist/agent-face.js"
     }
   },

@@ -2,6 +2,19 @@
 
 `<agent-face>` web component. Drop-in animated AI face. The original tag, `<open-face>`, and file name, `open-face.js`, still work.
 
+## Local TypeScript development
+
+After installing workspace dependencies, link the private workspace **in place**.
+The package root, `@agentface/element/agent-face.js` and `@agentface/element/open-face.js`
+resolve types from the same source, even before a build. Old declarations in
+`dist/` are ignored. Use TypeScript 5.9 with DOM types and either `module: "NodeNext"`
+or `module: "ESNext"` with `moduleResolution: "bundler"` for the JSON import.
+
+Run `bun run build:element` from the repository root for the browser JS.
+`bun run typecheck` writes only to `.typecheck/`. For a separate app, use the
+[release archive](../../scripts/RELEASE.md) with its own declarations and packs,
+not a copy of this directory.
+
 ## Usage
 
 ```html
