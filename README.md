@@ -134,7 +134,7 @@ Messages can also set `intensity`, gaze (`lookAt`), `progress` and `text`, or bl
 
 <a href="https://agentface.app/gallery"><img src=".github/cast.png" width="100%" alt="All 32 characters, including a robot, a lobster, a frog, a planet, a mushroom, a coffee cup and a cassette tape"></a>
 
-Choose one by name, such as `<agent-face face="frog">`. The [Gallery](https://agentface.app/gallery) shows them all live, with voices and sounds to try.
+Choose one by name, such as `<agent-face face="frog">`. Try all 32 in the [Expression Lab](https://agentface.app/lab), or hear the 31 voiced characters in the [Gallery](https://agentface.app/gallery).
 
 A character is a single `.face.json` file holding its artwork, colors, motion and personality, so you can make one without writing code. Start from an existing face in the [Builder](https://agentface.app/builder), or read the [face pack guide](https://agentface.app/docs/face-pack-guide).
 
