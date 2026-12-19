@@ -11,7 +11,10 @@ setSystemTime(START);
 type Cloud = ReturnType<typeof fakeCloudflare>;
 
 function snapshot(cloud: Cloud) {
-	let reads = 0, writes = 0, alarms = 0, calls = 0;
+	let reads = 0;
+	let writes = 0;
+	let alarms = 0;
+	let calls = 0;
 	for (const n of cloud.meter.roomCalls.values()) calls += n;
 	for (const name of cloud.meter.roomCalls.keys()) {
 		const { counts } = cloud.room(name).room;
@@ -50,7 +53,11 @@ const rows = [
 	await measure("Viewer socket, room asleep", async c => { await awake(c); await c.sleep("alice"); }, async c => (await c.connectViewer("alice", "198.51.100.1")).status),
 	await measure("Viewer socket, full room, one dropped socket", async c => {
 		const sockets: FakeSocket[] = [];
-		for (let i = 0; i < MAX_VIEWERS; i++) sockets.push((await c.connectViewer("alice", `198.51.100.${i + 1}`)).socket!);
+		for (let i = 0; i < MAX_VIEWERS; i++) {
+			const { socket } = await c.connectViewer("alice", `198.51.100.${i + 1}`);
+			if (!socket) throw new Error("Could not fill all viewer seats");
+			sockets.push(socket);
+		}
 		setSystemTime(START + SILENT_AFTER_MS + 1000);
 		for (const s of sockets.slice(1)) s.lastPing = new Date();
 	}, async c => (await c.connectViewer("alice", "198.51.100.1")).status),

@@ -11,10 +11,8 @@ import { PlaybackClock, type LineRelease } from "@agentface/server/audio";
 import { createDefaultState } from "@agentface/server/state";
 import type { FaceStateData } from "@agentface/server/state";
 
-type RoomHold = Hold & { username: string };
-
 interface Saved {
-	hold?: RoomHold | null;
+	hold?: Hold | null;
 	state: FaceStateData;
 	audioSeq: number;
 	audioEndsAt: number;
@@ -31,7 +29,7 @@ const DEADLINE_SLACK_MS = 1000;
 export class LiveState {
 	current = createDefaultState();
 	audioSeq = 0;
-	hold: RoomHold | null = null;
+	hold: Hold | null = null;
 	playback = new PlaybackClock();
 	idleAt: number | null = null;
 	sleepAt: number | null = null;

@@ -134,8 +134,6 @@ export class FaceRoom implements DurableObject {
 
 			// Hibernation: acceptWebSocket with tag
 			this.ctx.acceptWebSocket(server, [role]);
-			// The socket keeps the name for temporary appearance messages across sleep.
-			if (role === "agent" && username) server.serializeAttachment(username);
 			if (role === "viewer") server.serializeAttachment({ client: visitor, since: Date.now() } satisfies Seat);
 
 			if (role === "viewer") {
@@ -169,7 +167,7 @@ export class FaceRoom implements DurableObject {
 			try {
 				const data = await request.json() as Record<string, unknown>;
 				if (data.type === "appearance") {
-					const ok = await this.hold(data, username ?? "");
+					const ok = await this.hold(data);
 					return Response.json(ok ? { ok } : { error: "Invalid appearance" }, { status: ok ? 200 : 400, headers: corsHeaders() });
 				}
 				this.live.playback.control(data);
@@ -352,11 +350,10 @@ export class FaceRoom implements DurableObject {
 			}
 			if (role === "viewer") return; // viewers can only ping
 			if (!this.updates.checkIp("room")) return;
-			const username = ws.deserializeAttachment?.();
-			if (typeof username === "string") await this.learnSharing();
+			await this.learnSharing();
 
 			if (data.type === "appearance") {
-				if (!await this.hold(data, ws.deserializeAttachment?.() ?? "")) {
+				if (!await this.hold(data)) {
 					ws.send(JSON.stringify({ type: "error", message: "Invalid appearance" }));
 				}
 				return;
@@ -385,10 +382,10 @@ export class FaceRoom implements DurableObject {
 		return remaining(this.live.hold) ?? savedAppearance(await loadRecord(this.ctx), this.env.FACE_REGISTRY);
 	}
 
-	private async hold(data: Record<string, unknown>, username: string) {
+	private async hold(data: Record<string, unknown>) {
 		const hold = parseHold(data, characters);
 		if (!hold) return false;
-		this.live.hold = { ...hold, username };
+		this.live.hold = hold;
 		this.broadcastToViewers(JSON.stringify(remaining(hold)));
 		await this.live.save();
 		return true;
@@ -451,7 +448,12 @@ export class FaceRoom implements DurableObject {
 		if (atCap) return "Too many viewers from one address";
 
 		let biggest: string | null = null;
-		for (const [other, count] of held) if (count > (biggest ? held.get(biggest)! : mine + 1)) biggest = other;
+		let most = mine + 1;
+		for (const [other, count] of held) {
+			if (count <= most) continue;
+			most = count;
+			biggest = other;
+		}
 		const giving = biggest ? oldest(seats.filter((seat) => seat.client === biggest)) : null;
 		if (!giving) return "Too many viewers";
 		giving.ws.close(4008, "Seat given to another viewer");

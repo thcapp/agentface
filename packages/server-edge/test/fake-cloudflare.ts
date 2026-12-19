@@ -8,7 +8,7 @@ class RequestResponsePair { constructor(readonly request: string, readonly respo
 /** One end of a socket. The room keeps the server end; `sent` is what reached the visitor. */
 export interface FakeSocket {
 	readyState: number;
-	sent: any[];
+	sent: unknown[];
 	closed?: { code: number; reason?: string };
 	/** When Cloudflare last answered a ping on this socket without waking the room. */
 	lastPing: Date | null;
@@ -22,7 +22,7 @@ export function fakeSocket(): FakeSocket {
 	const socket: FakeSocket = {
 		readyState: 1, sent: [], lastPing: null,
 		send(message) { if (socket.readyState !== 1) throw new Error("Socket is closed"); socket.sent.push(JSON.parse(message)); },
-		close(code = 1000, reason) { if (socket.readyState === 3) return; socket.readyState = 3; socket.closed = { code, reason }; },
+		close(code, reason) { if (socket.readyState === 3) return; socket.readyState = 3; socket.closed = { code: code ?? 1000, reason }; },
 		serializeAttachment(value) { attachment = structuredClone(value); },
 		deserializeAttachment: () => structuredClone(attachment),
 	};
@@ -55,7 +55,10 @@ export function fakeRoom(env: unknown, sockets: { viewer?: object[]; agent?: obj
 		},
 		getWebSockets: (tag: "viewer" | "agent") => sockets[tag] ?? [],
 		acceptWebSocket(ws: object, tags: ("viewer" | "agent")[]) {
-			for (const tag of tags) (sockets[tag] ??= []).push(ws);
+			for (const tag of tags) {
+				sockets[tag] ??= [];
+				sockets[tag].push(ws);
+			}
 		},
 		getWebSocketAutoResponseTimestamp: (ws: { lastPing?: Date | null }) => ws.lastPing ?? null,
 		// A socket keeps its tag after it has closed and is no longer listed.

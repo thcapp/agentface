@@ -9,16 +9,22 @@ beforeEach(() => setSystemTime(START));
 afterEach(() => setSystemTime());
 const at = (ms: number) => setSystemTime(START + ms);
 
-const claimed = () => fakeCloudflare({ "face:alice": { username: "alice", apiKey: "k", face: "default", config: {}, githubUser: "alice-gh" } });
+async function claimed() {
+	const cloud = fakeCloudflare();
+	const claim = await cloud.call("POST", "/api/claim", { cookie: cloud.signIn("alice-gh"), body: { username: "alice" } });
+	expect(claim.status).toBe(200);
+	return { ...cloud, key: claim.body.apiKey as string };
+}
 
 /** Fill the room: `perClient` sockets from each of `clients` addresses. */
-async function fill(cloud: ReturnType<typeof claimed>, clients: number, perClient: number) {
+async function fill(cloud: Awaited<ReturnType<typeof claimed>>, clients: number, perClient: number) {
 	const sockets: FakeSocket[] = [];
 	for (let c = 0; c < clients; c++) {
 		for (let i = 0; i < perClient; i++) {
 			const { status, socket } = await cloud.connectViewer("alice", `198.51.100.${c + 1}`);
 			expect(status).toBe(101);
-			sockets.push(socket!);
+			if (!socket) throw new Error("Viewer socket was not created");
+			sockets.push(socket);
 		}
 	}
 	return sockets;
@@ -33,14 +39,14 @@ test("the limits are the documented ones", () => {
 });
 
 test("a new viewer sees the face at once", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	const { status, socket } = await cloud.connectViewer("alice", "198.51.100.1");
 	expect(status).toBe(101);
-	expect(socket!.sent[0]).toMatchObject({ type: "state", state: "idle" });
+	expect(socket?.sent[0]).toMatchObject({ type: "state", state: "idle" });
 });
 
 test("one address cannot take every seat", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	await fill(cloud, 1, MAX_VIEWERS_PER_CLIENT);
 	const extra = await cloud.connectViewer("alice", "198.51.100.1");
 	expect(extra.status).toBe(503);
@@ -48,7 +54,7 @@ test("one address cannot take every seat", async () => {
 });
 
 test("addresses in one IPv6 /64 count as one visitor", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	for (let i = 0; i < MAX_VIEWERS_PER_CLIENT; i++) {
 		expect((await cloud.connectViewer("alice", `2001:db8:1:2::${(i + 1).toString(16)}`)).status).toBe(101);
 	}
@@ -57,13 +63,13 @@ test("addresses in one IPv6 /64 count as one visitor", async () => {
 });
 
 test("a full room of different visitors turns the next one away", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	await fill(cloud, MAX_VIEWERS, 1);
 	expect((await cloud.connectViewer("alice", "203.0.113.9")).status).toBe(503);
 });
 
 test("a socket that is closing does not keep its seat", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	const sockets = await fill(cloud, MAX_VIEWERS, 1);
 	sockets[7].readyState = 2;
 	expect((await cloud.connectViewer("alice", "203.0.113.9")).status).toBe(101);
@@ -71,7 +77,7 @@ test("a socket that is closing does not keep its seat", async () => {
 });
 
 test("an OBS source that dropped gets its seat back from its own silent socket", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	const sockets = await fill(cloud, MAX_VIEWERS, 1);
 	// Everyone else keeps answering pings; the first visitor's connection died.
 	at(SILENT_AFTER_MS + 1_000);
@@ -83,7 +89,7 @@ test("an OBS source that dropped gets its seat back from its own silent socket",
 });
 
 test("a silent socket gives up its seat to anyone, not only its own address", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	const sockets = await fill(cloud, MAX_VIEWERS, 1);
 	at(SILENT_AFTER_MS + 1_000);
 	for (const s of sockets) if (s !== sockets[20]) s.lastPing = new Date();
@@ -92,14 +98,14 @@ test("a silent socket gives up its seat to anyone, not only its own address", as
 });
 
 test("a socket that only just connected is not silent yet", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	await fill(cloud, MAX_VIEWERS, 1);
 	at(SILENT_AFTER_MS - 1_000);
 	expect((await cloud.connectViewer("alice", "203.0.113.9")).status).toBe(503);
 });
 
 test("in a full room a newcomer takes a seat from whoever holds the most", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	const sockets = await fill(cloud, MAX_VIEWERS / MAX_VIEWERS_PER_CLIENT, MAX_VIEWERS_PER_CLIENT);
 	const obs = await cloud.connectViewer("alice", "203.0.113.9");
 	expect(obs.status).toBe(101);
@@ -110,7 +116,7 @@ test("in a full room a newcomer takes a seat from whoever holds the most", async
 });
 
 test("taking seats stops at an even share, so two visitors cannot trade one back and forth", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	await fill(cloud, MAX_VIEWERS / MAX_VIEWERS_PER_CLIENT, MAX_VIEWERS_PER_CLIENT);
 	// The visitor that just lost a seat holds 9; everyone else holds 10 or fewer.
 	expect((await cloud.connectViewer("alice", "203.0.113.9")).status).toBe(101);
@@ -118,8 +124,8 @@ test("taking seats stops at an even share, so two visitors cannot trade one back
 });
 
 test("viewer limits leave agents alone", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	await fill(cloud, MAX_VIEWERS, 1);
-	const res = await cloud.call("POST", "/alice/api/state", { key: "k", body: { state: "thinking" } });
+	const res = await cloud.call("POST", "/alice/api/state", { key: cloud.key, body: { state: "thinking" } });
 	expect(res.status).toBe(200);
 });

@@ -19,7 +19,7 @@ function setup() {
 
 test("claim and owner listing do not scan KV or read any face replicas", async () => {
 	const { env, owner, call, claim, control, kv } = setup();
-	for (let i = 0; i < 1001; i++) kv.set("face:another-" + i, "{}");
+	for (let i = 0; i < 1001; i++) kv.set(`face:another-${i}`, "{}");
 	const registry = env.FACE_REGISTRY;
 	const { get } = registry;
 	let faces = 0;
@@ -56,7 +56,7 @@ test("private claims without OAuth cannot lose their only copy of the key", asyn
 test("website claim and rotation can omit credentials without losing access to a key", async () => {
 	const { env, owner, call } = setup();
 	const post = async (path: string, claimId?: string) => {
-		const response = await worker.fetch(new Request("https://my.agentface.app/api/" + path, {
+		const response = await worker.fetch(new Request(`https://my.agentface.app/api/${path}`, {
 			method: "POST",
 			headers: {
 				Cookie: owner, Origin: "https://agentface.app", Prefer: "return=minimal",
@@ -90,7 +90,7 @@ test("claim pages never include embedded definitions or extra reference fields",
 		expect((await call("POST", "/api/claim", { cookie: owner, body: { username, face } })).status).toBe(200);
 	}
 	for (const [cookie, route] of [[owner, "account"], [admin, "admin"]]) {
-		const { body } = await call("GET", "/api/" + route + "/claims", { cookie });
+		const { body } = await call("GET", `/api/${route}/claims`, { cookie });
 		expect(body[0].custom).toBe(true);
 		expect(body[0].face).toBeNull();
 		expect(body[1].face).toBe("classic");
@@ -111,7 +111,7 @@ test("same-owner duplicate attempts cannot free a slot or hide the winning claim
 	const { claim, names } = setup();
 	const results = await Promise.all(Array.from({ length: 6 }, () => claim("first-one")));
 	expect(results.map(r => r.status).sort()).toEqual([200, 409, 409, 409, 409, 409]);
-	for (let i = 0; i < 4; i++) expect((await claim("other-" + i)).status).toBe(200);
+	for (let i = 0; i < 4; i++) expect((await claim(`other-${i}`)).status).toBe(200);
 	expect((await claim("extra-one")).status).toBe(429);
 	expect(await names()).toHaveLength(5);
 });
@@ -119,19 +119,20 @@ test("same-owner duplicate attempts cannot free a slot or hide the winning claim
 test("only a current numeric owner can explicitly reveal one live key; reading doesn't disconnect agents", async () => {
 	const { claim, call, owner, other, admin, connectAgent, signIn, kv, control } = setup();
 	const original = await claim("lantern");
-	const stale = kv.get("face:lantern")!;
+	const stale = kv.get("face:lantern");
+	if (!stale) throw new Error("Missing viewer record for lantern");
 	const agent = connectAgent("lantern");
 	const base = "/api/account/claims/lantern/";
-	const reveal = (cookie: string, origin?: string) => call("POST", base + "reveal-key", { cookie, origin });
+	const reveal = (cookie: string, origin?: string) => call("POST", `${base}reveal-key`, { cookie, origin });
 	for (const cookie of [other, admin, signIn("river", 23)]) expect((await reveal(cookie)).status).toBe(403);
 	expect((await reveal(owner, "https://other.example")).status).toBe(403);
-	expect((await call("GET", base + "reveal-key", { cookie: owner })).status).toBe(404);
+	expect((await call("GET", `${base}reveal-key`, { cookie: owner })).status).toBe(404);
 	const revealed = await reveal(signIn("renamed", 1));
 	expect(revealed.status).toBe(200);
 	expect(revealed.headers.get("Cache-Control")).toContain("no-store");
 	expect(revealed.body.apiKey === original.body.apiKey).toBe(true);
 	expect(agent.closed).toBeUndefined();
-	const rotated = await call("POST", base + "regenerate-key", { cookie: owner });
+	const rotated = await call("POST", `${base}regenerate-key`, { cookie: owner });
 	control.staleReads.set("face:lantern", stale);
 	expect((await reveal(owner)).body.apiKey === rotated.body.apiKey).toBe(true);
 	expect(rotated.body.apiKey !== original.body.apiKey).toBe(true);
@@ -140,8 +141,9 @@ test("only a current numeric owner can explicitly reveal one live key; reading d
 
 test("failed release cleanup and a stale replica cannot expose a reassigned face or block quota", async () => {
 	const { claim, call, names, owner, other, admin, env, kv, control } = setup();
-	for (let i = 0; i < 5; i++) await claim("place-" + i);
-	const stale = kv.get("face:place-0")!;
+	for (let i = 0; i < 5; i++) await claim(`place-${i}`);
+	const stale = kv.get("face:place-0");
+	if (!stale) throw new Error("Missing viewer record for place-0");
 	const { get } = env.FACE_ROOM;
 	env.FACE_ROOM.get = name => {
 		if (name === "account:1") throw new Error("cleanup unavailable");
@@ -162,13 +164,13 @@ test("failed release cleanup and a stale replica cannot expose a reassigned face
 
 test("admin accounts are indexed beyond a page, verified in bounded batches", async () => {
 	const { claim, call, admin } = setup();
-	for (let i = 0; i < 23; i++) expect((await claim("house-" + i, admin)).status).toBe(200);
+	for (let i = 0; i < 23; i++) expect((await claim(`house-${i}`, admin)).status).toBe(200);
 	const path = "/api/account/claims";
 	const first = await call("GET", path, { cookie: admin });
 	expect(first.body.length).toBe(20);
 	const cursor = first.headers.get("X-Next-Cursor");
 	expect(cursor).toBeTruthy();
-	const last = await call("GET", path + "?cursor=" + cursor, { cookie: admin });
+	const last = await call("GET", `${path}?cursor=${cursor}`, { cookie: admin });
 	expect(last.body.length).toBe(3);
 	expect(last.headers.has("X-Next-Cursor")).toBe(false);
 	expect(new Set([...first.body, ...last.body].map((row: { username: string }) => row.username)).size).toBe(23);
@@ -223,7 +225,7 @@ test("delayed cleanup cannot unindex a same-account reclaim, and stale cards can
 		[admin, "DELETE", "api/admin/claims/lantern"],
 		[owner, "PUT", "lantern/api/config"],
 	]) {
-		const req = new Request("https://my.agentface.app/" + path, {
+		const req = new Request(`https://my.agentface.app/${path}`, {
 			method, headers: { Cookie: cookie, Origin: "https://agentface.app", "X-Claim-ID": first.claimId },
 			body: method === "PUT" ? JSON.stringify({ face: "classic" }) : undefined,
 		});

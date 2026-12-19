@@ -32,7 +32,7 @@ async function speakSecret(cloud: Awaited<ReturnType<typeof claimed>>) {
 	await cloud.call("POST", "/alice/api/state", { key, body: { state: "working", detail: "Calling: read_file ~/diary.txt" } });
 	await cloud.call("POST", "/alice/api/speak", { key, body: { text: "Your PIN is 4321", emotion: "happy" } });
 	await worker.fetch(new Request("https://oface.io/alice/api/audio", {
-		method: "POST", headers: { "Content-Type": "audio/wav", Authorization: "Bearer " + key }, body: clip(),
+		method: "POST", headers: { "Content-Type": "audio/wav", Authorization: `Bearer ${key}` }, body: clip(),
 	}), cloud.env as never);
 	await cloud.call("POST", "/alice/api/audio", { key, body: { data: base64(clip()) } });
 }
@@ -81,7 +81,7 @@ test("the owner can share captions and voice, and take them back at once", async
 });
 
 test("a removed Gallery pack cannot block revocation or turn a sharing edit into a face swap", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	const seen = cloud.watch("alice");
 	cloud.kv.set("gallery:paper", JSON.stringify({ id: "paper", pack: PACK }));
 	expect((await share(cloud, { pack: "gallery:paper", captions: true, voice: true })).status).toBe(200);
@@ -122,14 +122,14 @@ test("the choice survives the room sleeping", async () => {
 });
 
 test("a late private recording cannot animate the next line after a room sleep", async () => {
-	const cloud = claimed();
-	const speak = async () => (await cloud.call("POST", "/alice/api/speak", { key: "k", body: {} })).body.seq;
+	const cloud = await claimed();
+	const speak = async () => (await cloud.call("POST", "/alice/api/speak", { key: cloud.key, body: {} })).body.seq;
 	const first = await speak();
 	const second = await speak();
 	await cloud.sleep("alice");
 	const seen = cloud.watch("alice");
 	for (const seq of [first, second]) {
-		await cloud.call("POST", "/alice/api/audio", { key: "k", body: { seq, data: base64(clip()) } });
+		await cloud.call("POST", "/alice/api/audio", { key: cloud.key, body: { seq, data: base64(clip()) } });
 	}
 	expect(seen.map(m => [m.type, m.seq])).toEqual([["audio-level", second]]);
 });

@@ -147,7 +147,7 @@ test("account lists cover every page", async () => {
 	const cookie = signInAdmin(cloud);
 	let cursor: string | null = null;
 	do {
-		const page = await cloud.call("GET", "/api/admin/claims" + (cursor ? "?cursor=" + cursor : ""), { cookie });
+		const page = await cloud.call("GET", `/api/admin/claims${cursor ? `?cursor=${cursor}` : ""}`, { cookie });
 		expect(page.body.length).toBeLessThanOrEqual(2);
 		seen.push(...page.body.map((r: { username: string }) => r.username));
 		cursor = page.headers.get("X-Next-Cursor");
