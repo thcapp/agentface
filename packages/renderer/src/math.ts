@@ -4,7 +4,9 @@
  * adjusted for the elapsed `dt` in seconds.
  */
 export function dlerp(current: number, target: number, speed: number, dt: number): number {
-	if (dt <= 0 || speed <= 0) return current;
+	// NaN would otherwise stick forever: every later frame inherits it. Heal toward the target.
+	if (!Number.isFinite(current)) return Number.isFinite(target) ? target : 0;
+	if (!Number.isFinite(target) || !(dt > 0) || !(speed > 0)) return current;
 	// Personality and transition multipliers can push a valid authored speed above 1.
 	const blend = 1 - Math.pow(1 - Math.min(speed, 1), dt * 60);
 	return current + (target - current) * blend;

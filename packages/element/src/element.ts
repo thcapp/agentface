@@ -539,15 +539,23 @@ export class OpenFaceElement extends HTMLElement {
 
 	// --- postMessage support ---
 
+	/**
+	 * Any page that can reach this window can post to it, including ads and other
+	 * frames. So messages are ignored unless the page lists the sender's origin in
+	 * `message-origin` (space-separated, exact origins).
+	 */
 	private onMessage = (e: MessageEvent): void => {
+		const trusted = (this.getAttribute("message-origin") ?? "").split(/\s+/).filter(Boolean);
+		if (!trusted.includes(e.origin)) return;
 		try {
 			const data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
 			if (!data || data.type !== "face-state") return;
 			this.renderer?.setState(data as StateUpdate);
 			if (data.state || data.emotion) this.updateAriaLabel();
 			if ("text" in data) {
-				this.showText(data.text, data.textDuration);
-				if (data.text) this.ttsSpeak(data.text);
+				const text = typeof data.text === "string" ? data.text : null;
+				this.showText(text, data.textDuration);
+				if (text) this.ttsSpeak(text);
 			}
 		} catch { /* ignore */ }
 	};
@@ -586,8 +594,9 @@ export class OpenFaceElement extends HTMLElement {
 					this.renderer?.setState(data as StateUpdate);
 					if (data.state || data.emotion) this.updateAriaLabel();
 					if ("text" in data) {
-						this.showText(data.text, data.textDuration);
-						if (data.text) this.ttsSpeak(data.text);
+						const text = typeof data.text === "string" ? data.text : null;
+						this.showText(text, data.textDuration);
+						if (text) this.ttsSpeak(text);
 					}
 					this.dispatchEvent(new CustomEvent("face-state-data", {
 						bubbles: true,
@@ -1082,7 +1091,8 @@ export class OpenFaceElement extends HTMLElement {
 		this.textOverlay.textContent = text;
 		this.textOverlay.classList.add("visible");
 
-		const ms = duration && duration > 0 ? duration : 4000;
+		// setTimeout treats Infinity and huge values as 0, which would hide the text at once.
+		const ms = typeof duration === "number" && duration > 0 && duration <= 60_000 ? duration : 4000;
 		this.textHideTimer = setTimeout(() => {
 			this.textOverlay?.classList.remove("visible");
 			this.textHideTimer = null;

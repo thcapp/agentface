@@ -54,6 +54,9 @@ A page file with the same name no longer overrides a working module pack. Give a
 | `tts-rate` | TTS speech rate (0.1-10, default 1) |
 | `tts-pitch` | TTS pitch (0-2, default 1) |
 | `debug-overlay` | Enable renderer debug guides (eye bounds/reference lines) |
+| `message-origin` | Origins allowed to drive the face with `window.postMessage`, space-separated and exact, e.g. `https://studio.example`. Without it, window messages are ignored |
+
+Numbers that are not finite (`NaN`, `Infinity`, `"loud"`) are ignored field by field, from attributes, setters, sockets and messages alike. The rest of the update still applies, and the next valid value works.
 
 ## Events
 
@@ -123,6 +126,20 @@ When `audio-enabled` is set, the element handles audio natively:
 
 When the face's owner keeps the voice private, the relay sends `type:"audio-level"` instead: one loudness value (0-1) every `frameMs`. The element moves the mouth from it in time, plays no sound, and ends the line with `face-audio-ended` as it does for recorded audio. This works whether or not `audio-enabled` is set.
 
+## Window messages
+
+A page that embeds the face in a frame can drive it with `postMessage`, but only from an origin the face lists:
+
+```html
+<open-face message-origin="https://studio.example"></open-face>
+```
+
+```js
+frame.contentWindow.postMessage({ type: "face-state", state: "thinking", emotion: "happy" }, "https://viewer.example");
+```
+
+Messages from any other origin, including ads and other frames on the page, are ignored.
+
 ## Built-in TTS
 
 When the `tts` attribute is set, the element speaks text aloud using the browser's SpeechSynthesis API — no external TTS server needed:
@@ -131,7 +148,7 @@ When the `tts` attribute is set, the element speaks text aloud using the browser
 <open-face server="ws://localhost:9999/ws/viewer" tts></open-face>
 ```
 
-- Text received via WebSocket or postMessage is spoken automatically
+- Text received via WebSocket, or via `postMessage` from an origin listed in `message-origin`, is spoken automatically
 - Face transitions to `speaking` with simulated amplitude from word boundaries
 - Returns to `idle` when speech ends
 - **External audio takes priority** — if WAV chunks are flowing via the audio pipeline, TTS stays silent

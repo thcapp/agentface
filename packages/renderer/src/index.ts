@@ -88,6 +88,7 @@ function clamp(val: number, min: number, max: number): number {
 	return Math.max(min, Math.min(max, val));
 }
 
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const ACCESSORY_PHYSICS_STEP_SEC = 1 / 120;
 const ACCESSORY_PHYSICS_MAX_SUBSTEPS = 8;
 const ACCESSORY_PHYSICS_RESET_DT_SEC = 0.25;
@@ -273,25 +274,34 @@ export class FaceRenderer {
 		}
 		if (update.emotion && EMOTIONS.includes(update.emotion)) this.target.emotion = update.emotion;
 		if (update.emotionSecondary && EMOTIONS.includes(update.emotionSecondary)) this.target.emotionSecondary = update.emotionSecondary;
-		if (update.emotionBlend !== undefined) this.target.emotionBlend = clamp(update.emotionBlend, 0, 1);
-		if (update.intensity !== undefined) this.target.intensity = clamp(update.intensity, 0, 1);
-		if (update.amplitude !== undefined) this.target.amplitude = clamp(update.amplitude, 0, 1);
-		if (update.lookAt) {
-			this.target.lookX = clamp(update.lookAt.x, -1, 1);
-			this.target.lookY = clamp(update.lookAt.y, -1, 1);
-			this.interpCtx.lastLookAtElapsed = 0;
+		// Updates come from sockets, attributes and scripts. A field that is not a real
+		// number is skipped on its own; the rest of the update still applies.
+		const unit = (value: unknown, min = 0) => typeof value === "number" && Number.isFinite(value) ? clamp(value, min, 1) : undefined;
+		const t = this.target;
+		t.emotionBlend = unit(update.emotionBlend) ?? t.emotionBlend;
+		t.intensity = unit(update.intensity) ?? t.intensity;
+		t.amplitude = unit(update.amplitude) ?? t.amplitude;
+		if (typeof update.lookAt === "object" && update.lookAt !== null) {
+			const x = unit(update.lookAt.x, -1);
+			const y = unit(update.lookAt.y, -1);
+			if (x !== undefined) t.lookX = x;
+			if (y !== undefined) t.lookY = y;
+			if (x !== undefined || y !== undefined) this.interpCtx.lastLookAtElapsed = 0;
 		}
-		if (update.color !== undefined) this.target.color = update.color;
-		if (update.winkLeft !== undefined) this.target.winkLeft = clamp(update.winkLeft, 0, 1);
-		if (update.winkRight !== undefined) this.target.winkRight = clamp(update.winkRight, 0, 1);
-		if (update.progress !== undefined) this.target.progress = update.progress === null ? null : clamp(update.progress, 0, 1);
+		if (update.color === null || (typeof update.color === "string" && HEX_COLOR.test(update.color))) t.color = update.color;
+		t.winkLeft = unit(update.winkLeft) ?? t.winkLeft;
+		t.winkRight = unit(update.winkRight) ?? t.winkRight;
+		if (update.progress === null) t.progress = null;
+		else if (unit(update.progress) !== undefined) t.progress = unit(update.progress)!;
 	}
 
 	private resetExpression(): void {
 		// Preserve the live input envelope, blink and breathing phases while a
 		// draft is edited. No pack-specific expression or lip shape crosses over.
-		const { amplitude, mouthOpen, lidTop, breathe, pulse } = this.current;
-		this.current = { ...createCurrentState(), amplitude, mouthOpen, lidTop, breathe, pulse };
+		const fresh = createCurrentState();
+		const keep = (key: "amplitude" | "mouthOpen" | "lidTop" | "breathe" | "pulse") =>
+			Number.isFinite(this.current[key]) ? this.current[key] : fresh[key];
+		this.current = { ...fresh, amplitude: keep("amplitude"), mouthOpen: keep("mouthOpen"), lidTop: keep("lidTop"), breathe: keep("breathe"), pulse: keep("pulse") };
 	}
 
 	/** Load a face definition (from parsed .face.json). */
