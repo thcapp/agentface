@@ -52,6 +52,8 @@ interface Env {
 	ADMIN_GITHUB_IDS?: string;
 	/** Origins that may no longer act for signed-in visitors; see addresses.ts. Unset keeps today's list. */
 	RETIRED_ORIGINS?: string;
+	/** Comma-separated public display slugs temporarily closed to new claims only. */
+	HELD_FACE_NAMES?: string;
 }
 
 /**

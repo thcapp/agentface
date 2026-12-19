@@ -64,13 +64,18 @@ export type UsernameValidation =
 	| { ok: true; username: string }
 	| { ok: false; status: 400 | 409; error: string; reason: UsernameCheckReason };
 
+function nameOnHold(username: string, holds?: string): boolean {
+	// Compare with the validated slug verbatim: never turn a malformed entry into a hold on a different name.
+	return holds?.split(",").some((name) => name.trim().toLowerCase() === username) ?? false;
+}
+
 /** A name a new claim may take. */
-export function validateClaimUsername(raw: string | undefined | null): UsernameValidation {
+export function validateClaimUsername(raw: string | undefined | null, holds?: string): UsernameValidation {
 	if (typeof raw !== "string" || !/^[a-z0-9-]{2,32}$/i.test(raw)) {
 		return { ok: false, status: 400, error: "Use 2-32 letters, numbers or hyphens", reason: "invalid" };
 	}
 	const valid = validateFaceAddress(raw);
-	if (valid.ok && NOT_FOR_NEW_CLAIMS.has(valid.username)) {
+	if (valid.ok && (NOT_FOR_NEW_CLAIMS.has(valid.username) || nameOnHold(valid.username, holds))) {
 		return { ok: false, status: 409, error: "Username is reserved", reason: "reserved" };
 	}
 	return valid;

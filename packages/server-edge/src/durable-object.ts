@@ -20,6 +20,7 @@ import { galleryHandler, type GalleryRequest } from "./gallery-index.js";
 import { LiveState } from "./live-state.js";
 
 export interface FaceRoomEnv {
+	HELD_FACE_NAMES?: string;
 	FACE_ROOM?: DurableObjectNamespace;
 	OPENCLAW_GATEWAY_URL?: string;
 	OPENCLAW_GATEWAY_TOKEN?: string;

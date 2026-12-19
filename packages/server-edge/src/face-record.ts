@@ -9,6 +9,7 @@
 import { savedAppearance } from "./appearance.js";
 import { parsePackRef, serializePackRef } from "@agentface/renderer/pack-resolver";
 import type { Owner } from "./auth-session.js";
+import { validateClaimUsername } from "./username-policy.js";
 
 export interface ClaimRecord {
 	username: string;
@@ -22,6 +23,7 @@ export interface ClaimRecord {
 }
 
 interface RecordEnv {
+	HELD_FACE_NAMES?: string;
 	FACE_REGISTRY?: KVNamespace;
 	/** One key that works for every face, for a private server. */
 	FACE_API_KEY?: string;
@@ -52,11 +54,13 @@ async function saveRecord(ctx: DurableObjectState, env: RecordEnv, record: Claim
 
 export async function claimHandler(ctx: DurableObjectState, env: RecordEnv, request: Request): Promise<Response> {
 	const body = await request.json().catch(() => null) as { username?: string; face?: string; owner?: Owner; claimId?: string; omitKey?: boolean } | null;
-	if (!body?.username) return reply({ error: "Invalid request" }, 400);
+	if (!body) return reply({ error: "Invalid request" }, 400);
+	const valid = validateClaimUsername(body.username, env.HELD_FACE_NAMES);
+	if (!valid.ok) return reply({ error: valid.error }, valid.status);
 	try {
 		if (await loadRecord(ctx)) return reply({ error: "Username is taken" }, 409);
 		const record: ClaimRecord = {
-			username: body.username,
+			username: valid.username,
 			claimId: body.claimId ?? crypto.randomUUID(),
 			face: body.face || "default",
 			apiKey: newApiKey(),

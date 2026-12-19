@@ -7,6 +7,7 @@ import { validateClaimUsername, validateFaceAddress } from "./username-policy.js
 import { renderUnclaimedHtml, renderViewerHtml } from "./viewer-pages.js";
 
 export interface FaceRoutesEnv {
+	HELD_FACE_NAMES?: string;
 	FACE_REGISTRY?: KVNamespace;
 	FACE_ROOM?: DurableObjectNamespace;
 	FACE_API_KEY: string;
@@ -40,7 +41,7 @@ export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors
 	const record: FaceAppearanceRecord | null = found ?? null;
 
 	if (found === null) {
-		const claim = validateClaimUsername(username);
+		const claim = validateClaimUsername(username, env.HELD_FACE_NAMES);
 		if (!claim.ok || claim.username !== username) {
 			return new Response("This address is not available.", { status: 404, headers: cors });
 		}
@@ -144,7 +145,7 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 		return Response.json({ error: "Invalid appearance reference" }, { status: 400, headers: cors });
 	}
 
-	const usernameValidation = validateClaimUsername(body?.username);
+	const usernameValidation = validateClaimUsername(body?.username, env.HELD_FACE_NAMES);
 	if (!usernameValidation.ok) {
 		return Response.json({ error: usernameValidation.error }, { status: usernameValidation.status, headers: cors });
 	}
@@ -182,7 +183,7 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 /** Check username availability */
 export async function handleCheck(username: string, env: FaceRoutesEnv, cors: Record<string, string>): Promise<Response> {
 	const headers = { ...cors, "Cache-Control": "no-store" };
-	const usernameValidation = validateClaimUsername(username);
+	const usernameValidation = validateClaimUsername(username, env.HELD_FACE_NAMES);
 	if (!usernameValidation.ok) {
 		return Response.json({ available: false, reason: usernameValidation.reason }, { headers });
 	}
