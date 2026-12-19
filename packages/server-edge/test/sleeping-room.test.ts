@@ -1,7 +1,7 @@
 // A room that sleeps costs nothing, so it must be able to sleep at any time
 // and wake up as the same face. Time is moved by hand.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { fakeRoom } from "./fake-cloudflare.js";
+import { fakeCloudflare, fakeRoom, PACK } from "./fake-cloudflare.js";
 
 const START = new Date("2026-12-17T12:00:00Z").getTime();
 let timers: typeof setTimeout;
@@ -27,6 +27,26 @@ function open() {
 	const call = async (path: string, body?: unknown) => (await fake.fetch(new Request(`https://face.test${path}`, body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) }))).json() as Promise<any>;
 	return { fake, sent, agent, agents, push: (body: unknown) => call("/api/state", body), call, state: async () => (await call("/api/state")).state };
 }
+
+test("a screen missing the return alarm drops its expired hold even if the Gallery look disappeared", async () => {
+	const cloud = fakeCloudflare({ "gallery:paper": { id: "paper", pack: PACK } });
+	const { apiKey: key } = cloud.seedFace({ username: "alice", config: { pack: "gallery:paper" } });
+	const { socket } = await cloud.connectViewer("alice");
+	const body = { type: "appearance", pack: "owl", holdSeconds: 10 };
+	expect((await cloud.call("POST", "/alice/api/state", { key, body })).status).toBe(200);
+	expect(socket?.sent.at(-1)).toEqual(body);
+	socket?.close();
+	cloud.kv.delete("gallery:paper");
+	const watching = cloud.watch("alice");
+	await cloud.sleep("alice");
+	at(11_000);
+	expect(await cloud.room("alice").room.ring()).toBe(true);
+	const fallback = { type: "appearance", pack: "default" };
+	expect(watching).toContainEqual(fallback);
+	const rejoined = await cloud.connectViewer("alice");
+	expect(rejoined.status).toBe(101);
+	expect(rejoined.socket?.sent).toContainEqual(fallback);
+});
 
 test("a room wakes up as the face it was", async () => {
 	const { fake, push, call } = open();

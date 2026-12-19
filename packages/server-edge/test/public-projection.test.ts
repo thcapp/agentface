@@ -42,6 +42,38 @@ test("a name with a new owner shows the new face, not the old one KV remembers",
 	expect(config.body).toEqual({ username: "alice", face: "kawaii", config: {} });
 });
 
+test("availability follows a claim and release even while another edge sees the opposite", async () => {
+	const cloud = fakeCloudflare();
+	const available = async () => (await cloud.call("GET", "/api/check/alice", { host: "my.agentface.app" })).body.available;
+	await claim(cloud, "old-owner", "robot");
+	cloud.control.staleMisses.add("face:alice");
+	const afterClaim = await available();
+	cloud.control.staleMisses.clear();
+	expect((await release(cloud, "old-owner")).status).toBe(200);
+	cloud.control.staleReads.set("face:alice", STALE);
+	expect([afterClaim, await available()]).toEqual([false, true]);
+});
+
+test("release interrupts queued speech before a watching screen changes owners", async () => {
+	const cloud = fakeCloudflare();
+	const { apiKey: key } = await claim(cloud, "old-owner", "robot");
+	const config = { captions: true, voice: true };
+	expect((await cloud.call("PUT", "/alice/api/config", { cookie: cloud.signIn("old-owner"), body: { config } })).status).toBe(200);
+	const seen = cloud.watch("alice");
+	const line = await cloud.call("POST", "/alice/api/speak", { key, body: { text: "Old line", expectAudio: false } });
+	expect(seen.at(-1).text).toBe("Old line");
+	seen.length = 0;
+	await cloud.sleep("alice");
+	expect((await release(cloud, "old-owner")).status).toBe(200);
+	await claim(cloud, "new-owner", "kawaii");
+	// Idle alone doesn't cancel browser TTS waiting for a tap or an active WAV.
+	const nextLook = seen.findIndex(m => m.type === "appearance" && m.pack === "kawaii");
+	expect(nextLook).toBeGreaterThan(0);
+	const beforeHandoff = seen.slice(0, nextLook);
+	expect(beforeHandoff).toContainEqual(expect.objectContaining({ type: "audio-seq", expectAudio: false }));
+	expect(beforeHandoff.find(m => m.type === "audio-seq").seq).toBeGreaterThan(line.body.seq);
+});
+
 test("no key, owner or claim number reaches a viewer", async () => {
 	const cloud = fakeCloudflare();
 	const face = cloud.seedFace({ username: "alice", face: "robot", githubUser: "alice-gh", githubId: 7, config: { captions: true, outfit: "snow", notes: "private to the owner" } });

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { BUILTIN_FACES } from "../src/builtin-faces.js";
 
 // element.ts declares `class OpenFaceElement extends HTMLElement`, so the base class
 // must exist before the module is evaluated. Nothing else in it runs at import time
@@ -666,6 +667,31 @@ test("a line with both mouth frames and muted WAVs waits for both to drain", asy
 	await p.decode(1);
 	p.finish();
 	expect(p.events).toEqual([1]);
+});
+
+test("a local hold restores a directly loaded drawing over an earlier face attribute", () => {
+	const drawing = (name: string) => ({ ...BUILTIN_FACES.default, meta: { name } });
+	const attrs = new Map<string, string>();
+	const rendered: string[] = [];
+	const el = Object.assign(Object.create(P), {
+		faceLoadRequestId: 0,
+		faceDefCache: new Map([["robot", drawing("Robot")], ["owl", drawing("Owl")]]),
+		renderer: { loadFace: (def: ReturnType<typeof drawing>) => rendered.push(def.meta.name) },
+		getAttribute: (k: string) => attrs.get(k) ?? null,
+		setAttribute(k: string, v: string) {
+			const old = attrs.get(k);
+			attrs.set(k, v);
+			el.attributeChangedCallback(k, old, v);
+		},
+		removeAttribute: (k: string) => attrs.delete(k),
+	});
+	el.setAttribute("face", "robot");
+	el.loadFaceDefinition(drawing("My drawing"));
+	expect(rendered.at(-1)).toBe("My drawing");
+	el.applyAppearance({ pack: "owl", holdSeconds: 10 });
+	expect(rendered.at(-1)).toBe("Owl");
+	el.applyAppearance({ pack: null });
+	expect(rendered.at(-1)).toBe("My drawing");
 });
 
 test("appearance applies the selected face, ignoring unsafe references", () => {
