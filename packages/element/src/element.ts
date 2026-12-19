@@ -39,6 +39,8 @@ function createShadowContent(): DocumentFragment {
 
 /** Ten minutes of a loudness track, the longest clip a relay accepts. */
 const MAX_LEVELS = 12_000;
+const AUDIO_UNLOCK_MS = 1500;
+type WavSlot = { buffer?: AudioBuffer; silent?: boolean };
 
 // ResizeObserver watches CSS boxes, not the display they are on. Share one
 // resolution query across faces and re-arm it for each new (even fractional) DPR.
@@ -138,10 +140,11 @@ export class OpenFaceElement extends HTMLElement {
 	private detachLevels: (() => void) | null = null;
 	private audioEnabled = false;
 	private audioCtx: AudioContext | null = null;
+	private cancelAudioUnlock: (() => void) | null = null;
 	private gainNode: GainNode | null = null;
 	private analyserNode: AnalyserNode | null = null;
 	// Reserve a slot on arrival: a later decode may be ready before the first one.
-	private audioQueue: { buffer?: AudioBuffer }[] = [];
+	private audioQueue: WavSlot[] = [];
 	private audioSource: AudioBufferSourceNode | null = null;
 	private get audioPlaying(): boolean { return this.audioSource !== null; }
 	private audioSeq = 0;
@@ -326,9 +329,11 @@ export class OpenFaceElement extends HTMLElement {
 				break;
 			case "audio-enabled":
 				this.audioEnabled = newVal !== null && newVal !== "false";
+				if (!this.audioEnabled) this.cancelAudioUnlock?.();
 				break;
 			case "volume":
 				this.volumeValue = Math.max(0, Math.min(1, parseFloat(newVal || "0.8")));
+				if (!this.volumeValue) this.cancelAudioUnlock?.();
 				if (this.gainNode) this.gainNode.gain.value = this.volumeValue;
 				break;
 			case "debug-overlay":
@@ -779,6 +784,7 @@ export class OpenFaceElement extends HTMLElement {
 
 	/** Interrupt, don't complete, a superseded line. Old decodes check this sequence. */
 	private resetSpeech(seq: number): void {
+		this.cancelAudioUnlock?.();
 		this.audioSeq = seq;
 		const moving = this.audioSource || this.levelTrack.length || this.ttsSpeaking;
 		this.stopTts();
@@ -817,18 +823,68 @@ export class OpenFaceElement extends HTMLElement {
 		this.gainNode.connect(this.audioCtx.destination);
 	}
 
+	// Autoplay can leave resume() pending indefinitely. Give the whole blocked queue
+	// one short window, not a new deadline for every chunk or gesture.
+	private waitForAudioUnlock(ctx: AudioContext): void {
+		if (this.cancelAudioUnlock) return;
+		const deadline = performance.now() + AUDIO_UNLOCK_MS;
+		const controller = new AbortController();
+		const { signal } = controller;
+		const clear = () => {
+			controller.abort();
+			clearTimeout(timer);
+			this.cancelAudioUnlock = null;
+		};
+		const cancel = () => {
+			clear();
+			if (!this.audioQueue.length) return; // Failed decodes still drain normally.
+			this.audioQueue = [];
+			if (!this.levelTrack.length && !this.audioPlaying) {
+				this.audioLineReceived = false;
+				this.audioStreamEnded = false;
+				this.audioReleaseAuthority();
+			}
+		};
+		const resume = () => {
+			// Policy may reject an attempt. Keep listening only until the original deadline.
+			void ctx.resume().catch(() => {});
+		};
+		const activate = (event: Event) => {
+			if (!event.isTrusted || event.defaultPrevented || this.ownerDocument.hidden) return;
+			if (event instanceof KeyboardEvent && (event.repeat || !["Enter", " "].includes(event.key))) return;
+			if (performance.now() >= deadline) return cancel();
+			resume();
+		};
+		const timer = setTimeout(cancel, AUDIO_UNLOCK_MS);
+		this.cancelAudioUnlock = cancel;
+		this.addEventListener("click", activate, { signal });
+		this.addEventListener("keydown", activate, { signal });
+		this.ownerDocument.addEventListener("visibilitychange", () => {
+			if (this.ownerDocument.hidden) cancel();
+		}, { signal });
+		ctx.addEventListener("statechange", () => {
+			if (performance.now() >= deadline || ctx.state === "closed") return cancel();
+			if (ctx.state !== "running") return;
+			clear();
+			if (!this.audioPlaying) this.playNextChunk();
+		}, { signal });
+		resume();
+	}
+
 	private async handleAudioChunk(base64: string): Promise<void> {
 		const socket = this.ws;
 		const queue = this.audioQueue;
 		if (queue.length >= this.maxAudioQueue) return;
-		const slot: { buffer?: AudioBuffer } = {};
+		const slot: WavSlot = {};
 		queue.push(slot);
 		this.audioLineReceived = true;
 		try {
 			this.ensureAudioCtx();
 			const ctx = this.audioCtx!;
-			if (ctx.state === "suspended") await ctx.resume();
-			if (queue !== this.audioQueue) return;
+			if (ctx.state === "suspended" || ctx.state === "interrupted") {
+				if (this.volumeValue > 0) this.waitForAudioUnlock(ctx);
+				else slot.silent = true;
+			}
 
 			const binary = atob(base64);
 			const bytes = new Uint8Array(binary.length);
@@ -841,10 +897,18 @@ export class OpenFaceElement extends HTMLElement {
 		// Interrupting a line replaces its whole queue, even if a socket reuses a sequence.
 		if (queue !== this.audioQueue) return;
 		if (!slot.buffer || socket !== this.ws) queue.splice(queue.indexOf(slot), 1);
+		if (!queue.length) this.cancelAudioUnlock?.();
 		if (!this.audioPlaying) this.playNextChunk();
 	}
 
 	private playNextChunk(): void {
+		if (this.cancelAudioUnlock) return;
+		// A source scheduled on a blocked context could sound much later on unmute.
+		// Consume muted clips in arrival order using the silent viewer's clock instead.
+		while (this.audioQueue[0]?.silent && this.audioQueue[0].buffer) {
+			this.queueSilentWav(this.audioQueue[0].buffer);
+			this.audioQueue.shift();
+		}
 		const buffer = this.audioQueue[0]?.buffer;
 		if (!buffer) {
 			if (!this.levelTrack.length) this.renderer?.setState({ amplitude: 0 });
@@ -866,6 +930,21 @@ export class OpenFaceElement extends HTMLElement {
 		source.start();
 
 		if (!this.audioRafId) this.startAmplitudeLoop();
+	}
+
+	private queueSilentWav(buffer: AudioBuffer): void {
+		const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+		const frame = Math.max(1, Math.round(buffer.sampleRate / 20));
+		const levels: number[] = [];
+		for (let i = 0; i < buffer.length && levels.length < MAX_LEVELS; i += frame) {
+			const end = Math.min(i + frame, buffer.length);
+			let sum = 0;
+			for (const channel of channels) {
+				for (const sample of channel.subarray(i, end)) sum += sample * sample;
+			}
+			levels.push(Math.sqrt(sum / ((end - i) * channels.length)) * 3);
+		}
+		this.queueLevels(levels, 50);
 	}
 
 	private startAmplitudeLoop(): void {
@@ -959,7 +1038,10 @@ export class OpenFaceElement extends HTMLElement {
 	 * Route an audio protocol message through the playback lifecycle.
 	 * Split out of the socket handler so the lifecycle is directly testable.
 	 */
-	private handleAudioMessage(data: { type?: string; seq?: number; data?: string; expectAudio?: boolean; levels?: unknown; frameMs?: unknown }): void {
+	private handleAudioMessage(data: { type?: string; state?: string; seq?: number; data?: string; expectAudio?: boolean; levels?: unknown; frameMs?: unknown }): void {
+		if (data.type === "state" && data.state && data.state !== "speaking" && STATES.includes(data.state as FaceState)) {
+			this.cancelAudioUnlock?.();
+		}
 		if (data.type === "audio-seq") {
 			if (typeof data.seq === "number" && data.seq > this.audioSeq) {
 				// Older senders without expectAudio could send unsequenced text first.

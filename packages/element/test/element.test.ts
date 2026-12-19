@@ -480,6 +480,85 @@ function playback() {
 	};
 }
 
+function blockedPlayback() {
+	const p = playback();
+	const gestures = new EventTarget();
+	const ctx = Object.assign(new EventTarget(), p.el.audioCtx, {
+		state: "suspended", requests: 0,
+		resume() {
+			this.requests++;
+			return Promise.reject(new Error("activation required"));
+		},
+	});
+	Object.assign(p.el, {
+		volumeValue: 1, audioCtx: ctx, ownerDocument: new EventTarget(),
+		addEventListener: gestures.addEventListener.bind(gestures),
+	});
+	return { ...p, ctx, allow() {
+		ctx.state = "running";
+		ctx.dispatchEvent(new Event("statechange"));
+	} };
+}
+
+test("a blocked line shares one activation wait and keeps decode order", async () => {
+	const p = blockedPlayback();
+	p.ctx.state = "interrupted";
+	p.line(1);
+	p.chunk(1, 1);
+	p.chunk(2, 1);
+	p.done(1);
+	await p.decode(2);
+	await p.decode(1);
+	expect(p.ctx.requests).toBe(1);
+	expect(p.played).toEqual([]);
+	p.allow();
+	p.finish();
+	p.finish();
+	expect(p.played).toEqual([1, 2]);
+	expect(p.events).toEqual([1]);
+	expect(p.el.cancelAudioUnlock).toBeNull();
+});
+
+test("hiding a blocked viewer drops late decodes and releases local lip sync even without done", async () => {
+	const p = blockedPlayback();
+	p.line(1);
+	p.chunk(1, 1);
+	p.el.ownerDocument.hidden = true;
+	p.el.ownerDocument.dispatchEvent(new Event("visibilitychange"));
+	expect(p.el.cancelAudioUnlock).toBeNull();
+	expect(p.el.audioAuthoritative).toBe(false);
+	expect(p.el.audioQueue).toEqual([]);
+	p.allow();
+	await p.decode(1);
+	p.done(1);
+	expect(p.played).toEqual([]);
+	expect(p.events).toEqual([]);
+});
+
+test("a failed decode releases activation without losing the normal drain notification", async () => {
+	const p = blockedPlayback();
+	p.line(1);
+	p.chunk(1, 1);
+	p.done(1);
+	await p.decode(1, true);
+	expect(p.el.cancelAudioUnlock).toBeNull();
+	p.allow();
+	p.done(1);
+	expect(p.events).toEqual([1]);
+	expect(p.played).toEqual([]);
+});
+
+test("silent WAV levels include the right channel and a partial final frame", () => {
+	const p = playback();
+	const channels = [new Float32Array(600), new Float32Array(600).fill(0.5, 400)];
+	p.el.queueSilentWav({
+		length: 600, sampleRate: 8000, numberOfChannels: channels.length,
+		getChannelData: (i: number) => channels[i],
+	});
+	expect(p.el.levelTrack).toEqual([0, 1]);
+	expect(p.played).toEqual([]);
+});
+
 test("parallel WAV decodes play in arrival order and finish once after the last source", async () => {
 	const p = playback();
 	p.line(1);
