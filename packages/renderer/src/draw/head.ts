@@ -1,4 +1,4 @@
-import { drawArt } from "../character-art.js";
+import { drawArt } from "./character-art.js";
 import type { CurrentState, FaceGeometry } from "../types.js";
 import { pathRoundedRect } from "./shared.js";
 

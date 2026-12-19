@@ -1,6 +1,7 @@
 .git
 **/node_modules
 **/dist
+.typecheck
 **/.env
 **/.env.*
 packages/server/public/open-face.js

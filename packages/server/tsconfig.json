@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "outDir": "dist",
+    "outDir": "../../.typecheck/server/types",
     "rootDir": "src",
     "composite": true,
     "types": ["bun-types"]

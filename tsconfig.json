@@ -10,16 +10,18 @@
     "resolveJsonModule": true,
     "declaration": true,
     "declarationMap": true,
-    "sourceMap": true,
-    "outDir": "dist",
-    "rootDir": "src",
-    "lib": ["ESNext", "DOM"]
+    "emitDeclarationOnly": true,
+    "types": [],
+    "lib": ["ESNext"]
   },
+  "files": [],
   "references": [
     { "path": "packages/renderer" },
     { "path": "packages/element" },
     { "path": "packages/server" },
     { "path": "packages/client" },
+    { "path": "packages/filter" },
+    { "path": "packages/plugin" },
     { "path": "packages/mcp" },
     { "path": "packages/server-edge" }
   ]

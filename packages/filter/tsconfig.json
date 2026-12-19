@@ -1,10 +1,10 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "outDir": "dist",
+    "outDir": "../../.typecheck/filter/types",
     "rootDir": "src",
     "composite": true,
-    "lib": ["ESNext"]
+    "lib": ["ESNext", "WebWorker"]
   },
   "include": ["src/"]
 }
