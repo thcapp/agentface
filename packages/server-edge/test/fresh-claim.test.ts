@@ -1,0 +1,57 @@
+// KV is eventually consistent: for up to a minute after a claim, another edge can
+// still answer "no such face". The face's room is the record, so a miss asks it.
+import { expect, test } from "bun:test";
+import { fakeCloudflare } from "./fake-cloudflare.js";
+
+async function claimNow() {
+	const cloud = fakeCloudflare();
+	const cookie = cloud.signIn("alice-gh");
+	const res = await cloud.call("POST", "/api/claim", { cookie, body: { username: "alice", face: "robot" } });
+	expect(res.status).toBe(200);
+	// Another edge has not seen the new record yet.
+	cloud.control.staleMisses.add("face:alice");
+	cloud.meter.roomCalls.clear();
+	return cloud;
+}
+
+test("a face claimed a moment ago shows as itself, not as available", async () => {
+	const cloud = await claimNow();
+	const page = await cloud.call("GET", "/alice", { host: "live.agentface.app" });
+	expect(page.status).toBe(200);
+	expect(page.body).not.toContain("Available on Agentface");
+	expect(page.body).toContain('face="robot"');
+});
+
+test("its config can be read while KV catches up", async () => {
+	const cloud = await claimNow();
+	const res = await cloud.call("GET", "/alice/api/config");
+	expect(res.status).toBe(200);
+	expect(res.body).toMatchObject({ username: "alice", face: "robot" });
+	expect(JSON.stringify(res.body)).not.toContain("apiKey");
+});
+
+test("a name nobody claimed still offers the claim page, after asking its room once", async () => {
+	const cloud = fakeCloudflare();
+	const page = await cloud.call("GET", "/nobody-here", { host: "live.agentface.app" });
+	expect(page.body).toContain("Available on Agentface");
+	expect(cloud.meter.roomCalls.get("nobody-here")).toBe(1);
+	// Asking does not create anything in the room.
+	expect(cloud.room("nobody-here").room.counts.writes).toBe(0);
+	expect((await cloud.call("GET", "/nobody-here/api/config")).status).toBe(404);
+});
+
+test("a name that can never be claimed does not wake a room", async () => {
+	const cloud = fakeCloudflare();
+	for (const name of ["a--b", "-edge"]) {
+		const page = await cloud.call("GET", `/${name}`, { host: "live.agentface.app" });
+		expect(page.body).toContain("Available on Agentface");
+		expect(cloud.meter.roomCalls.get(name)).toBeUndefined();
+	}
+});
+
+test("a face KV already knows is served without asking its room", async () => {
+	const cloud = fakeCloudflare({ "face:alice": { username: "alice", apiKey: "k", face: "robot", config: {} } });
+	await cloud.call("GET", "/alice", { host: "live.agentface.app" });
+	await cloud.call("GET", "/alice/api/config");
+	expect(cloud.meter.roomCalls.get("alice")).toBeUndefined();
+});

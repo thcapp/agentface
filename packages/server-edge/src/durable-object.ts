@@ -36,6 +36,35 @@ export const UPDATES_PER_SECOND = 30;
 const AGENT_UPDATES = new Set(["/api/state", "/api/speak", "/api/audio", "/api/audio-done"]);
 const SLEEP_AFTER_MS = 5_000;
 
+/** Viewer sockets one face holds. The link is public, so seats are shared fairly. */
+export const MAX_VIEWERS = 50;
+/** Seats one address may hold: an IPv4 address, or an IPv6 /64. */
+export const MAX_VIEWERS_PER_CLIENT = 10;
+/** <agent-face> pings every 30 s. A socket with no ping answered for this long has dropped. */
+export const SILENT_AFTER_MS = 75_000;
+
+/** Kept on each viewer socket, so it survives the room sleeping. */
+interface Seat {
+	client: string | null;
+	since: number;
+}
+
+/**
+ * Visitors are counted by address. One IPv6 host can use a whole /64, so it counts
+ * as one. Without an address (a private server, a test) every socket stands alone.
+ */
+export function clientOf(ip: string | null): string | null {
+	if (!ip) return null;
+	if (!ip.includes(":")) return ip;
+	const mapped = ip.match(/:(\d+\.\d+\.\d+\.\d+)$/);
+	if (mapped) return mapped[1];
+	const [head, tail] = ip.toLowerCase().split("::");
+	const front = head ? head.split(":") : [];
+	const back = tail ? tail.split(":") : [];
+	const groups = tail === undefined ? front : [...front, ...Array(Math.max(0, 8 - front.length - back.length)).fill("0"), ...back];
+	return `${groups.slice(0, 4).map(g => (Number.parseInt(g, 16) || 0).toString(16)).join(":")}::/64`;
+}
+
 export class FaceRoom implements DurableObject {
 	private ctx: DurableObjectState;
 	private env: FaceRoomEnv;
@@ -56,8 +85,9 @@ export class FaceRoom implements DurableObject {
 		ctx.blockConcurrencyWhile(() => this.live.load());
 	}
 
+	/** Connected viewers. A socket can still be listed while it is closing. */
 	private getViewers(): WebSocket[] {
-		return this.ctx.getWebSockets("viewer");
+		return this.ctx.getWebSockets("viewer").filter((ws) => ws.readyState !== WebSocket.CLOSING && ws.readyState !== WebSocket.CLOSED);
 	}
 
 	/** Connected agents. A socket can still be listed while it is closing. */
@@ -90,8 +120,10 @@ export class FaceRoom implements DurableObject {
 		if (request.headers.get("upgrade") === "websocket") {
 			const role: WsTag = url.pathname === "/ws/agent" ? "agent" : "viewer";
 
-			if (role === "viewer" && this.getViewers().length >= 50) {
-				return new Response("Too many viewers", { status: 503 });
+			const visitor = clientOf(request.headers.get("CF-Connecting-IP"));
+			if (role === "viewer") {
+				const refused = this.makeRoom(visitor);
+				if (refused) return new Response(refused, { status: 503 });
 			}
 			if (role === "agent" && this.getAgents().length >= 5) {
 				return new Response("Too many agents", { status: 503 });
@@ -102,8 +134,9 @@ export class FaceRoom implements DurableObject {
 
 			// Hibernation: acceptWebSocket with tag
 			this.ctx.acceptWebSocket(server, [role]);
-			// Keep the room name for legacy claims still held only in KV.
+			// The socket keeps the name for temporary appearance messages across sleep.
 			if (role === "agent" && username) server.serializeAttachment(username);
+			if (role === "viewer") server.serializeAttachment({ client: visitor, since: Date.now() } satisfies Seat);
 
 			if (role === "viewer") {
 				server.send(JSON.stringify(viewerState(this.live.current, this.shared)));
@@ -273,6 +306,12 @@ export class FaceRoom implements DurableObject {
 	private async internal(path: string, request: Request): Promise<Response> {
 		if (path === "/internal/claim") return claimHandler(this.ctx, this.env, request);
 		if (path === "/internal/read-claim") return readClaim(this.ctx, await request.json() as ClaimRead);
+		if (path === "/internal/face") {
+			// The public parts of the record, for an edge whose KV has not caught up yet.
+			const record = await loadRecord(this.ctx);
+			if (!record) return Response.json({ error: "Not found" }, { status: 404 });
+			return Response.json({ username: record.username, face: record.face || "default", config: record.config || {} });
+		}
 		if (path === "/internal/account") return accountHandler(this.ctx, this.env, await request.json() as AccountRequest);
 		if (path === "/internal/gallery") return galleryHandler(this.ctx, this.env, await request.json() as GalleryRequest);
 		if (path !== "/internal/record") return new Response("Not found", { status: 404 });
@@ -382,6 +421,42 @@ export class FaceRoom implements DurableObject {
 	}
 
 	// ── Internal helpers ──
+
+	/**
+	 * Find a seat for a new viewer, closing another socket if that is fair.
+	 * A socket that has stopped answering pings goes first: it is usually the same
+	 * OBS source before it reconnected. In a full room the newcomer can then take a
+	 * seat from whoever holds the most, down to an even share. Returns why not.
+	 */
+	private makeRoom(client: string | null): string | null {
+		const now = Date.now();
+		const seats = this.getViewers().map((ws) => {
+			const seat = ws.deserializeAttachment?.() as Seat | null | undefined;
+			const since = typeof seat?.since === "number" ? seat.since : now;
+			const heard = this.ctx.getWebSocketAutoResponseTimestamp?.(ws)?.getTime() ?? since;
+			return { ws, client: seat?.client ?? null, since, silent: heard < now - SILENT_AFTER_MS };
+		});
+		const held = new Map<string, number>();
+		for (const seat of seats) if (seat.client) held.set(seat.client, (held.get(seat.client) ?? 0) + 1);
+		const mine = client ? held.get(client) ?? 0 : 0;
+		const atCap = mine >= MAX_VIEWERS_PER_CLIENT;
+		if (!atCap && seats.length < MAX_VIEWERS) return null;
+
+		const oldest = (list: typeof seats) => list.reduce<(typeof seats)[number] | null>((a, b) => (!a || b.since < a.since ? b : a), null);
+		const silent = oldest(seats.filter((seat) => seat.silent && (!atCap || seat.client === client)));
+		if (silent) {
+			silent.ws.close(1001, "No reply");
+			return null;
+		}
+		if (atCap) return "Too many viewers from one address";
+
+		let biggest: string | null = null;
+		for (const [other, count] of held) if (count > (biggest ? held.get(biggest)! : mine + 1)) biggest = other;
+		const giving = biggest ? oldest(seats.filter((seat) => seat.client === biggest)) : null;
+		if (!giving) return "Too many viewers";
+		giving.ws.close(4008, "Seat given to another viewer");
+		return null;
+	}
 
 	/** Nothing is shared until the saved record says so. */
 	private get shared(): Sharing {

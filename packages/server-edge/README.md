@@ -185,6 +185,21 @@ All per-face endpoints are namespaced under `/{username}/`:
 
 Visiting `live.agentface.app/unclaimed-name` serves an "available" landing page instead of a face viewer.
 
+KV can take up to a minute to show a new claim at other edges. When KV has no record, the viewer page and `GET /api/config` ask the name's Durable Object, which holds the record, so a face claimed seconds ago shows as itself. Only names that could be claimed are asked about; a malformed or reserved name never wakes a room.
+
+### Limits
+
+| What | Limit | When it is reached |
+|------|-------|--------------------|
+| Viewer sockets per face | 50 | The next viewer gets `503` and `<agent-face>` retries with growing back-off, up to a minute apart |
+| Viewer sockets per address | 10 (an IPv4 address, or an IPv6 /64) | `503` for that address only |
+| Agent sockets per face | 5 | `503` |
+| Updates per face | 30 a second, HTTP and agent sockets together | `429` |
+| Audio chunk | 1 MB as WAV, 2 MB of base64 in JSON | `413` |
+| Settings (`config`) | 256 KB | `413` |
+
+Seats are shared fairly, so a dropped OBS source gets back in without the agent key. A viewer socket that has answered no ping for 75 seconds has dropped (`<agent-face>` pings every 30 s), and gives its seat to the next viewer first. In a full room, a newcomer can then take a seat from the address holding the most, down to an even share; that socket closes with code `4008`. A room filled by 50 different addresses stays full. Pings are answered by Cloudflare without waking the room, so idle viewers cost no requests.
+
 ### Dashboard Redirect
 
 `my.agentface.app/alice/dashboard` redirects to the dashboard HTML with a `server` query param pointing at the face's WebSocket, so the dashboard connects to the correct Durable Object.

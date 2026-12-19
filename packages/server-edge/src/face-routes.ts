@@ -2,7 +2,7 @@ import { parsePackRef, resolvePack } from "@agentface/renderer/pack-resolver";
 import { type Addresses, viewerSocket } from "./addresses.js";
 import { getSession, getSessionToken, isAdmin, oauthEnabled, type Owner } from "./auth-session.js";
 import type { Actor } from "./face-record.js";
-import { callAccount, callFaceRecord, callRoom } from "./rooms.js";
+import { callAccount, callFaceRecord, callRoom, type PublicFace, roomFace } from "./rooms.js";
 import { validateClaimUsername } from "./username-policy.js";
 import { renderUnclaimedHtml, renderViewerHtml } from "./viewer-pages.js";
 
@@ -21,6 +21,15 @@ interface FaceAppearanceRecord {
 	config?: { pack?: unknown; outfit?: unknown };
 }
 
+/**
+ * KV missed: ask the face's room, which holds the record. Only for names that could
+ * have been claimed, so mistyped or reserved names never wake a room.
+ */
+function freshClaim(username: string, env: FaceRoutesEnv): Promise<PublicFace | null | undefined> {
+	const valid = validateClaimUsername(username);
+	return valid.ok && valid.username === username ? roomFace(env, username) : Promise.resolve(null);
+}
+
 /** Serve the face viewer HTML with the username's WebSocket URL injected */
 export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors: Record<string, string>, addresses: Addresses): Promise<Response> {
 	const socket = viewerSocket(addresses.live, username);
@@ -33,6 +42,13 @@ export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors
 			record = await env.FACE_REGISTRY.get(`face:${username}`, "json") as FaceAppearanceRecord | null;
 			if (!record) claimed = false;
 		} catch { /* KV unavailable */ }
+	}
+	if (!claimed) {
+		const fresh = await freshClaim(username, env);
+		if (fresh !== null) {
+			claimed = true;
+			record = fresh ?? null;
+		}
 	}
 
 	if (!claimed) {
@@ -192,7 +208,9 @@ export async function handleGetConfig(username: string, env: FaceRoutesEnv, cors
 		return Response.json({ face: "default", config: {} }, { headers: cors });
 	}
 	try {
-		const record = await env.FACE_REGISTRY.get(`face:${username}`, "json") as Record<string, unknown> | null;
+		const record = await env.FACE_REGISTRY.get(`face:${username}`, "json") as Record<string, unknown> | null
+			?? await freshClaim(username, env) as Record<string, unknown> | null | undefined;
+		if (record === undefined) throw new Error("Room unavailable");
 		if (!record) {
 			return Response.json({ error: "Not found" }, { status: 404, headers: cors });
 		}
