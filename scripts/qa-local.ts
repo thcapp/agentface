@@ -3,6 +3,8 @@
 import { equal, ok, deepEqual } from "node:assert/strict";
 import { chromium, type Page } from "playwright";
 
+type Face = HTMLElement & { connected: boolean; state: string; emotion: string };
+
 for (const key of Object.keys(process.env)) {
 	if (key.startsWith("FACE_") || key.startsWith("OPENCLAW_")) delete process.env[key];
 }
@@ -20,15 +22,15 @@ const post = async (data: object, save = false) => {
 };
 const hold = (pack: string, holdSeconds = 1) => post({ type: "appearance", pack, holdSeconds });
 const look = (tab: Page, name: string) => tab.waitForFunction(
-	name => document.querySelector("open-face")?.getAttribute("loaded-face") === name,
+	name => document.querySelector("agent-face")?.getAttribute("loaded-face") === name,
 	name, { timeout: 5000 },
 );
 const toggle = async (tab: Page, connect: boolean) => {
-	await tab.locator("open-face").evaluate((face, address) => {
+	await tab.locator("agent-face").evaluate((face, address) => {
 		if (address) face.setAttribute("server", address);
 		else face.removeAttribute("server");
 	}, connect ? socket : null);
-	await tab.waitForFunction(connected => (document.querySelector("open-face") as any).connected === connected, connect);
+	await tab.waitForFunction(connected => (document.querySelector("agent-face") as Face).connected === connected, connect);
 };
 
 try {
@@ -38,7 +40,7 @@ try {
 		await tab.route("**/*", route => route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
 		await tab.goto(base + "/?face=classic" + query);
 		await look(tab, "classic");
-		await tab.waitForFunction(() => (document.querySelector("open-face") as any).connected);
+		await tab.waitForFunction(() => (document.querySelector("agent-face") as Face).connected);
 		return tab;
 	};
 	const [screen, obs] = await Promise.all([launch(""), launch("&bg=transparent&audio=0&captions=0")]);
@@ -46,12 +48,12 @@ try {
 	await post({ state: "thinking", emotion: "skeptical" });
 	for (const tab of [screen, obs]) {
 		await tab.waitForFunction(() => {
-			const face = document.querySelector("open-face") as any;
+			const face = document.querySelector("agent-face") as Face;
 			return face.state === "thinking" && face.emotion === "skeptical";
 		});
 		await look(tab, "classic");
 	}
-	await obs.locator("open-face").evaluate(face => face.setAttribute("outfit", "snow"));
+	await obs.locator("agent-face").evaluate(face => face.setAttribute("outfit", "snow"));
 	await hold("owl", 10);
 	await Promise.all([look(screen, "owl"), look(obs, "owl")]);
 	await toggle(obs, false);
@@ -63,7 +65,7 @@ try {
 	await look(obs, "frog");
 	await toggle(obs, true);
 	await look(obs, "classic");
-	equal(await obs.locator("open-face").getAttribute("outfit"), "snow");
+	equal(await obs.locator("agent-face").getAttribute("outfit"), "snow");
 	await hold("owl");
 	await look(obs, "owl");
 	await post({ face: "robot" }, true);
@@ -71,9 +73,9 @@ try {
 	await toggle(obs, false);
 	await toggle(obs, true);
 	await post({ state: "waiting" });
-	await obs.waitForFunction(() => (document.querySelector("open-face") as any).state === "waiting");
+	await obs.waitForFunction(() => (document.querySelector("agent-face") as Face).state === "waiting");
 	await look(obs, "robot");
-	ok(!await obs.locator("open-face").getAttribute("outfit"));
+	ok(!await obs.locator("agent-face").getAttribute("outfit"));
 	deepEqual(errors, []);
 	console.log("PASS two local screens, transparent OBS, overlapping holds, reconnect and permanent choice");
 } finally {

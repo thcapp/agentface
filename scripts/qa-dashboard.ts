@@ -38,8 +38,8 @@ async function open(path: string, cookie?: string) {
 	page.on("request", request => { if (request.method() === "PUT") writes.push(request.postData() ?? ""); });
 	page.on("pageerror", error => errors.push(error.message));
 	// Record every definition the page hands to the face.
-	await page.addInitScript(() => customElements.whenDefined("open-face").then(() => {
-		const proto = customElements.get("open-face")!.prototype as any;
+	await page.addInitScript(() => customElements.whenDefined("agent-face").then(() => {
+		const proto = (customElements.get("agent-face") as CustomElementConstructor).prototype as { loadFaceDefinition(def: unknown): unknown };
 		const load = proto.loadFaceDefinition;
 		proto.loadFaceDefinition = function (def: unknown) { (window as any).shown = JSON.parse(JSON.stringify(def)); return load.call(this, def); };
 	}));

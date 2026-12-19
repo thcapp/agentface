@@ -13,7 +13,7 @@
   ],
 	"scripts": {
 		"build": "bun run build:element && bun run build:server && bun run build:edge",
-    "build:element": "bun build packages/element/src/index.ts --outdir packages/element/dist --target browser --minify --entry-naming open-face.js && cp packages/element/dist/open-face.js packages/element/dist/agent-face.js",
+    "build:element": "bun build packages/element/src/index.ts --outdir packages/element/dist --target browser --minify --entry-naming agent-face.js && cp packages/element/dist/agent-face.js packages/element/dist/open-face.js",
     "build:server": "bun scripts/stage-public.ts server",
 		"build:plugin": "bun scripts/build-plugin.ts",
 		"build:release": "bun --no-env-file scripts/build-release.ts",

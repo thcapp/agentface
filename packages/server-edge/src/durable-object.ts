@@ -80,7 +80,7 @@ export class FaceRoom implements DurableObject {
 		this.ctx = ctx;
 		this.env = env;
 		this.live = new LiveState(ctx.storage);
-		// The exact text <open-face> sends. Cloudflare answers it for a sleeping room.
+		// The exact text <agent-face> sends. Cloudflare answers it for a sleeping room.
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
 		ctx.blockConcurrencyWhile(() => this.live.load());
 	}

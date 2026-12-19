@@ -33,7 +33,7 @@
       top: 0; left: 0; right: 0; bottom: 0;
       z-index: 0;
     }
-    #face-bg open-face { width: 100%; height: 100%; }
+    #face-bg agent-face { width: 100%; height: 100%; }
 
     /* ── 4-Panel Overlay Grid ──
        Sidebars go full height. Header/footer sit between sidebars. */
@@ -350,7 +350,7 @@
 
   <!-- Face fills entire background -->
   <div id="face-bg">
-    <open-face id="face" state="idle" emotion="neutral"></open-face>
+    <agent-face id="face" state="idle" emotion="neutral"></agent-face>
   </div>
 
   <!-- 4-panel overlay -->
@@ -407,9 +407,9 @@
 
   </div>
 
-  <script type="module" src="open-face.js"></script>
+  <script type="module" src="agent-face.js"></script>
   <script type="module">
-    import { OUTFITS, dressFace } from "./open-face.js";
+    import { OUTFITS, dressFace } from "./agent-face.js";
     // ── Constants ──
     const SC = {
       idle: "#4FC3F7", thinking: "#CE93D8", speaking: "#4FC3F7",

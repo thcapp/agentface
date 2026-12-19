@@ -71,7 +71,7 @@ my.agentface.app/alice/dashboard   → redirect to dashboard with server param
 Paths without a username are system-level:
 - `/api/claim`, `/api/check/:username` — registration
 - `/health` — health check
-- `/open-face.js`, `/faces/*` — static assets
+- `/agent-face.js` (also `/open-face.js`), `/faces/*` — static assets
 
 ### WebSocket Hibernation
 

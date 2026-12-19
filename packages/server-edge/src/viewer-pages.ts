@@ -37,24 +37,24 @@ export function renderViewerHtml(username: string, facePack: string, socketUrl: 
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; overflow: hidden; background: ${opts.overlay ? "transparent" : "#0a0a0f"}; }
-  ${opts.overlay ? "open-face:not([loaded-face]) { visibility: hidden; }" : ""}
+  ${opts.overlay ? "agent-face:not([loaded-face]) { visibility: hidden; }" : ""}
   #face-notice { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: 8px 14px;
     background: #4a2020; color: #ffd7d7; font: 500 13px/1.4 system-ui, sans-serif; text-align: center; }
-  open-face { width: 100%; height: 100%; display: block; }
+  agent-face { width: 100%; height: 100%; display: block; }
 </style>
 </head>
 <body>
-<open-face
+<agent-face
   id="face"
   server="${escapeHtml(socketUrl)}"
   face="${safeFacePack}"${opts.outfit ? ` outfit="${escapeHtml(opts.outfit)}"` : ""}
   state="idle"
   emotion="neutral"
   audio-enabled${opts.overlay ? ' style-variant="minimal" volume="0" captions="off"' : ""}
-></open-face>
+></agent-face>
 ${opts.pack ? `<script type="application/json" id="face-pack-data">${embedJson(opts.pack)}</script>` : ""}
 ${opts.notice && !opts.overlay ? `<div id="face-notice" role="status">${escapeHtml(opts.notice)}</div>` : ""}
-<script type="module" src="/open-face.js"></script>
+<script type="module" src="/agent-face.js"></script>
 <script>
   (function () {
     const params = new URLSearchParams(location.search);
@@ -85,7 +85,7 @@ ${opts.notice && !opts.overlay ? `<div id="face-notice" role="status">${escapeHt
     if (packEl) {
       try {
         const def = JSON.parse(packEl.textContent);
-        customElements.whenDefined("open-face").then(function () {
+        customElements.whenDefined("agent-face").then(function () {
           if (typeof face.loadFaceDefinition === "function") face.loadFaceDefinition(def);
         });
       } catch (err) {
@@ -123,7 +123,7 @@ export function renderUnclaimedHtml(username: string, where: { address: string; 
   h1 span { color: #4FC3F7; }
   p { color: #9999b0; margin-bottom: 1.5rem; font-size: 0.95rem; }
   .face-preview { width: 160px; height: 160px; margin: 0 auto 1.5rem; border-radius: 16px; overflow: hidden; border: 1px solid #2a2a3f; }
-  .face-preview open-face { width: 100%; height: 100%; }
+  .face-preview agent-face { width: 100%; height: 100%; }
   .btn { display: inline-block; background: #4FC3F7; color: #0a0a0f; font-weight: 700; padding: 0.6rem 1.5rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; }
   .btn:hover { opacity: 0.85; }
   .url { font-family: 'SF Mono', monospace; color: #4FC3F7; font-size: 0.85rem; margin-top: 1rem; }
@@ -132,14 +132,14 @@ export function renderUnclaimedHtml(username: string, where: { address: string; 
 <body>
 <div class="card">
   <div class="face-preview">
-    <open-face state="waiting" emotion="neutral" face="default"></open-face>
+    <agent-face state="waiting" emotion="neutral" face="default"></agent-face>
   </div>
   <h1><span>${safeUsername}</span> is available</h1>
   <p>This face hasn't been claimed yet. Make it yours.</p>
   <a class="btn" href="${escapeHtml(where.claimUrl)}">Claim this face</a>
   <div class="url">${escapeHtml(where.address)}</div>
 </div>
-<script type="module" src="/open-face.js"></script>
+<script type="module" src="/agent-face.js"></script>
 </body>
 </html>`;
 }

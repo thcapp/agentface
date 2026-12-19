@@ -13,7 +13,7 @@ describe("renderViewerHtml", () => {
 
 	test("a live source starts clear, muted and caption-free even before upgrade", () => {
 		const html = renderViewerHtml("alice", "classic", "wss://live.agentface.app/alice/ws/viewer", { overlay: true });
-		const tag = html.match(/<open-face[^>]*>/)?.[0] ?? "";
+		const tag = html.match(/<agent-face[^>]*>/)?.[0] ?? "";
 		expect(tag).toContain('style-variant="minimal"');
 		expect(tag).toContain("audio-enabled");
 		expect(tag).toContain('volume="0"');
@@ -38,4 +38,13 @@ describe("renderUnclaimedHtml", () => {
 		expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
 		expect(html).not.toContain('<script>alert("x")</script>');
 	});
+});
+
+test("viewer and unclaimed pages load the face as <agent-face> from /agent-face.js", () => {
+	const unclaimed = renderUnclaimedHtml("bob", { address: "https://live.agentface.app/bob", claimUrl: "https://agentface.app/#claim" });
+	for (const html of [renderViewerHtml("alice", "classic", "/ws/viewer"), renderViewerHtml("alice", "classic", "/ws/viewer", { overlay: true }), unclaimed]) {
+		expect(html).toContain('<script type="module" src="/agent-face.js"></script>');
+		expect(html).toContain("<agent-face");
+		expect(html).not.toContain("open-face");
+	}
 });

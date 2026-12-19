@@ -97,7 +97,8 @@ if (import.meta.main) {
 	try {
 		mkdirSync(join(next, "community"), { recursive: true });
 		for (const [file, bytes] of files) writeFileSync(join(next, file), bytes);
-		const bundles = target === "server" ? ["open-face.js", "agent-face.js"] : ["open-face.js"];
+		// agent-face.js is the address to use; open-face.js keeps existing pages working.
+		const bundles = ["agent-face.js", "open-face.js"];
 		const pages = target === "server" ? [] : ["index.html", "dashboard.html", "_headers"];
 		for (const file of bundles)
 			copyFileSync(join(packages, "element/dist", file), join(stage, file));

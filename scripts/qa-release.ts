@@ -64,8 +64,9 @@ import { parsePackRef } from "@agentface/renderer/pack-resolver";
 if (!FaceRenderer || !STATES.length || !parsePackRef("classic")) throw Error("Renderer exports");
 `,
 	element: `
-import type { OpenFaceElement } from "@agentface/element";
-const state: OpenFaceElement["state"] = "thinking";
+import type { AgentFaceElement, OpenFaceElement } from "@agentface/element";
+const state: AgentFaceElement["state"] = "thinking";
+const original: OpenFaceElement["state"] = state;
 `,
 	server: `
 import { createDefaultState } from "@agentface/server/state";
@@ -144,14 +145,14 @@ async function viewer(cwd: string) {
 			await tab.waitForFunction(
 				() =>
 					document.querySelector<HTMLElement & { connected: boolean }>(
-						'open-face[loaded-face="classic"]',
+						'agent-face[loaded-face="classic"]',
 					)?.connected,
 			);
 			const { AgentFaceClient } = await import(join(installed(cwd, "client"), "index.js"));
 			await new AgentFaceClient(base).setState({ state: "thinking", emotion: "happy" });
 			await tab.waitForFunction(
 				() =>
-					document.querySelector<HTMLElement & { state: string }>("open-face")?.state ===
+					document.querySelector<HTMLElement & { state: string }>("agent-face")?.state ===
 					"thinking",
 			);
 			assert.deepEqual(errors, []);

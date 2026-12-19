@@ -224,7 +224,7 @@ test("an agent that comes straight back does not put the face to sleep", async (
 
 test("an open page's pings are answered without waking the room", () => {
 	const { fake } = open();
-	// Exactly what <open-face> sends; Cloudflare compares the text.
+	// Exactly what <agent-face> sends; Cloudflare compares the text.
 	expect(fake.autoResponse).toMatchObject({ request: JSON.stringify({ type: "ping" }), response: JSON.stringify({ type: "pong" }) });
 });
 

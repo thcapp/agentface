@@ -13,9 +13,10 @@ export const OPEN_FACE_BUILD = "2026-12-17-classic-performance";
 
 // Register the custom element
 import { OpenFaceElement } from "./element.js";
-// <agent-face> is the name to use. <open-face> is the original name and keeps working.
+/** The class behind <agent-face>, the name to use. <open-face> is the original name and keeps working. */
+export class AgentFaceElement extends OpenFaceElement {}
 if (!customElements.get("agent-face")) {
-	customElements.define("agent-face", class AgentFaceElement extends OpenFaceElement {});
+	customElements.define("agent-face", AgentFaceElement);
 }
 if (!customElements.get("open-face")) {
 	customElements.define("open-face", OpenFaceElement);

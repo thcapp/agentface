@@ -82,7 +82,7 @@ function tone() {
 type Face = HTMLElement & { connected: boolean; amplitude: number; state: string };
 async function checkVoice(page: Page, socket: WebSocketRoute, audible: boolean) {
 	await page.evaluate(() => {
-		const face = document.querySelector<Face>("open-face")!;
+		const face = document.querySelector("agent-face") as Face;
 		// Meter immediately before the speakers, even if the gain and analyser change order.
 		const connect = AudioNode.prototype.connect;
 		let meter: AnalyserNode;
@@ -113,7 +113,7 @@ async function checkVoice(page: Page, socket: WebSocketRoute, audible: boolean) 
 	socket.send(JSON.stringify({ type: "audio-seq", seq: 1 }));
 	socket.send(JSON.stringify({ type: "audio", seq: 1, data: tone() }));
 	socket.send(JSON.stringify({ type: "audio-done", seq: 1 }));
-	const peaks = await page.locator("open-face[data-peaks]").getAttribute("data-peaks");
+	const peaks = await page.locator("agent-face[data-peaks]").getAttribute("data-peaks");
 	const { mouth, output, measured } = JSON.parse(peaks!);
 	ok(measured && mouth > 0.1, "audio must still drive the mouth");
 	if (audible) ok(output > 0.05, "audio=1 should be audible");
@@ -124,7 +124,7 @@ async function checkVoice(page: Page, socket: WebSocketRoute, audible: boolean) 
 // A face that keeps its voice private sends a loudness track. The mouth follows it in silence.
 async function checkLevels(page: Page, socket: WebSocketRoute) {
 	await page.evaluate(() => {
-		const face = document.querySelector<Face>("open-face")!;
+		const face = document.querySelector("agent-face") as Face;
 		delete face.dataset.levels;
 		const seen: number[] = [];
 		const measure = () => {
@@ -140,7 +140,7 @@ async function checkLevels(page: Page, socket: WebSocketRoute) {
 	socket.send(JSON.stringify({ type: "audio-seq", seq: 7 }));
 	socket.send(JSON.stringify({ type: "audio-level", seq: 7, frameMs: 50, levels: [0, 0.6, 0.8, 0.6, 0.3, 0.7, 0.5, 0] }));
 	socket.send(JSON.stringify({ type: "audio-done", seq: 7 }));
-	const { peak, last } = JSON.parse((await page.locator("open-face[data-levels]").getAttribute("data-levels"))!);
+	const { peak, last } = JSON.parse((await page.locator("agent-face[data-levels]").getAttribute("data-levels")) ?? "{}");
 	ok(peak > 0.3, "a loudness track must move the mouth, got " + peak);
 	equal(last, 0, "the mouth closes when the track ends");
 	console.log("PASS", page.url(), "loudness track mouth", peak.toFixed(2));
@@ -167,7 +167,7 @@ try {
 	await page.route("**/*", async route => {
 		const url = new URL(route.request().url());
 		const path = url.pathname;
-		if (path === "/open-face.js") return route.fulfill({ contentType: "text/javascript", body: script });
+		if (path === "/agent-face.js") return route.fulfill({ contentType: "text/javascript", body: script });
 		if (/^\/faces\/[\w./-]+\.json$/.test(path)) return route.fulfill({ path: root + path.slice(1) });
 		if (url.origin + path === local) return route.fulfill({ path: root + "packages/server/public/index.html" });
 		if (route.request().isNavigationRequest() && [live, old].includes(url.origin + "/")) {
@@ -179,8 +179,8 @@ try {
 	async function visit(url: string, captions = false) {
 		const before = sockets.length;
 		await page.goto(url);
-		const face = page.locator("open-face");
-		await page.waitForFunction(() => document.querySelector<Face>("open-face")?.connected);
+		const face = page.locator("agent-face");
+		await page.waitForFunction(() => document.querySelector<Face>("agent-face")?.connected);
 		await face.waitFor({ state: "visible" });
 		const text = face.locator(".text-overlay.visible");
 		await text.waitFor({ state: "attached" });
@@ -194,24 +194,24 @@ try {
 	await checkVoice(page, first, false);
 	for (const [width, height] of [[800, 600], [1920, 1080], [375, 700], [480, 480]]) {
 		await page.setViewportSize({ width, height });
-		await page.waitForFunction(w => document.querySelector("open-face")?.shadowRoot?.querySelector("canvas")?.width === w, width);
+		await page.waitForFunction(w => document.querySelector("agent-face")?.shadowRoot?.querySelector("canvas")?.width === w, width);
 		await checkClear(page);
 	}
 	// Interrupt a live line without audio-done, while more audio is queued.
 	first.send(JSON.stringify({ type: "audio-seq", seq: 42 }));
 	for (let i = 0; i < 4; i++) first.send(JSON.stringify({ type: "audio", seq: 42, data: tone() }));
-	await page.waitForFunction(() => document.querySelector<Face>("open-face")!.amplitude > 0.1);
+	await page.waitForFunction(() => (document.querySelector("agent-face") as Face).amplitude > 0.1);
 	await first.close({ code: 1001 });
-	await page.waitForFunction(() => document.querySelector<Face>("open-face")?.state === "sleeping");
+	await page.waitForFunction(() => document.querySelector<Face>("agent-face")?.state === "sleeping");
 	await checkClear(page);
-	equal(await page.locator("open-face").evaluate(el => (el as Face).amplitude), 0);
+	equal(await page.locator("agent-face").evaluate(el => (el as Face).amplitude), 0);
 	equal(await page.locator(".text-overlay.visible").count(), 0);
-	await page.waitForFunction(() => document.querySelector<Face>("open-face")?.state === "idle");
+	await page.waitForFunction(() => document.querySelector<Face>("agent-face")?.state === "idle");
 	equal(sockets.length, 2, "one retry after a dropped connection");
 	equal(sockets[1].url(), first.url());
 	await checkClear(page);
 	sockets[1].send(JSON.stringify({ type: "audio", seq: 1, data: tone() }));
-	await page.waitForFunction(() => document.querySelector<Face>("open-face")!.amplitude > 0.1);
+	await page.waitForFunction(() => (document.querySelector("agent-face") as Face).amplitude > 0.1);
 	console.log("PASS transparent Face, four viewports, disconnect and reconnect");
 
 	const voiced = await visit(live + "milo?audio=1&captions=1&bg=face", true);
@@ -220,7 +220,7 @@ try {
 	const silent = await visit(live + "milo?bg=chroma&audio=0&tts=1");
 	deepEqual((await pixels(page)).corner, [0, 255, 0, 255]);
 	await checkLevels(page, silent);
-	const face = page.locator("open-face");
+	const face = page.locator("agent-face");
 	equal(await face.getAttribute("tts"), null);
 	equal(await face.getAttribute("volume"), "0");
 	await visit(live + "milo?bg=unknown&tts=false&audio=maybe&captions=false");
@@ -239,7 +239,7 @@ try {
 	equal(await page.locator("#face-notice").count(), 0);
 	equal(await page.locator("html").getAttribute("data-warned"), "yes");
 	await page.evaluate(() => {
-		const face = document.querySelector<Face>("open-face")!;
+		const face = document.querySelector("agent-face") as Face;
 		const ctx = face.shadowRoot!.querySelector("canvas")!.getContext("2d")!;
 		let frames = 0;
 		let alpha = 0;

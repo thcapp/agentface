@@ -8,12 +8,13 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/open-face.js",
+      "import": "./dist/agent-face.js",
       "types": "./dist/index.d.ts"
-    }
+    },
+    "./open-face.js": "./dist/open-face.js"
   },
   "scripts": {
-    "build": "bun build src/index.ts --outdir dist --target browser --minify --entry-naming open-face.js",
+    "build": "bun build src/index.ts --outdir dist --target browser --minify --entry-naming agent-face.js && cp dist/agent-face.js dist/open-face.js",
     "test": "bun test"
   },
   "dependencies": {

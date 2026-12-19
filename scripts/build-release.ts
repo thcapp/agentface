@@ -36,7 +36,7 @@ const usage: Record<string, string> = {
 	renderer:
 		'Use `import { FaceRenderer } from "@agentface/renderer"` with a canvas. Pack utilities are also available from `@agentface/renderer/pack-resolver`.',
 	element:
-		'Serve `open-face.js` and its sibling `faces/` together. Load the script as a browser module, then use `<agent-face face="classic"></agent-face>`. If bundling, copy `faces/` next to the resulting browser script.',
+		'Serve `agent-face.js` and its sibling `faces/` together (`open-face.js` is the same file under its original name). Load the script as a browser module, then use `<agent-face face="classic"></agent-face>`. If bundling, copy `faces/` next to the resulting browser script.',
 	plugin:
 		"The installed directory is a self-contained OpenClaw plugin (ID `openface`). Validate that directory with OpenClaw before enabling it. The filter is already included.",
 	mcp: "Use the installed `agentface-mcp` executable as a Node.js stdio MCP server. It connects to a running Agentface relay at `http://127.0.0.1:9999` by default; override with `FACE_URL`.",
@@ -166,7 +166,7 @@ try {
 			}
 		}
 		if (libraries.includes(pkg)) {
-			const main = exported("index", pkg === "element" ? "open-face" : "index");
+			const main = exported("index", pkg === "element" ? "agent-face" : "index");
 			const exports = {
 				".": main,
 				...(pkg === "renderer" && { "./pack-resolver": exported("pack-resolver") }),

@@ -49,7 +49,7 @@ export const LEVEL_FRAME_MS = 50;
 /**
  * How loud a WAV clip is, every 50 ms, from 0 to 1. This is enough to move a
  * mouth, and is all a viewer gets when the owner keeps the voice private.
- * Scaled as <open-face> scales its own analyser, so both look the same.
+ * Scaled as <agent-face> scales its own analyser, so both look the same.
  * Returns null for anything but 8-bit, 16-bit or float PCM.
  */
 export function audioLevels(bytes: Uint8Array): { frameMs: number; levels: number[] } | null {

@@ -1,11 +1,11 @@
 # @agentface/element
 
-`<agent-face>` web component. Drop-in animated AI face. The original tag, `<open-face>`, still works.
+`<agent-face>` web component. Drop-in animated AI face. The original tag, `<open-face>`, and file name, `open-face.js`, still work.
 
 ## Usage
 
 ```html
-<script type="module" src="https://agentface.app/open-face.js"></script>
+<script type="module" src="https://agentface.app/agent-face.js"></script>
 <agent-face state="thinking" emotion="happy" face="cyberpunk"></agent-face>
 ```
 
@@ -138,7 +138,7 @@ Use `closed`, `teeth`, `wide`, `round`, `open`, `purse`, or `tongue` (exported a
 `renderFaceStill(canvas, definition, options?)` draws one settled frame, for thumbnails and previews. It fills the canvas at its current pixel size, starts no animation and throws if the definition is invalid.
 
 ```js
-import { dressFace, renderFaceStill } from "https://agentface.app/open-face.js";
+import { dressFace, renderFaceStill } from "https://agentface.app/agent-face.js";
 renderFaceStill(canvas, dressFace(definition, "snow"), { focus: "eyes", emotion: "happy" });
 ```
 

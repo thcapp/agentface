@@ -76,10 +76,10 @@ for (const target of ["server", "edge"] as const) {
 		}
 		const log = f.build(target);
 		expect(log).not.toContain("Previous faces saved");
-		expect(readFileSync(join(f[target], "open-face.js"), "utf8")).toBe("bundle");
+		// agent-face.js is the address to use; open-face.js stays for existing pages.
+		for (const bundle of ["agent-face.js", "open-face.js"])
+			expect(readFileSync(join(f[target], bundle), "utf8")).toBe("bundle");
 		expect(readFileSync(join(f[target], "index.html"), "utf8")).toBe("index.html");
-		if (target === "server")
-			expect(readFileSync(join(f.server, "agent-face.js"), "utf8")).toBe("bundle");
 		const files = [
 			"community",
 			"community/classic.face.json",
