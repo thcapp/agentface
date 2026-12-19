@@ -6,11 +6,15 @@
  * deadlines share the room's one alarm. A setTimeout would keep the room awake.
  */
 
+import type { Hold } from "@agentface/server/appearance";
 import { PlaybackClock } from "@agentface/server/audio";
 import { createDefaultState } from "@agentface/server/state";
 import type { FaceStateData } from "@agentface/server/state";
 
+type RoomHold = Hold & { username: string };
+
 interface Saved {
+	hold?: RoomHold | null;
 	state: FaceStateData;
 	audioSeq: number;
 	audioEndsAt: number;
@@ -26,6 +30,7 @@ const DEADLINE_SLACK_MS = 1000;
 export class LiveState {
 	current = createDefaultState();
 	audioSeq = 0;
+	hold: RoomHold | null = null;
 	playback = new PlaybackClock();
 	idleAt: number | null = null;
 	sleepAt: number | null = null;
@@ -47,6 +52,7 @@ export class LiveState {
 		if (!saved) return;
 		this.current = { ...createDefaultState(), ...saved.state };
 		this.audioSeq = saved.audioSeq;
+		this.hold = saved.hold ?? null;
 		this.playback = new PlaybackClock(saved.audioEndsAt);
 		this.idleAt = this.savedIdleAt = saved.idleAt;
 		this.sleepAt = saved.sleepAt;
@@ -58,6 +64,7 @@ export class LiveState {
 	reset(): void {
 		this.current = createDefaultState();
 		this.playback.restart();
+		this.hold = null;
 		this.idleAt = null;
 		this.ledBy("http");
 	}
@@ -82,6 +89,7 @@ export class LiveState {
 			: Math.abs(this.idleAt - this.savedIdleAt) >= DEADLINE_SLACK_MS;
 		if (pose !== this.savedPose || moved) {
 			const saved: Saved = {
+				hold: this.hold,
 				// Movement is saved at rest: a value caught mid-word would stick after waking.
 				state: { ...this.current, amplitude: 0, lookAt: { x: 0, y: 0 } }, audioSeq: this.audioSeq, audioEndsAt: this.playback.endsAt,
 				idleAt: this.idleAt, sleepAt: this.sleepAt, socketLed: this.socketLed,
@@ -92,7 +100,7 @@ export class LiveState {
 		}
 		// An alarm that is early just rings and is set again. Moving it on every
 		// update would cost a write each time.
-		const next = Math.min(this.idleAt ?? Infinity, this.sleepAt ?? Infinity);
+		const next = Math.min(this.hold?.until ?? Infinity, this.idleAt ?? Infinity, this.sleepAt ?? Infinity);
 		if (next < (this.alarmAt ?? Infinity)) {
 			this.alarmAt = next;
 			writes.push(this.storage.setAlarm(next));
@@ -103,6 +111,6 @@ export class LiveState {
 	/** Everything worth a write. Lip and eye movement is replaced many times a second. */
 	private pose(): string {
 		const { amplitude, lookAt, _ts, ...pose } = this.current;
-		return JSON.stringify([pose, this.audioSeq, this.sleepAt, this.socketLed]);
+		return JSON.stringify([pose, this.hold, this.audioSeq, this.sleepAt, this.socketLed]);
 	}
 }

@@ -172,3 +172,32 @@ test("releasing a name leaves a fresh face that its old agent cannot put to slee
 	await fake.ring();
 	expect(await state()).toBe("idle");
 });
+
+test("saved looks broadcast without private settings, and a timed appearance survives sleep", async () => {
+	const sent: any[] = [];
+	const record = { username: "milo", face: "default", apiKey: "test-key", config: { private: "hidden" } };
+	const fake = fakeRoom({ FACE_REGISTRY: { get: async () => record, put: async () => {} } },
+		{ viewer: [{ send: (s: string) => sent.push(JSON.parse(s)) }] });
+	const post = (path: string, body: unknown) => fake.fetch(new Request("https://face.test" + path, {
+		method: "POST", headers: { Authorization: "Bearer test-key", "X-Face-Username": "milo" }, body: JSON.stringify(body),
+	}));
+	const save = (face: string) => post("/internal/record", {
+		action: "configure", username: "milo", actor: { kind: "key", key: "test-key" }, updates: { face },
+	});
+	expect((await save("classic")).status).toBe(200);
+	expect(sent).toEqual([{ type: "appearance", pack: "classic" }]);
+	const hold = (pack: string, holdSeconds: number) => post("/api/state", { type: "appearance", pack, holdSeconds });
+	expect((await hold("not-real", 10)).status).toBe(400);
+	expect((await hold("owl", -1)).status).toBe(400);
+	expect((await hold("owl", 10)).status).toBe(200);
+	expect(sent.at(-1)).toMatchObject({ type: "appearance", pack: "owl" });
+	await fake.sleep();
+	at(4000);
+	expect(await fake.room.viewerAppearance("milo")).toMatchObject({ pack: "owl", holdSeconds: 6 });
+	await save("zen");
+	expect(sent.at(-1).pack).toBe("owl");
+	at(10000);
+	expect(await fake.ring()).toBe(true);
+	expect(sent.at(-1)).toEqual({ type: "appearance", pack: "zen" });
+	expect(await fake.room.viewerAppearance("milo")).toEqual(sent.at(-1));
+});

@@ -43,7 +43,7 @@ beforeAll(async () => {
 	probe.stop(true);
 	base = `http://127.0.0.1:${port}`;
 	child = Bun.spawn(["bun", `${import.meta.dir}/../../server/src/index.ts`], {
-		env: { ...process.env, FACE_PORT: String(port), FACE_API_KEY: "", FACE_RATE_LIMIT: "1000", FACE_CHAT_TIMEOUT: "400", FACE_IDLE_TIMEOUT: "300", OPENCLAW_GATEWAY_URL: gatewayUrl },
+		env: { ...process.env, FACE_PORT: String(port), FACE_SETTINGS_DB: ":memory:", FACE_API_KEY: "", FACE_RATE_LIMIT: "1000", FACE_CHAT_TIMEOUT: "400", FACE_IDLE_TIMEOUT: "300", OPENCLAW_GATEWAY_URL: gatewayUrl },
 		stdout: "ignore", stderr: "ignore",
 	});
 	for (let i = 0; i < 100; i++) {
@@ -88,6 +88,14 @@ function wav(ms: number): Uint8Array {
 
 for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as const) {
 	describe(name, () => {
+		test("only a valid timed appearance reaches viewers", async () => {
+			const relay = open();
+			const change = { type: "appearance", pack: "axolotl", holdSeconds: 1 };
+			expect((await relay.post("/api/state", { ...change, pack: "unknown" })).status).toBe(400);
+			expect((await relay.post("/api/state", change)).ok).toBe(true);
+			expect((await relay.messages()).filter(m => m.type === "appearance")).toEqual([change]);
+		});
+
 		test("sequences rise past the clock, so viewers survive a restart", async () => {
 			const relay = open();
 			const before = Date.now();
@@ -158,4 +166,23 @@ test("the idle timeout waits for audio to finish, and never ends waiting", async
 	await relay.post("/api/state", { state: "waiting" });
 	await Bun.sleep(500);
 	expect(await state()).toBe("waiting");
+});
+
+test("a joining Bun viewer receives the hold and returns to the saved character", async () => {
+	const saved = await fetch(base + "/api/config", { method: "PUT", body: JSON.stringify({ face: "classic" }) });
+	expect(saved.ok).toBe(true);
+	const change = { type: "appearance", pack: "owl", holdSeconds: 1 };
+	expect((await selfHosted().post("/api/state", change)).ok).toBe(true);
+	const viewer = new WebSocket(base.replace("http:", "ws:") + "/ws/viewer");
+	const seen: string[] = [];
+	try {
+		viewer.onmessage = event => {
+			const msg = JSON.parse(event.data);
+			if (msg.type === "appearance") seen.push(msg.pack);
+		};
+		for (let i = 0; i < 60 && seen.length < 2; i++) await Bun.sleep(50);
+		expect(seen).toEqual(["owl", "classic"]);
+	} finally {
+		viewer.close();
+	}
 });

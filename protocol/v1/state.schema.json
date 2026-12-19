@@ -2,9 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://agentface.app/protocol/v1/state.schema.json",
   "title": "Agentface State Message",
-  "description": "JSON schema for Agentface state messages. All fields are optional — partial updates merge into current state.",
+  "description": "JSON schema for Agentface state messages. Partial state updates merge into current state. Appearance messages require a pack.",
   "type": "object",
+  "if": { "required": ["type"], "properties": { "type": { "const": "appearance" } } },
+  "then": { "required": ["pack"] },
+  "else": { "not": { "anyOf": [{ "required": ["pack"] }, { "required": ["holdSeconds"] }, { "required": ["outfit"] }] } },
   "properties": {
+    "pack": { "oneOf": [{ "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" }, { "$ref": "face.schema.json" }] },
+    "holdSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+    "outfit": { "type": "string" },
     "state": {
       "type": "string",
       "enum": ["idle", "thinking", "speaking", "listening", "reacting", "puzzled", "alert", "working", "sleeping", "waiting", "loading"],
@@ -90,7 +96,7 @@
     },
     "type": {
       "type": "string",
-      "enum": ["state", "reset", "ping", "pong", "audio", "audio-done", "audio-seq", "history", "error"],
+      "enum": ["state", "appearance", "reset", "ping", "pong", "audio", "audio-done", "audio-seq", "history", "error"],
       "description": "Message type for WebSocket framing. Omit for HTTP."
     },
     "data": {

@@ -1,5 +1,6 @@
 import { dressFace, FaceRenderer, STATES, EMOTIONS } from "@agentface/renderer";
 import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant, Viseme } from "@agentface/renderer";
+import { parsePackRef } from "@agentface/renderer/pack-resolver";
 import { BUILTIN_FACES } from "./builtin-faces.js";
 import { ShapeOutline, isDisplayShape, shapeFit } from "./shapes.js";
 
@@ -350,6 +351,20 @@ export class OpenFaceElement extends HTMLElement {
 		this.baseDefinition = def;
 	}
 
+	private applyAppearance(data: Record<string, unknown>): void {
+		const ref = parsePackRef(data.pack);
+		if (!ref || ref.kind === "gallery") return;
+		if (typeof data.outfit === "string") this.setAttribute("outfit", data.outfit);
+		else this.removeAttribute("outfit");
+		if (ref.kind === "builtin") {
+			this.setAttribute("face", ref.id);
+		} else {
+			this.removeAttribute("face");
+			this.loadFaceDefinition(ref.pack);
+			this.setAttribute("loaded-face", "custom");
+		}
+	}
+
 	// --- Face Loading ---
 
 	private async loadFace(name: string): Promise<void> {
@@ -555,6 +570,7 @@ export class OpenFaceElement extends HTMLElement {
 			try {
 				const data = JSON.parse(event.data as string);
 				if (data.type === "pong") return;
+				if (data.type === "appearance") return this.applyAppearance(data);
 				if (data.type === "state") {
 					this.renderer?.setState(data as StateUpdate);
 					if (data.state || data.emotion) this.updateAriaLabel();

@@ -304,6 +304,32 @@ The `<open-face>` element supports browser-native text-to-speech via the `tts` a
 
 This provides a zero-config speech path for agents that don't have a TTS server.
 
+## Live appearance
+
+To borrow a bundled character, send an agent WebSocket message or POST to
+`/api/state` (prefix the hosted API path with `/<username>`). Use the same
+authentication as a state update. Viewer sockets cannot request changes.
+
+```json
+{"type":"appearance","pack":"axolotl","holdSeconds":10}
+```
+
+Use a manifest ID and an integer duration from 1 to 3600 seconds. Unknown IDs
+or invalid durations return HTTP 400 or a socket error. This is a separate
+message, not a state patch: it leaves speech, activity and emotions alone.
+Another hold replaces the first. The relay owns the deadline. Joining viewers
+receive the remaining seconds rounded up, not a restarted countdown.
+
+For a permanent change, PUT `{"face":"classic"}` to `/api/config`. Viewers
+receive `{"type":"appearance","pack":"classic"}` immediately, or when the
+current hold ends. With no saved choice the relay returns to `default`.
+The hosted service also resolves a saved gallery or custom look to an inline
+face definition in `pack` and may include an `outfit` ID. Never send a hold
+to the config endpoint. Holds do not change saved settings. Edge rooms keep
+an expiry in their sleep state; restarting Bun ends its in-memory hold.
+Bun stores the saved character ID in `~/.agentface.sqlite`; set
+`FACE_SETTINGS_DB` to a writable persistent path in containers.
+
 ## Server Behaviors
 
 ### Idle Timeout

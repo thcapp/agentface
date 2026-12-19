@@ -10,7 +10,9 @@ import {
 } from "@agentface/server/audio";
 import { relayChat } from "@agentface/server/gateway";
 import { clearEphemeral, holdsWithoutTimeout, mergeState, publicState } from "@agentface/server/state";
-import { changeRecord, checkKey, claimHandler, needsKey, providedKey, type RecordChange } from "./face-record.js";
+import { parseHold, remaining } from "@agentface/server/appearance";
+import { characters, savedAppearance } from "./appearance.js";
+import { loadRecord, changeRecord, checkKey, claimHandler, needsKey, providedKey, type RecordChange } from "./face-record.js";
 import { RateLimiter } from "@agentface/server/rate-limit";
 import { type AccountRequest, accountHandler } from "./account-limits.js";
 import { galleryHandler, type GalleryRequest } from "./gallery-index.js";
@@ -93,9 +95,15 @@ export class FaceRoom implements DurableObject {
 
 			// Hibernation: acceptWebSocket with tag
 			this.ctx.acceptWebSocket(server, [role]);
+			// Keep the room name for legacy claims still held only in KV.
+			if (role === "agent" && username) server.serializeAttachment(username);
 
 			if (role === "viewer") {
 				server.send(JSON.stringify({ type: "state", ...this.live.current }));
+				await this.ctx.blockConcurrencyWhile(async () => {
+					const appearance = await this.viewerAppearance(username ?? "").catch(() => null);
+					if (appearance) server.send(JSON.stringify(appearance));
+				});
 			} else {
 				// The first agent to connect wakes a sleeping face
 				this.live.ledBy("socket");
@@ -120,6 +128,10 @@ export class FaceRoom implements DurableObject {
 		if (url.pathname === "/api/state" && request.method === "POST") {
 			try {
 				const data = await request.json() as Record<string, unknown>;
+				if (data.type === "appearance") {
+					const ok = await this.hold(data, username ?? "");
+					return Response.json(ok ? { ok } : { error: "Invalid appearance" }, { status: ok ? 200 : 400, headers: corsHeaders() });
+				}
 				mergeState(this.live.current, data);
 				this.live.ledBy("http");
 				this.resetIdleDeadline();
@@ -241,13 +253,16 @@ export class FaceRoom implements DurableObject {
 		if (path !== "/internal/record") return new Response("Not found", { status: 404 });
 
 		const change = await request.json() as RecordChange;
-		const result = await changeRecord(this.ctx, this.env, change);
+		const result = await changeRecord(this.ctx, this.env, change, appearance => {
+			if (!remaining(this.live.hold)) this.broadcastToViewers(JSON.stringify(appearance));
+		});
 		if (result.ok && change.action !== "configure") {
 			// The old key stops working now, including for agents that are already connected.
 			for (const agent of this.getAgents()) agent.close(4001, "Access key changed");
 		}
 		if (result.ok && change.action === "release") {
 			this.live.reset();
+			this.broadcastToViewers(JSON.stringify({ type: "appearance", pack: "default" }));
 			this.broadcast();
 			await this.live.save();
 		}
@@ -270,6 +285,12 @@ export class FaceRoom implements DurableObject {
 			if (role === "viewer") return; // viewers can only ping
 			if (!this.updates.checkIp("room")) return;
 
+			if (data.type === "appearance") {
+				if (!await this.hold(data, ws.deserializeAttachment?.() ?? "")) {
+					ws.send(JSON.stringify({ type: "error", message: "Invalid appearance" }));
+				}
+				return;
+			}
 			// Agent message — merge state
 			mergeState(this.live.current, data);
 			this.live.ledBy("socket");
@@ -289,10 +310,32 @@ export class FaceRoom implements DurableObject {
 		await this.agentLeft(ws);
 	}
 
-	/** One alarm serves both deadlines, so it can ring before either is due. */
+	async viewerAppearance(username: string) {
+		return remaining(this.live.hold) ?? savedAppearance(await loadRecord(this.ctx, this.env, username), this.env.FACE_REGISTRY);
+	}
+
+	private async hold(data: Record<string, unknown>, username: string) {
+		const hold = parseHold(data, characters);
+		if (!hold) return false;
+		this.live.hold = { ...hold, username };
+		this.broadcastToViewers(JSON.stringify(remaining(hold)));
+		await this.live.save();
+		return true;
+	}
+
+	/** One alarm serves all deadlines, so it can ring before either is due. */
 	async alarm(): Promise<void> {
 		this.live.alarmFired();
 		const now = Date.now();
+		const hold = this.live.hold;
+		if (hold && hold.until <= now) {
+			await this.ctx.blockConcurrencyWhile(async () => {
+				const saved = await this.viewerAppearance(hold.username);
+				if (this.live.hold !== hold) return;
+				this.live.hold = null;
+				this.broadcastToViewers(JSON.stringify(saved ?? { type: "appearance", pack: "default" }));
+			});
+		}
 		if (this.live.sleepAt !== null && this.live.sleepAt <= now) {
 			this.live.sleepAt = null;
 			if (this.getAgents().length === 0) this.settle("sleeping");

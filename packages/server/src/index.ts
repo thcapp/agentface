@@ -7,6 +7,9 @@
  * Usage: FACE_PORT=9999 bun packages/server/src/index.ts
  */
 
+import { Database } from "bun:sqlite";
+import { homedir } from "node:os";
+import { parseHold, remaining, type Hold } from "./appearance.js";
 import { RateLimiter } from "./rate-limit.js";
 import { checkAuth, getClientIp } from "./auth.js";
 import {
@@ -35,6 +38,47 @@ const MAX_AUDIO_B64_CHARS = parseInt(process.env.FACE_AUDIO_MAX_B64_CHARS || Str
 // --- State ---
 
 const viewers = new Set<WebSocket>();
+const published = Bun.file(import.meta.dir + "/../public/faces/index.json");
+const source = Bun.file(import.meta.dir + "/../../../faces/index.json");
+const manifest = await (await published.exists() ? published : source).json().catch(() => null);
+const characters = new Set<string>(["default", ...(manifest?.official ?? []).map((p: { id: string }) => p.id),
+	...(manifest?.community ?? []).map((p: { id: string }) => p.id)]);
+const settingsPath = process.env.FACE_SETTINGS_DB || homedir() + "/.agentface.sqlite";
+let settings: Database | undefined;
+function openSettings() {
+	if (!settings) {
+		const db = new Database(settingsPath);
+		db.run("CREATE TABLE IF NOT EXISTS appearance (id INTEGER PRIMARY KEY, face TEXT NOT NULL)");
+		settings = db;
+	}
+	return settings;
+}
+
+let savedFace = (await Bun.file(settingsPath).exists()
+	? openSettings().query<{ face: string }, []>("SELECT face FROM appearance WHERE id=1").get()?.face : undefined);
+let hold: Hold | null = null;
+let returnTimer: ReturnType<typeof setTimeout> | undefined;
+function appearance() {
+	return remaining(hold) ?? { type: "appearance", pack: savedFace ?? "default" };
+}
+
+function publishAppearance() {
+	const message = JSON.stringify(appearance());
+	for (const viewer of viewers) viewer.send(message);
+}
+
+function showTemporarily(data: Record<string, unknown>) {
+	const next = parseHold(data, characters);
+	if (!next) return false;
+	clearTimeout(returnTimer);
+	hold = next;
+	publishAppearance();
+	returnTimer = setTimeout(() => {
+		hold = null;
+		publishAppearance();
+	}, next.until - Date.now());
+	return true;
+}
 const agents = new Set<WebSocket>();
 const currentState: FaceStateData = createDefaultState();
 let audioSeq = 0; // rising sequence for audio streams
@@ -136,7 +180,7 @@ const rateLimiter = new RateLimiter(RATE_LIMIT_PER_SEC);
 
 const CORS_HEADERS = {
 	"Access-Control-Allow-Origin": "*",
-	"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+	"Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
 	"Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
@@ -171,7 +215,11 @@ export const server = Bun.serve<WsData>({
 		}
 
 		// POST /api/state — push state update
-		if (url.pathname === "/api/state" && req.method === "POST") {
+		const configure = url.pathname === "/api/config" && req.method === "PUT";
+		if (url.pathname === "/api/config" && req.method === "GET") {
+			return Response.json({ face: savedFace ?? "default", config: {} }, { headers: CORS_HEADERS });
+		}
+		if (configure || (url.pathname === "/api/state" && req.method === "POST")) {
 			if (!checkAuth(API_KEY, req)) {
 				return Response.json({ error: "Unauthorized" }, { status: 401, headers: CORS_HEADERS });
 			}
@@ -187,6 +235,20 @@ export const server = Bun.serve<WsData>({
 					return Response.json({ error: "Payload too large" }, { status: 413, headers: CORS_HEADERS });
 				}
 				const data = JSON.parse(text);
+				if (configure || data.type === "appearance") {
+					if (configure && typeof data.face === "string" && characters.has(data.face) && data.holdSeconds === undefined) {
+						try {
+							openSettings().run("INSERT OR REPLACE INTO appearance VALUES (1, ?)", [data.face]);
+						} catch {
+							return Response.json({ error: "Settings unavailable" }, { status: 503, headers: CORS_HEADERS });
+						}
+						savedFace = data.face;
+						if (!remaining(hold)) publishAppearance();
+						return Response.json({ ok: true, face: savedFace, config: {} }, { headers: CORS_HEADERS });
+					}
+					if (!configure && showTemporarily(data)) return Response.json({ ok: true }, { headers: CORS_HEADERS });
+					return Response.json({ error: "Invalid appearance" }, { status: 400, headers: CORS_HEADERS });
+				}
 				handleStateUpdate(data);
 				return Response.json({ ok: true, state: publicState(currentState) }, { headers: CORS_HEADERS });
 			} catch {
@@ -368,6 +430,7 @@ export const server = Bun.serve<WsData>({
 				viewers.add(ws as unknown as WebSocket);
 				// Send current state + history for late-joining viewers
 				ws.send(JSON.stringify({ type: "state", ...currentState }));
+				if (savedFace || hold) ws.send(JSON.stringify(appearance()));
 				if (stateHistory.length > 0) {
 					ws.send(JSON.stringify({ type: "history", entries: stateHistory }));
 				}
@@ -405,6 +468,10 @@ export const server = Bun.serve<WsData>({
 					const data = JSON.parse(message as string);
 					if (data.type === "ping") {
 						ws.send(JSON.stringify({ type: "pong" }));
+						return;
+					}
+					if (data.type === "appearance") {
+						if (!showTemporarily(data)) ws.send(JSON.stringify({ type: "error", message: "Invalid appearance" }));
 						return;
 					}
 					handleStateUpdate(data);

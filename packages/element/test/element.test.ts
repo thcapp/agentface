@@ -273,3 +273,14 @@ describe("audio playback lifecycle", () => {
 		expect(stub.ttsUtterance).toBeNull();
 	});
 });
+
+test("appearance applies the selected face, ignoring unsafe references", () => {
+	const attrs = new Map();
+	const el = { setAttribute: (k: string, v: string) => attrs.set(k, v), removeAttribute: (k: string) => attrs.delete(k) };
+	P.applyAppearance.call(el, { pack: "owl", outfit: "snow" });
+	P.applyAppearance.call(el, { pack: "../other" });
+	expect(attrs.get("face")).toBe("owl");
+	expect(attrs.get("outfit")).toBe("snow");
+	P.applyAppearance.call(el, { pack: "classic" });
+	expect(attrs.has("outfit")).toBe(false);
+});

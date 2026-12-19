@@ -7,6 +7,7 @@
  * because Durable Object requests may otherwise interleave while waiting on KV.
  */
 
+import { savedAppearance } from "./appearance.js";
 import { parsePackRef } from "@agentface/renderer/pack-resolver";
 import { type Owner, ownsRecord } from "./auth-session.js";
 
@@ -42,7 +43,7 @@ function newApiKey(): string {
  * Before this object became the only writer, settings and new keys went to KV alone.
  * Trust KV until the first write here; after that, never let an old KV copy win.
  */
-async function loadRecord(ctx: DurableObjectState, env: RecordEnv, username: string): Promise<ClaimRecord | null> {
+export async function loadRecord(ctx: DurableObjectState, env: RecordEnv, username: string): Promise<ClaimRecord | null> {
 	const claim = await ctx.storage.get("claim") as ClaimRecord | undefined;
 	if (await ctx.storage.get("recordOwned")) return claim ?? null;
 	const copy = await env.FACE_REGISTRY?.get(`face:${username}`, "json") as ClaimRecord | null | undefined;
@@ -129,6 +130,7 @@ export async function checkKey(ctx: DurableObjectState, env: RecordEnv, username
 /** Returns an error message, or null once the updates are applied. */
 function applySettings(record: ClaimRecord, updates: unknown): string | null {
 	if (!isRecord(updates)) return "Invalid request";
+	if ("holdSeconds" in updates) return "Send temporary appearances to /api/state";
 	const config = updates.config;
 	if (config !== undefined && !isRecord(config)) return "config must be an object";
 
@@ -149,7 +151,7 @@ function applySettings(record: ClaimRecord, updates: unknown): string | null {
 	return null;
 }
 
-export async function changeRecord(ctx: DurableObjectState, env: RecordEnv, change: RecordChange): Promise<Response> {
+export async function changeRecord(ctx: DurableObjectState, env: RecordEnv, change: RecordChange, publish: (message: object) => void): Promise<Response> {
 	try {
 		const record = await loadRecord(ctx, env, change.username);
 		const { actor } = change;
@@ -175,7 +177,10 @@ export async function changeRecord(ctx: DurableObjectState, env: RecordEnv, chan
 		const updated = structuredClone(record);
 		const error = applySettings(updated, change.updates);
 		if (error) return reply({ error }, error === "Settings are too large" ? 413 : 400);
+		const appearance = await savedAppearance(updated, env.FACE_REGISTRY);
+		if (!appearance) return reply({ error: "Unknown character" }, 400);
 		await saveRecord(ctx, env, updated);
+		publish(appearance);
 		return reply({ ok: true, username: updated.username, face: updated.face, config: updated.config });
 	} catch {
 		return reply({ error: "Registry unavailable" }, 503);
