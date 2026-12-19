@@ -46,21 +46,20 @@ let base = "";
 let socket: WebSocket;
 const bunMessages: any[] = [];
 beforeAll(async () => {
+	// Exercise loopback defaults and keep operator settings out of the test relay.
 	const settings = {
-		FACE_HOST: "127.0.0.1", FACE_PORT: "0", FACE_SETTINGS_DB: ":memory:", FACE_API_KEY: "",
-		FACE_SHARE_VOICE: "1", FACE_SHARE_CAPTIONS: "1", FACE_RATE_LIMIT: "1000",
+		FACE_HOST: "127.0.0.1", FACE_PORT: "0", FACE_SETTINGS_DB: ":memory:", FACE_RATE_LIMIT: "1000",
 		FACE_CHAT_TIMEOUT: "400", FACE_IDLE_TIMEOUT: "300", OPENCLAW_GATEWAY_URL: gatewayUrl,
-		OPENCLAW_GATEWAY_TOKEN: "",
 	};
-	const previous = Object.keys(settings).map(key => [key, process.env[key]] as const);
+	const previous = Object.keys(process.env).filter(key => /^(FACE|OPENCLAW)_/.test(key))
+		.map(key => [key, process.env[key]!] as const);
 	try {
+		for (const [key] of previous) delete process.env[key];
 		Object.assign(process.env, settings);
 		({ server } = await import("@agentface/server"));
 	} finally {
-		for (const [key, value] of previous) {
-			if (value === undefined) delete process.env[key];
-			else process.env[key] = value;
-		}
+		for (const key of Object.keys(settings)) delete process.env[key];
+		for (const [key, value] of previous) process.env[key] = value;
 	}
 	base = `http://127.0.0.1:${server.port}`;
 	await connectViewer();
