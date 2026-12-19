@@ -7,8 +7,8 @@ class RequestResponsePair { constructor(readonly request: string, readonly respo
 Object.assign(globalThis, { WebSocketRequestResponsePair: RequestResponsePair });
 
 /** One room's storage, alarm and sockets. They outlive the FaceRoom, which Cloudflare drops when a room sleeps. */
-export function fakeRoom(env: unknown, sockets: { viewer?: object[]; agent?: object[] } = {}) {
-	const store = new Map<string, unknown>();
+export function fakeRoom(env: unknown, sockets: { viewer?: object[]; agent?: object[] } = {}, stored: Record<string, unknown> = {}) {
+	const store = new Map<string, unknown>(Object.entries(stored));
 	const counts = { writes: 0, alarms: 0 };
 	const knownAgents = new Set<object>();
 	let alarm: number | null = null;
@@ -84,7 +84,7 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 		},
 	};
 
-	const rooms = new Map<string, { room: ReturnType<typeof fakeRoom>; agents: { closed?: number }[] }>();
+	const rooms = new Map<string, { room: ReturnType<typeof fakeRoom>; agents: { closed?: number }[]; viewers: { send(message: string): void }[] }>();
 	const env = {
 		FACE_REGISTRY: registry, FACE_API_KEY: "", OPENCLAW_GATEWAY_URL: "", OPENCLAW_GATEWAY_TOKEN: "",
 		OPENCLAW_SESSION_KEY: "", GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret", ADMIN_GITHUB_IDS: "",
@@ -94,7 +94,8 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 		const existing = rooms.get(name);
 		if (existing) return existing;
 		const agents: { closed?: number; close(code: number): void }[] = [];
-		const entry = { room: fakeRoom(env, { agent: agents }), agents };
+		const viewers: { send(message: string): void }[] = [];
+		const entry = { room: fakeRoom(env, { agent: agents, viewer: viewers }), agents, viewers };
 		rooms.set(name, entry);
 		return entry;
 	}
@@ -112,6 +113,14 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 			kv.set(`session:${token}`, JSON.stringify({ githubUser, ...(githubId !== null && { githubId }), githubAvatar: "", createdAt: "now" }));
 			return `oface_session=${token}`;
 		},
+		/** A viewer already connected to a face; returns every message it receives. */
+		watch(name: string): any[] {
+			const messages: any[] = [];
+			open(name).viewers.push({ send: (message: string) => messages.push(JSON.parse(message)) });
+			return messages;
+		},
+		/** The face's room forgets everything in memory, as when it sleeps. */
+		sleep: (name: string) => open(name).room.sleep(),
 		connectAgent(name: string) {
 			const socket: { closed?: number; close(code: number): void } = { close(code) { socket.closed = code; } };
 			open(name).agents.push(socket);

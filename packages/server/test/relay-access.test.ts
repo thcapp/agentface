@@ -164,3 +164,87 @@ describe("rate buckets", () => {
 		expect(limiter.size).toBe(1);
 	});
 });
+
+/** A viewer socket that collects every message. */
+async function viewer(relay: Relay): Promise<{ messages: any[]; close(): void }> {
+	const messages: any[] = [];
+	const socket = new WebSocket(`ws://127.0.0.1:${relay.port}/ws/viewer`);
+	socket.onmessage = event => messages.push(JSON.parse(event.data as string));
+	await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = () => reject(new Error("viewer could not connect")); });
+	await Bun.sleep(30);
+	return { messages, close: () => socket.close() };
+}
+
+/** A tenth of a second of 16-bit tone, with a marker no loudness track could contain. */
+function clip(): Uint8Array {
+	const samples = 1600;
+	const bytes = new Uint8Array(44 + samples * 2);
+	const view = new DataView(bytes.buffer);
+	const text = (at: number, value: string) => { for (let i = 0; i < value.length; i++) bytes[at + i] = value.charCodeAt(i); };
+	text(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); text(8, "WAVEfmt ");
+	view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+	view.setUint32(24, 16000, true); view.setUint32(28, 32000, true);
+	view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, "data"); view.setUint32(40, samples * 2, true);
+	for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, Math.round(Math.sin(i / 16000 * 2 * Math.PI * 200) * 6000), true);
+	return bytes;
+}
+
+/** One spoken line with a tool call before it, as OpenClaw sends with captions and activity on. */
+async function speakSecret(relay: Relay, key?: string) {
+	const auth: Record<string, string> = key ? { Authorization: `Bearer ${key}` } : {};
+	await fetch(relay.url + "/api/state", json({ state: "working", detail: "Calling: read_file ~/diary.txt" }, auth));
+	await fetch(relay.url + "/api/speak", json({ text: "Your PIN is 4321", emotion: "happy" }, auth));
+	await fetch(relay.url + "/api/audio", { method: "POST", headers: { "Content-Type": "audio/wav", ...auth }, body: clip() });
+	await Bun.sleep(60);
+}
+
+describe("what public viewers receive", () => {
+	test("an opened relay shows viewers the pose and moves the mouth, but keeps words and voice private", async () => {
+		const relay = await start({ FACE_HOST: "0.0.0.0", FACE_API_KEY: "k" });
+		const watcher = await viewer(relay);
+		await speakSecret(relay, "k");
+		const sent = JSON.stringify(watcher.messages);
+		expect(sent).not.toContain("4321");
+		expect(sent).not.toContain("diary");
+		expect(watcher.messages.filter(m => m.type === "state").map(m => m.state)).toContain("speaking");
+		expect(watcher.messages.some(m => m.type === "audio")).toBe(false);
+		const track = watcher.messages.find(m => m.type === "audio-level");
+		expect(track.frameMs).toBe(50);
+		expect(track.levels.length).toBe(2);
+		expect(track.levels[0]).toBeGreaterThan(0.2);
+
+		// A viewer that joins later gets the moods from history, not the words.
+		const late = await viewer(relay);
+		expect(late.messages.find(m => m.type === "history")?.entries.map((e: any) => e.type) ?? []).not.toContain("text");
+		expect(JSON.stringify(late.messages)).not.toContain("4321");
+		expect(JSON.stringify(await (await fetch(relay.url + "/api/state")).json())).not.toContain("4321");
+		watcher.close(); late.close();
+	});
+
+	test("the owner can share captions and voice on an opened relay", async () => {
+		const relay = await start({ FACE_HOST: "0.0.0.0", FACE_API_KEY: "k", FACE_SHARE_CAPTIONS: "1", FACE_SHARE_VOICE: "1" });
+		const watcher = await viewer(relay);
+		await speakSecret(relay, "k");
+		expect(watcher.messages.find(m => m.type === "state" && m.text)?.text).toBe("Your PIN is 4321");
+		expect(watcher.messages.find(m => m.type === "state" && m.detail)?.detail).toContain("diary");
+		expect(watcher.messages.find(m => m.type === "audio")?.data).toBe(Buffer.from(clip()).toString("base64"));
+		watcher.close();
+	});
+
+	test("a relay on this computer shares by default, and can be told not to", async () => {
+		const local = await start();
+		const mine = await viewer(local);
+		await speakSecret(local);
+		expect(mine.messages.some(m => m.text === "Your PIN is 4321")).toBe(true);
+		expect(mine.messages.some(m => m.type === "audio")).toBe(true);
+		mine.close();
+
+		const quiet = await start({ FACE_SHARE_CAPTIONS: "0", FACE_SHARE_VOICE: "0" });
+		const theirs = await viewer(quiet);
+		await speakSecret(quiet);
+		expect(JSON.stringify(theirs.messages)).not.toContain("4321");
+		expect(theirs.messages.some(m => m.type === "audio")).toBe(false);
+		expect(theirs.messages.some(m => m.type === "audio-level")).toBe(true);
+		theirs.close();
+	});
+});

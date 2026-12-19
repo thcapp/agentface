@@ -67,6 +67,8 @@ describe("audio playback lifecycle", () => {
 		(globalThis as any).speechSynthesis = synth;
 		// biome-ignore lint/suspicious/noExplicitAny: browser speech API stubs
 		(globalThis as any).window = { speechSynthesis: synth };
+		// biome-ignore lint/suspicious/noExplicitAny: browser event stub
+		(globalThis as any).CustomEvent = class { constructor(readonly type: string) {} };
 		// biome-ignore lint/suspicious/noExplicitAny: browser speech API stubs
 		(globalThis as any).SpeechSynthesisUtterance = class {
 			text: string;
@@ -91,6 +93,14 @@ describe("audio playback lifecycle", () => {
 			audioPendingTimer: null,
 			audioPendingTimeoutMs: 10,
 			audioDeferredText: null,
+			levelTrack: [],
+			levelRafId: null,
+			levelLineHeard: false,
+			audioEndings: 0,
+			dispatchEvent(e: { type: string }) {
+				if (e.type === "face-audio-ended") (this as { audioEndings: number }).audioEndings++;
+			},
+			stopLevelLoop: P.stopLevelLoop,
 			chunks: [] as string[],
 			getAttribute: () => null,
 			ttsEnsureActivation() {},
@@ -164,6 +174,8 @@ describe("audio playback lifecycle", () => {
 
 		expect(stub.audioPhase).toBe("idle");
 		expect(stub.audioAuthoritative).toBe(false);
+		// The chunk may still be decoding: its playback reports the end, not audio-done.
+		expect(stub.audioEndings).toBe(0);
 
 		call("ttsSpeak", "after audio");
 		expect(spoken).toEqual(["after audio"]);
@@ -271,6 +283,100 @@ describe("audio playback lifecycle", () => {
 		expect(voice.onend).toBeNull();
 		expect(voice.onboundary).toBeNull();
 		expect(stub.ttsUtterance).toBeNull();
+	});
+
+	// A face that keeps its voice private sends viewers how loud it is, not the recording.
+	describe("loudness track", () => {
+		let now: number;
+		let amplitudes: number[];
+		let ended: number;
+		beforeEach(() => {
+			now = 1000;
+			amplitudes = [];
+			ended = 0;
+			Object.assign(stub, {
+				audioEnabled: false,
+				levelTrack: [],
+				levelFrameMs: 50,
+				levelStartedAt: 0,
+				levelRafId: null,
+				levelNow: () => now,
+				startLevelLoop() {},
+				stopLevelLoop: P.stopLevelLoop,
+				queueLevels: P.queueLevels,
+				tickLevels: P.tickLevels,
+				renderer: { setState: (s: { amplitude?: number }) => { if (s.amplitude !== undefined) amplitudes.push(s.amplitude); } },
+				dispatchEvent: (e: { type: string }) => { if (e.type === "face-audio-ended") ended++; },
+			});
+		});
+		const tick = (at: number) => { now = at; return call("tickLevels", at); };
+
+		test("a silent viewer moves the mouth in time with the voice", () => {
+			call("handleAudioMessage", { type: "audio-seq", seq: 1 });
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: [0.2, 0.8, 0.4] });
+			expect(stub.audioPhase).toBe("active");
+			tick(1000); tick(1060); tick(1120);
+			expect(amplitudes).toEqual([0.2, 0.8, 0.4]);
+			// The track ran out before audio-done: the mouth closes and waits.
+			tick(1160);
+			expect(amplitudes.at(-1)).toBe(0);
+			expect(stub.audioPhase).toBe("active");
+			call("handleAudioMessage", { type: "audio-done", seq: 1 });
+			expect(stub.audioPhase).toBe("idle");
+			expect(ended).toBe(1);
+		});
+
+		test("audio-done during the track waits for the track to finish", () => {
+			call("handleAudioMessage", { type: "audio-seq", seq: 1 });
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: [0.5, 0.5] });
+			call("handleAudioMessage", { type: "audio-done", seq: 1 });
+			expect(stub.audioPhase).toBe("active");
+			tick(1060);
+			expect(amplitudes).toEqual([0.5]);
+			tick(1100);
+			expect(amplitudes.at(-1)).toBe(0);
+			expect(stub.audioPhase).toBe("idle");
+			expect(ended).toBe(1);
+		});
+
+		test("clips of one line play back to back", () => {
+			call("handleAudioMessage", { type: "audio-seq", seq: 1 });
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: [0.1, 0.2] });
+			now = 1030;
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: [0.9] });
+			tick(1010); tick(1060); tick(1110);
+			expect(amplitudes).toEqual([0.1, 0.2, 0.9]);
+		});
+
+		test("a new line replaces the old one, and older tracks are ignored", () => {
+			call("handleAudioMessage", { type: "audio-seq", seq: 1 });
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: [0.3, 0.3, 0.3] });
+			call("handleAudioMessage", { type: "audio-seq", seq: 2 });
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: [0.9] });
+			expect(stub.levelTrack).toEqual([]);
+			now = 1200;
+			call("handleAudioMessage", { type: "audio-level", seq: 2, frameMs: 50, levels: [0.6] });
+			tick(1210);
+			expect(amplitudes).toEqual([0.6]);
+		});
+
+		test("a malformed track can't break the face", () => {
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: "loud" });
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 0, levels: [0.5] });
+			expect(stub.levelTrack).toEqual([]);
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: [Number.NaN, 7, -1, "x", 0.5] });
+			expect(stub.levelTrack).toEqual([0, 1, 0, 0, 0.5]);
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: new Array(20_000).fill(0.5) });
+			expect((stub.levelTrack as number[]).length).toBeLessThanOrEqual(12_000);
+		});
+
+		test("losing the socket closes the mouth and drops the track", () => {
+			call("handleAudioMessage", { type: "audio-seq", seq: 1 });
+			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: [0.7, 0.7] });
+			call("wsDisconnect");
+			expect(stub.levelTrack).toEqual([]);
+			expect(stub.audioPhase).toBe("idle");
+		});
 	});
 });
 

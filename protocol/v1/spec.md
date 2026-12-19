@@ -231,7 +231,8 @@ Agent auth: `?token=<key>` query parameter.
 |------|--------|-------------|
 | `state` | All state fields, `_ts` (Unix milliseconds) | Full state broadcast |
 | `history` | `entries` (array of `{type, ts, data}`) | Local server only, sent on connect if there is recent history |
-| `audio` | `data` (base64), `format` ("wav"), `seq` (int) | Audio chunk for playback |
+| `audio` | `data` (base64), `format` ("wav"), `seq` (int) | Audio chunk for playback, when the owner shares the voice |
+| `audio-level` | `levels` (numbers 0–1), `frameMs` (int), `seq` (int) | How loud a clip is, sent instead of `audio` when the voice is private. Drives the mouth only |
 | `audio-done` | `seq` (int) | End of audio stream — viewer should play remaining buffer then stop |
 | `audio-seq` | `seq` (int), `expectAudio` (bool) | New speech started — viewer should flush old audio queue |
 | `pong` | — | Keepalive response |
@@ -240,6 +241,7 @@ Agent auth: `?token=<key>` query parameter.
 ```json
 {"type": "state", "state": "thinking", "emotion": "neutral", ...}
 {"type": "audio", "data": "UklGR...", "format": "wav", "seq": 3}
+{"type": "audio-level", "levels": [0, 0.42, 0.61, 0.3], "frameMs": 50, "seq": 3}
 {"type": "audio-done", "seq": 3}
 {"type": "audio-seq", "seq": 4}
 {"type": "pong"}
@@ -292,6 +294,22 @@ Agent ─ {state:"idle"} ──►│                        │
 ```
 
 The `seq` field allows viewers to discard audio from a previous utterance when a new one starts. When the viewer receives `audio-seq` with a new sequence number, it flushes any buffered audio from the old sequence.
+
+### What viewers receive
+
+A viewer link needs no key, so anyone who has it, or sees it in a stream, can watch. The owner decides what viewers get beyond the pose:
+
+| Setting | Off (default) | On |
+|---------|---------------|----|
+| Captions | `text` and `detail` are `null` in every viewer message, snapshot (`GET /api/state`) and replayed history | Viewers get the reply text and activity details |
+| Voice | Viewers get `audio-level` instead of `audio`: one loudness value per 50 ms, enough to move the mouth | Viewers get the recording as `audio` |
+
+Agents and key holders always get the full state back from their own requests. A change applies at once, including to viewers already watching.
+
+- **Hosted faces:** `PUT /:username/api/config` with `{"config": {"captions": true, "voice": true}}`, or the switches on the account page. Only `true` or `false` are accepted.
+- **Self-hosted relay:** `FACE_SHARE_CAPTIONS=1` and `FACE_SHARE_VOICE=1`. Both default to on while the relay listens only on this computer, and to off once `FACE_HOST` opens it.
+
+A loudness track uses the same scale as the viewer's own analyser (RMS × 3, capped at 1), so the mouth moves the same either way. A clip that cannot be read as 8-bit, 16-bit or float PCM WAV is not forwarded while the voice is private.
 
 ### Built-in TTS Fallback
 

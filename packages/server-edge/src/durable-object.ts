@@ -14,6 +14,7 @@ import { parseHold, remaining } from "@agentface/server/appearance";
 import { characters, savedAppearance } from "./appearance.js";
 import { loadRecord, changeRecord, checkKey, claimHandler, needsKey, providedKey, type RecordChange } from "./face-record.js";
 import { RateLimiter } from "@agentface/server/rate-limit";
+import { type Sharing, decodeBase64, readSharing, viewerAudio, viewerState } from "@agentface/server/sharing";
 import { type AccountRequest, accountHandler } from "./account-limits.js";
 import { galleryHandler, type GalleryRequest } from "./gallery-index.js";
 import { LiveState } from "./live-state.js";
@@ -40,6 +41,10 @@ export class FaceRoom implements DurableObject {
 	private live: LiveState;
 	/** Kept in memory: a room that sleeps has had no updates for a while anyway. */
 	private updates = new RateLimiter(UPDATES_PER_SECOND);
+	/** What the owner shares with viewers, read from the saved record when first needed. */
+	private sharing: Sharing | null = null;
+	/** Bumped by each change, so a read that started before it cannot restore the old choice. */
+	private sharingVersion = 0;
 
 	constructor(ctx: DurableObjectState, env: FaceRoomEnv) {
 		this.ctx = ctx;
@@ -75,6 +80,8 @@ export class FaceRoom implements DurableObject {
 			}
 		}
 
+		if (username && !url.pathname.startsWith("/internal/")) await this.learnSharing(username);
+
 		if (request.method === "POST" && AGENT_UPDATES.has(url.pathname) && !this.updates.checkIp("room")) {
 			return Response.json({ error: `Too many updates. A face accepts ${UPDATES_PER_SECOND} a second.` }, { status: 429, headers: corsHeaders() });
 		}
@@ -99,7 +106,7 @@ export class FaceRoom implements DurableObject {
 			if (role === "agent" && username) server.serializeAttachment(username);
 
 			if (role === "viewer") {
-				server.send(JSON.stringify({ type: "state", ...this.live.current }));
+				server.send(JSON.stringify(viewerState(this.live.current, this.shared)));
 				await this.ctx.blockConcurrencyWhile(async () => {
 					const appearance = await this.viewerAppearance(username ?? "").catch(() => null);
 					if (appearance) server.send(JSON.stringify(appearance));
@@ -148,6 +155,7 @@ export class FaceRoom implements DurableObject {
 			try {
 				const contentType = request.headers.get("content-type") || "";
 				let b64: string;
+				let bytes: Uint8Array;
 				let seq = this.live.audioSeq;
 				let durationMs = 0;
 
@@ -156,6 +164,7 @@ export class FaceRoom implements DurableObject {
 					if (raw.byteLength > DEFAULT_MAX_AUDIO_BYTES) {
 						return Response.json({ error: "Audio payload too large" }, { status: 413, headers: corsHeaders() });
 					}
+					bytes = raw;
 					b64 = encodeBase64(raw);
 					durationMs = binaryDurationMs(raw);
 				} else {
@@ -166,6 +175,7 @@ export class FaceRoom implements DurableObject {
 						return Response.json({ error: "Audio payload too large" }, { status: 413, headers: corsHeaders() });
 					}
 					seq = readAudioSeq(body.seq, this.live.audioSeq);
+					bytes = this.shared.voice ? new Uint8Array(0) : decodeBase64(b64);
 					durationMs = base64DurationMs(b64);
 				}
 
@@ -175,8 +185,8 @@ export class FaceRoom implements DurableObject {
 					this.resetIdleDeadline();
 					await this.live.save();
 				}
-				const msg = JSON.stringify({ type: "audio", data: b64, format: "wav", seq });
-				this.broadcastToViewers(msg);
+				const msg = viewerAudio(bytes, b64, seq, this.shared);
+				if (msg) this.broadcastToViewers(msg);
 				return Response.json({ ok: true, seq }, { headers: corsHeaders() });
 			} catch {
 				return Response.json({ error: "Invalid request" }, { status: 400, headers: corsHeaders() });
@@ -230,7 +240,8 @@ export class FaceRoom implements DurableObject {
 
 		// GET /api/state
 		if (url.pathname === "/api/state" && request.method === "GET") {
-			return Response.json(publicState(this.live.current), { headers: corsHeaders() });
+			const snapshot = { ...publicState(this.live.current), ...(!this.shared.captions && { text: null, detail: null }) };
+			return Response.json(snapshot, { headers: corsHeaders() });
 		}
 
 		// GET /health
@@ -256,6 +267,10 @@ export class FaceRoom implements DurableObject {
 		const result = await changeRecord(this.ctx, this.env, change, appearance => {
 			if (!remaining(this.live.hold)) this.broadcastToViewers(JSON.stringify(appearance));
 		});
+		// Viewers that are already watching follow a new choice at once.
+		this.sharing = null;
+		this.sharingVersion++;
+		if (result.ok && change.action !== "release") await this.learnSharing(change.username);
 		if (result.ok && change.action !== "configure") {
 			// The old key stops working now, including for agents that are already connected.
 			for (const agent of this.getAgents()) agent.close(4001, "Access key changed");
@@ -284,6 +299,8 @@ export class FaceRoom implements DurableObject {
 			}
 			if (role === "viewer") return; // viewers can only ping
 			if (!this.updates.checkIp("room")) return;
+			const username = ws.deserializeAttachment?.();
+			if (typeof username === "string") await this.learnSharing(username);
 
 			if (data.type === "appearance") {
 				if (!await this.hold(data, ws.deserializeAttachment?.() ?? "")) {
@@ -346,8 +363,22 @@ export class FaceRoom implements DurableObject {
 
 	// ── Internal helpers ──
 
+	/** Nothing is shared until the saved record says so. */
+	private get shared(): Sharing {
+		return this.sharing ?? { captions: false, voice: false };
+	}
+
+	private async learnSharing(username: string): Promise<void> {
+		if (this.sharing) return;
+		const version = this.sharingVersion;
+		try {
+			const sharing = readSharing((await loadRecord(this.ctx, this.env, username))?.config);
+			if (version === this.sharingVersion) this.sharing = sharing;
+		} catch { /* Unreadable for now: share nothing and ask again next time. */ }
+	}
+
 	private broadcast(): void {
-		const msg = JSON.stringify({ type: "state", ...this.live.current });
+		const msg = JSON.stringify(viewerState(this.live.current, this.shared));
 		this.broadcastToViewers(msg);
 		clearEphemeral(this.live.current);
 	}

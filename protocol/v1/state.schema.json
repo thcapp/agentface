@@ -96,7 +96,7 @@
     },
     "type": {
       "type": "string",
-      "enum": ["state", "appearance", "reset", "ping", "pong", "audio", "audio-done", "audio-seq", "history", "error"],
+      "enum": ["state", "appearance", "reset", "ping", "pong", "audio", "audio-level", "audio-done", "audio-seq", "history", "error"],
       "description": "Message type for WebSocket framing. Omit for HTTP."
     },
     "data": {
@@ -111,7 +111,19 @@
     "seq": {
       "type": "integer",
       "minimum": 0,
-      "description": "Audio sequence number for stream identity (type=audio/audio-done/audio-seq)"
+      "description": "Audio sequence number for stream identity (type=audio/audio-level/audio-done/audio-seq)"
+    },
+    "levels": {
+      "type": "array",
+      "items": { "type": "number", "minimum": 0, "maximum": 1 },
+      "maxItems": 12000,
+      "description": "Loudness of one clip, one value per frameMs, sent instead of the recording when the owner keeps the voice private (type=audio-level only)"
+    },
+    "frameMs": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 1000,
+      "description": "Milliseconds each entry of levels covers (type=audio-level only)"
     },
     "expectAudio": {
       "type": "boolean",

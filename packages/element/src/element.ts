@@ -36,6 +36,9 @@ function createShadowContent(): DocumentFragment {
 	return frag;
 }
 
+/** Ten minutes of a loudness track, the longest clip a relay accepts. */
+const MAX_LEVELS = 12_000;
+
 export class OpenFaceElement extends HTMLElement {
 	static get observedAttributes() {
 		return ["state", "emotion", "amplitude", "look-x", "look-y", "color", "face", "outfit", "server", "style-variant", "shape", "audio-enabled", "volume", "debug-overlay", "tts", "tts-voice", "tts-rate", "tts-pitch"];
@@ -97,6 +100,14 @@ export class OpenFaceElement extends HTMLElement {
 	private audioSeq = 0;
 	private audioStreamEnded = false;
 	private audioRafId: number | null = null;
+	// A face that keeps its voice private sends a loudness track instead: one level
+	// every levelFrameMs, enough to move the mouth without the recording.
+	private levelTrack: number[] = [];
+	private levelFrameMs = 50;
+	private levelStartedAt = 0;
+	private levelRafId: number | null = null;
+	/** This line has played a loudness track, so it owes a face-audio-ended. */
+	private levelLineHeard = false;
 	private volumeValue = 0.8;
 	private readonly maxAudioQueue = 120;
 
@@ -639,6 +650,9 @@ export class OpenFaceElement extends HTMLElement {
 		this.audioQueue = [];
 		this.audioSeq = 0;
 		this.audioStreamEnded = false;
+		this.levelTrack = [];
+		this.levelLineHeard = false;
+		this.stopLevelLoop();
 		this.audioReleaseAuthority();
 		this.renderer?.setState({ amplitude: 0 });
 	}
@@ -800,12 +814,14 @@ export class OpenFaceElement extends HTMLElement {
 	 * Route an audio protocol message through the playback lifecycle.
 	 * Split out of the socket handler so the lifecycle is directly testable.
 	 */
-	private handleAudioMessage(data: { type?: string; seq?: number; data?: string; expectAudio?: boolean }): void {
+	private handleAudioMessage(data: { type?: string; seq?: number; data?: string; expectAudio?: boolean; levels?: unknown; frameMs?: unknown }): void {
 		if (data.type === "audio-seq") {
 			if (typeof data.seq === "number" && data.seq > this.audioSeq) {
 				this.audioSeq = data.seq;
 				this.audioQueue = [];
 				this.audioStreamEnded = false;
+				this.levelTrack = [];
+				this.levelLineHeard = false;
 				// The bump always invalidates stale audio; only a sender that expects to
 				// deliver audio should hold TTS back. Absent field = older sender, so
 				// assume audio may follow and let the bounded timeout handle it.
@@ -832,12 +848,90 @@ export class OpenFaceElement extends HTMLElement {
 			return;
 		}
 
-		if (data.type === "audio-done" && this.audioEnabled) {
+		// Silent: a muted viewer still moves the mouth from it.
+		if (data.type === "audio-level") {
+			if (typeof data.seq === "number") {
+				if (data.seq < this.audioSeq) return;
+				if (data.seq > this.audioSeq) {
+					this.audioSeq = data.seq;
+					this.audioQueue = [];
+					this.audioStreamEnded = false;
+					this.levelTrack = [];
+					this.levelLineHeard = false;
+				}
+			}
+			if (this.queueLevels(data.levels, data.frameMs)) this.audioEnterActive();
+			return;
+		}
+
+		// Not gated on audioEnabled: a loudness track ends with it too, and ending only releases.
+		if (data.type === "audio-done") {
 			if (typeof data.seq !== "number" || data.seq === this.audioSeq) {
 				this.audioStreamEnded = true;
-				if (!this.audioPlaying && this.audioQueue.length === 0) this.audioReleaseAuthority();
+				if (!this.audioPlaying && this.audioQueue.length === 0 && this.levelTrack.length === 0) {
+					// A loudness track that already ran out ends the line now. Recorded audio
+					// may still be decoding here, so its playback reports the end instead.
+					const heard = this.levelLineHeard && this.audioPhase === "active";
+					this.audioReleaseAuthority();
+					if (heard) this.dispatchEvent(new CustomEvent("face-audio-ended", { bubbles: true, composed: true }));
+				}
 			}
 		}
+	}
+
+	private levelNow(): number {
+		return performance.now();
+	}
+
+	/** Add a clip's loudness after what is still to play. Returns false for a malformed track. */
+	private queueLevels(levels: unknown, frameMs: unknown): boolean {
+		if (!Array.isArray(levels) || typeof frameMs !== "number" || !(frameMs >= 10 && frameMs <= 1000)) return false;
+		const now = this.levelNow();
+		const played = Math.floor((now - this.levelStartedAt) / this.levelFrameMs);
+		if (this.levelTrack.length === 0 || played >= this.levelTrack.length) {
+			this.levelTrack = [];
+			this.levelStartedAt = now;
+			this.levelFrameMs = frameMs;
+		}
+		for (const level of levels) {
+			if (this.levelTrack.length >= MAX_LEVELS) break;
+			this.levelTrack.push(typeof level === "number" && Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0);
+		}
+		this.levelLineHeard = true;
+		this.startLevelLoop();
+		return true;
+	}
+
+	/** Show the level due now. When the track runs out, close the mouth; if the line is over, finish it. */
+	private tickLevels(now: number): void {
+		const index = Math.max(0, Math.floor((now - this.levelStartedAt) / this.levelFrameMs));
+		if (index < this.levelTrack.length) {
+			this.renderer?.setState({ amplitude: this.levelTrack[index]! });
+			return;
+		}
+		this.levelTrack = [];
+		this.renderer?.setState({ amplitude: 0 });
+		this.stopLevelLoop();
+		if (this.audioStreamEnded && this.audioPhase === "active") {
+			this.levelLineHeard = false;
+			this.audioReleaseAuthority();
+			this.dispatchEvent(new CustomEvent("face-audio-ended", { bubbles: true, composed: true }));
+		}
+	}
+
+	private startLevelLoop(): void {
+		if (this.levelRafId !== null) return;
+		const step = () => {
+			this.levelRafId = null;
+			this.tickLevels(this.levelNow());
+			if (this.levelTrack.length > 0) this.levelRafId = requestAnimationFrame(step);
+		};
+		this.levelRafId = requestAnimationFrame(step);
+	}
+
+	private stopLevelLoop(): void {
+		if (this.levelRafId !== null) cancelAnimationFrame(this.levelRafId);
+		this.levelRafId = null;
 	}
 
 	/** A sequence was announced. Cancel stale speech, but only wait a bounded time. */

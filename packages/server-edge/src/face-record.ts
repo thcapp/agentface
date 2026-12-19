@@ -139,6 +139,9 @@ function applySettings(record: ClaimRecord, updates: unknown): string | null {
 		record.face = updates.face as string;
 	}
 	if (config?.pack !== undefined && config.pack !== null && !parsePackRef(config.pack)) return "Invalid appearance in config.pack";
+	for (const choice of ["captions", "voice"]) {
+		if (config?.[choice] !== undefined && typeof config[choice] !== "boolean") return `config.${choice} must be true or false`;
+	}
 
 	const next = { ...record.config };
 	// The newest choice is the one shown. An earlier custom look must not hide it.

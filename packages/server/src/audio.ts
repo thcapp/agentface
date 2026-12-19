@@ -39,6 +39,64 @@ export function base64DurationMs(data: string): number {
 	}
 }
 
+/** How often a loudness track samples the voice. */
+export const LEVEL_FRAME_MS = 50;
+
+/**
+ * How loud a WAV clip is, every 50 ms, from 0 to 1. This is enough to move a
+ * mouth, and is all a viewer gets when the owner keeps the voice private.
+ * Scaled as <open-face> scales its own analyser, so both look the same.
+ * Returns null for anything but 8-bit, 16-bit or float PCM.
+ */
+export function audioLevels(bytes: Uint8Array): { frameMs: number; levels: number[] } | null {
+	const text = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
+	if (bytes.length < 44 || text(0) !== "RIFF" || text(8) !== "WAVE") return null;
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	let format = 0, channels = 0, rate = 0, bits = 0, start = -1, end = 0;
+	for (let at = 12; at + 8 <= bytes.length;) {
+		const id = text(at);
+		const size = view.getUint32(at + 4, true);
+		if (id === "fmt " && size >= 16 && at + 24 <= bytes.length) {
+			format = view.getUint16(at + 8, true);
+			channels = view.getUint16(at + 10, true);
+			rate = view.getUint32(at + 12, true);
+			bits = view.getUint16(at + 22, true);
+			// WAVE_FORMAT_EXTENSIBLE keeps the real format in its sub-format GUID.
+			if (format === 0xfffe && size >= 26 && at + 34 <= bytes.length) format = view.getUint16(at + 32, true);
+		} else if (id === "data") {
+			start = at + 8;
+			end = Math.min(bytes.length, start + size);
+			break;
+		}
+		at += 8 + size + (size & 1);
+	}
+	const reader: ((at: number) => number) | null =
+		format === 1 && bits === 16 ? at => view.getInt16(at, true) / 32768
+		: format === 1 && bits === 8 ? at => (bytes[at]! - 128) / 128
+		: format === 3 && bits === 32 ? at => view.getFloat32(at, true)
+		: null;
+	if (!reader || start < 0 || channels < 1 || rate < 1) return null;
+
+	const step = bits / 8;
+	const frameBytes = step * channels;
+	const total = Math.floor((end - start) / frameBytes);
+	const perLevel = Math.max(1, Math.round(rate * LEVEL_FRAME_MS / 1000));
+	const levels: number[] = [];
+	for (let first = 0; first < total; first += perLevel) {
+		const last = Math.min(total, first + perLevel);
+		let sum = 0;
+		for (let i = first; i < last; i++) {
+			let sample = 0;
+			for (let c = 0; c < channels; c++) sample += reader(start + i * frameBytes + c * step);
+			sample /= channels;
+			sum += sample * sample;
+		}
+		const level = Math.min(1, Math.sqrt(sum / (last - first)) * 3);
+		levels.push(Math.round(level * 100) / 100);
+	}
+	return { frameMs: LEVEL_FRAME_MS, levels };
+}
+
 /** Spreading a whole clip into one call overflows the stack, so encode in blocks. */
 export function encodeBase64(bytes: Uint8Array): string {
 	let binary = "";

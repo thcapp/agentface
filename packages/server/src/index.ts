@@ -20,6 +20,7 @@ import {
 import { DEFAULT_CHAT_TIMEOUT_MS, DEFAULT_MAX_CHAT_CHARS, relayChat } from "./gateway.js";
 import { clearEphemeral, createDefaultState, holdsWithoutTimeout, mergeState, publicState } from "./state.js";
 import type { FaceStateData } from "./state.js";
+import { decodeBase64, viewerAudio, viewerHistory, viewerState } from "./sharing.js";
 
 const PORT = parseInt(process.env.FACE_PORT || "9999");
 // Only this computer can reach the relay unless FACE_HOST opens it, and opening it needs a key.
@@ -33,6 +34,12 @@ if (problem) {
 	console.error(problem);
 	process.exit(1);
 }
+// What viewers may see and hear. On this computer, everything; opened up, only the pose.
+const shareByDefault = isLoopback(HOST) ? "1" : "0";
+const SHARING = {
+	captions: (process.env.FACE_SHARE_CAPTIONS || shareByDefault) === "1",
+	voice: (process.env.FACE_SHARE_VOICE || shareByDefault) === "1",
+};
 const IDLE_TIMEOUT_MS = parseInt(process.env.FACE_IDLE_TIMEOUT || "30000");
 const GATEWAY_URL = process.env.OPENCLAW_GATEWAY_URL || "";
 const GATEWAY_TOKEN = process.env.OPENCLAW_GATEWAY_TOKEN || "";
@@ -151,7 +158,7 @@ function checkAgentPresence() {
 // --- Broadcast ---
 
 function broadcastState() {
-	const msg = JSON.stringify({ type: "state", ...currentState });
+	const msg = JSON.stringify(viewerState(currentState, SHARING));
 	for (const ws of viewers) ws.send(msg);
 }
 
@@ -294,6 +301,7 @@ export const server = Bun.serve<WsData>({
 			try {
 				const contentType = req.headers.get("content-type") || "";
 				let b64: string;
+				let bytes: Uint8Array;
 				let seq = audioSeq;
 				let durationMs = 0;
 
@@ -303,6 +311,7 @@ export const server = Bun.serve<WsData>({
 					if (!raw) {
 						return Response.json({ error: "Audio payload too large" }, { status: 413, headers });
 					}
+					bytes = raw;
 					b64 = encodeBase64(raw);
 					durationMs = binaryDurationMs(raw);
 					log("AUDIO", `binary ${(raw.byteLength / 1024).toFixed(0)}KB seq=${seq} → ${viewers.size} viewers`);
@@ -317,6 +326,7 @@ export const server = Bun.serve<WsData>({
 						return Response.json({ error: "Audio payload too large" }, { status: 413, headers });
 					}
 					seq = readAudioSeq(body.seq, audioSeq);
+					bytes = SHARING.voice ? new Uint8Array(0) : decodeBase64(b64);
 					durationMs = base64DurationMs(b64);
 					log("AUDIO", `json ${(b64.length / 1024).toFixed(0)}KB seq=${seq} → ${viewers.size} viewers`);
 				}
@@ -326,8 +336,8 @@ export const server = Bun.serve<WsData>({
 					playback.add(durationMs);
 					resetIdleTimer();
 				}
-				const msg = JSON.stringify({ type: "audio", data: b64, format: "wav", seq });
-				for (const ws of viewers) ws.send(msg);
+				const msg = viewerAudio(bytes, b64, seq, SHARING);
+				if (msg) for (const ws of viewers) ws.send(msg);
 				return Response.json({ ok: true, seq }, { headers });
 			} catch {
 				return Response.json({ error: "Invalid request" }, { status: 400, headers });
@@ -403,7 +413,8 @@ export const server = Bun.serve<WsData>({
 
 		// GET /api/state
 		if (url.pathname === "/api/state" && req.method === "GET") {
-			return Response.json(publicState(currentState), { headers: CORS_HEADERS });
+			const snapshot = { ...publicState(currentState), ...(!SHARING.captions && { text: null, detail: null }) };
+			return Response.json(snapshot, { headers: CORS_HEADERS });
 		}
 
 		// GET /api/history — recent state history for late-joining viewers
@@ -457,10 +468,11 @@ export const server = Bun.serve<WsData>({
 			if (role === "viewer") {
 				viewers.add(ws as unknown as WebSocket);
 				// Send current state + history for late-joining viewers
-				ws.send(JSON.stringify({ type: "state", ...currentState }));
+				ws.send(JSON.stringify(viewerState(currentState, SHARING)));
 				if (savedFace || hold) ws.send(JSON.stringify(appearance()));
-				if (stateHistory.length > 0) {
-					ws.send(JSON.stringify({ type: "history", entries: stateHistory }));
+				const history = viewerHistory(stateHistory, SHARING);
+				if (history.length > 0) {
+					ws.send(JSON.stringify({ type: "history", entries: history }));
 				}
 				log("VIEWER_CONNECT", `total=${viewers.size} history=${stateHistory.length}`);
 			} else if (role === "agent") {
@@ -528,5 +540,6 @@ log("START", `Agentface server listening on http://${shown}:${server.port}`);
 log("START", `API:    http://127.0.0.1:${server.port}/api/state`);
 log("START", `Health: http://127.0.0.1:${server.port}/health`);
 log("START", `WS:     ws://127.0.0.1:${server.port}/ws/viewer`);
+log("START", `Viewers get: the pose${SHARING.captions ? ", captions" : ""}${SHARING.voice ? ", voice" : ", a loudness track for the mouth"} (FACE_SHARE_CAPTIONS, FACE_SHARE_VOICE)`);
 if (API_KEY) log("START", "API key auth enabled");
 else log("START", "WARNING: No FACE_API_KEY set — API is open");

@@ -120,6 +120,31 @@ async function checkVoice(page: Page, socket: WebSocketRoute, audible: boolean) 
 	console.log("PASS", page.url(), "mouth", mouth.toFixed(2), "output", output.toFixed(2));
 }
 
+// A face that keeps its voice private sends a loudness track. The mouth follows it in silence.
+async function checkLevels(page: Page, socket: WebSocketRoute) {
+	await page.evaluate(() => {
+		const face = document.querySelector<Face>("open-face")!;
+		delete face.dataset.levels;
+		const seen: number[] = [];
+		const measure = () => {
+			seen.push(face.amplitude);
+			if (!face.dataset.levels) requestAnimationFrame(measure);
+		};
+		requestAnimationFrame(measure);
+		face.addEventListener("face-audio-ended", () => {
+			face.dataset.levels = JSON.stringify({ peak: Math.max(...seen), last: face.amplitude });
+		}, { once: true });
+	});
+	socket.send(JSON.stringify({ type: "state", state: "speaking" }));
+	socket.send(JSON.stringify({ type: "audio-seq", seq: 7 }));
+	socket.send(JSON.stringify({ type: "audio-level", seq: 7, frameMs: 50, levels: [0, 0.6, 0.8, 0.6, 0.3, 0.7, 0.5, 0] }));
+	socket.send(JSON.stringify({ type: "audio-done", seq: 7 }));
+	const { peak, last } = JSON.parse((await page.locator("open-face[data-levels]").getAttribute("data-levels"))!);
+	ok(peak > 0.3, "a loudness track must move the mouth, got " + peak);
+	equal(last, 0, "the mouth closes when the track ends");
+	console.log("PASS", page.url(), "loudness track mouth", peak.toFixed(2));
+}
+
 const browser = await browserType.launch({ executablePath });
 try {
 	const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
@@ -191,8 +216,9 @@ try {
 	const voiced = await visit(live + "milo?audio=1&captions=1&bg=face", true);
 	await checkVoice(page, voiced, true);
 	equal((await pixels(page)).coverage, 1);
-	await visit(live + "milo?bg=chroma&audio=0&tts=1");
+	const silent = await visit(live + "milo?bg=chroma&audio=0&tts=1");
 	deepEqual((await pixels(page)).corner, [0, 255, 0, 255]);
+	await checkLevels(page, silent);
 	const face = page.locator("open-face");
 	equal(await face.getAttribute("tts"), null);
 	equal(await face.getAttribute("volume"), "0");

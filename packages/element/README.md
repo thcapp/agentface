@@ -121,6 +121,8 @@ When `audio-enabled` is set, the element handles audio natively:
 - Dispatches `face-audio-ended` when active stream chunks finish
 - On disconnect, stops the current voice and clears the queue, captions and sequence number before reconnecting. An interrupted stream does not emit a completion event.
 
+When the face's owner keeps the voice private, the relay sends `type:"audio-level"` instead: one loudness value (0-1) every `frameMs`. The element moves the mouth from it in time, plays no sound, and ends the line with `face-audio-ended` as it does for recorded audio. This works whether or not `audio-enabled` is set.
+
 ## Built-in TTS
 
 When the `tts` attribute is set, the element speaks text aloud using the browser's SpeechSynthesis API — no external TTS server needed:

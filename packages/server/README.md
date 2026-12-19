@@ -48,6 +48,7 @@ restore the face's background. The normal viewer keeps its sound and captions;
 - **Web pages**: a browser page on another site cannot write or open the agent socket. The server's own pages and scripts without an `Origin` header are judged by the key alone; list other sites in `FACE_ALLOWED_ORIGINS`
 - **Caller address**: rate limits use the connecting address. Set `FACE_TRUST_PROXY=1` only behind a reverse proxy that sets `X-Forwarded-For`
 - **Body limits**: every write is refused from its declared size before it is read
+- **What viewers get**: viewer links need no key. While the server listens only on this computer, viewers get captions and the voice. Once `FACE_HOST` opens it, they get the pose and a loudness track that moves the mouth, but no reply text, activity details or recording. `FACE_SHARE_CAPTIONS=1` and `FACE_SHARE_VOICE=1` share them; `0` keeps them private on this computer too
 - **Audio seq**: monotonic counter for speech interruption handling
 - **Audio safety**: `/api/audio` rejects oversized payloads (binary + base64 caps)
 - **Chat safety**: `/api/chat` rejects oversized messages
@@ -61,6 +62,8 @@ FACE_HOST=127.0.0.1           # 0.0.0.0 to accept other machines (requires FACE_
 FACE_API_KEY=
 FACE_ALLOWED_ORIGINS=         # comma-separated sites whose pages may write, e.g. https://studio.example
 FACE_TRUST_PROXY=             # 1 behind a reverse proxy that sets X-Forwarded-For
+FACE_SHARE_CAPTIONS=          # 1 or 0: viewers see reply text and activity (default: 1 on this computer, 0 when opened)
+FACE_SHARE_VOICE=             # 1 or 0: viewers hear the recording, not just a loudness track (same default)
 FACE_IDLE_TIMEOUT=30000
 FACE_MAX_VIEWERS=50
 FACE_MAX_AGENTS=5
@@ -77,6 +80,7 @@ OPENCLAW_SESSION_KEY=agent:main
 
 - Refuses to start with `FACE_HOST`: set `FACE_API_KEY` first.
 - `403` from a browser page: add that page's site to `FACE_ALLOWED_ORIGINS`.
+- Viewers on other machines see no captions or hear no voice: set `FACE_SHARE_CAPTIONS=1` or `FACE_SHARE_VOICE=1`.
 - `401 Unauthorized` on write APIs: set matching Bearer token (or `?token=`) when `FACE_API_KEY` is configured.
 - `429 Rate limited`: reduce burst volume or increase `FACE_RATE_LIMIT`.
 - `413` on audio/chat: increase `FACE_AUDIO_MAX_BYTES`/`FACE_AUDIO_MAX_B64_CHARS`/`FACE_CHAT_MAX_CHARS` if intentionally sending larger payloads.

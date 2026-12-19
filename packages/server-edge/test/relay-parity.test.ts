@@ -24,7 +24,9 @@ function edge(env: FaceRoomEnv = { OPENCLAW_GATEWAY_URL: gatewayUrl }): Relay {
 	const sent: any[] = [];
 	const viewer = { send: (message: string) => sent.push(JSON.parse(message)) };
 	// An agent using a private server's shared key, as the worker forwards it.
-	const room = fakeRoom({ FACE_API_KEY: "test-key", ...env }, { viewer: [viewer] });
+	// An owner who shares captions and voice, as the self-hosted relay does on this computer.
+	const claim = { username: "alice", apiKey: "own-key", face: "default", createdAt: "now", config: { captions: true, voice: true } };
+	const room = fakeRoom({ FACE_API_KEY: "test-key", ...env }, { viewer: [viewer] }, { claim, recordOwned: true });
 	return {
 		post: (path, body, type = "application/json") => room.fetch(new Request(`https://face.test${path}`, {
 			method: "POST", headers: { "Content-Type": type, Authorization: "Bearer test-key", "X-Face-Username": "alice" }, body: type === "application/json" ? JSON.stringify(body) : body as BodyInit,

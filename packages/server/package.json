@@ -10,7 +10,8 @@
     "./appearance": "./src/appearance.ts",
     "./audio": "./src/audio.ts",
     "./gateway": "./src/gateway.ts",
-    "./rate-limit": "./src/rate-limit.ts"
+    "./rate-limit": "./src/rate-limit.ts",
+    "./sharing": "./src/sharing.ts"
   },
   "scripts": {
     "start": "bun src/index.ts",
