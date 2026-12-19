@@ -10,6 +10,7 @@ import worker from "../packages/server-edge/src/worker.js";
 const assets = fileURLToPath(new URL("../packages/server-edge/public", import.meta.url));
 const cloud = fakeCloudflare({
 	"gallery:lantern-1": { id: "lantern-1", name: "Paper Lantern", author: "A", authorType: "anonymous", description: "", tags: [], createdAt: "1", downloads: 0, pack: PACK },
+	"gallery:gone": { id: "gone", name: "Removed Later", author: "A", authorType: "anonymous", description: "", tags: [], createdAt: "1", downloads: 0, pack: PACK },
 });
 const server = Bun.serve({
 	hostname: "127.0.0.1", port: 0,
@@ -113,8 +114,9 @@ try {
 	deepEqual(view.errors, []);
 	await view.close();
 
-	// An unavailable gallery face is named, and not overwritten.
-	await cloud.call("PUT", "/alice/api/config", { key, body: { face: "gallery:gone" } });
+	// A gallery face removed after it was chosen is named, and not overwritten.
+	equal((await cloud.call("PUT", "/alice/api/config", { key, body: { face: "gallery:gone" } })).status, 200);
+	cloud.kv.delete("gallery:gone");
 	view = await open(dashboard("alice", key));
 	match(await note(view.page) ?? "", /could not be loaded/);
 	equal(view.writes.length, 0);
