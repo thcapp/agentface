@@ -293,6 +293,8 @@ export function interpolate(
 	current.amplitude = dlerp(current.amplitude, target.amplitude, geom.lerpAmplitude * geom.animSpeed, dt);
 	let lookXTarget = target.lookX;
 	let lookYTarget = target.lookY;
+	// Match inkMotion: a directed gaze persists until both axes return to center.
+	const autoGaze = !ink && !ctx.reducedMotion && target.lookX === 0 && target.lookY === 0;
 
 	// Breathing
 	current.breathe = ctx.reducedMotion
@@ -344,8 +346,7 @@ export function interpolate(
 			browLTarget = -0.2;
 			browRTarget = 0.5;
 			tiltTarget = 0.02;
-			// Auto-gaze when no external lookAt push
-			if (!ink && !ctx.reducedMotion && ctx.lastLookAtElapsed > 2) {
+			if (autoGaze && ctx.lastLookAtElapsed > 2) {
 				lookXTarget = 0.3 + Math.sin(ctx.stateTime * 0.7) * 0.15;
 				lookYTarget = -0.3 + Math.cos(ctx.stateTime * 0.5) * 0.1;
 			}
@@ -406,7 +407,7 @@ export function interpolate(
 			mouthTarget = 0.04;
 			lidTarget = 1.0;
 			// Occasional subtle glance toward lower-left (input area)
-			if (!ink && !ctx.reducedMotion && ctx.lastLookAtElapsed > 3) {
+			if (autoGaze && ctx.lastLookAtElapsed > 3) {
 				const glanceCycle = Math.sin(ctx.stateTime * 0.4);
 				if (glanceCycle > 0.7) {
 					lookXTarget = -0.2;

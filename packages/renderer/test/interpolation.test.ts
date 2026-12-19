@@ -193,6 +193,26 @@ describe("interpolate", () => {
 		expect(current.mouthOpen).toBe(0);
 	});
 
+	test("directed glances wait for both gaze axes to return to center", () => {
+		for (const state of ["thinking", "waiting"] as const) {
+			for (const [x, y] of [[-1, 1], [0, 0.5], [0.5, 0]]) {
+				const { current, target, ctx, step } = fixture(false);
+				target.state = state;
+				target.lookX = x;
+				target.lookY = y;
+				step(4 * 60, 1 / 60); // Both auto-glances would be active here.
+				expect(current.lookX).toBeCloseTo(x, 4);
+				expect(current.lookY).toBeCloseTo(y, 4);
+				target.lookX = target.lookY = 0;
+				ctx.lastLookAtElapsed = 0;
+				step(90, 1 / 60);
+				expect(Math.hypot(current.lookX, current.lookY)).toBeLessThan(0.02);
+				step(14.5 * 60, 1 / 60); // At 20 s both automatic glances are active again.
+				expect(Math.hypot(current.lookX, current.lookY)).toBeGreaterThan(0.1);
+			}
+		}
+	});
+
 	test("does not accumulate micro-expression offsets into persistent gaze", () => {
 		const { current, target, micro, step } = fixture(false);
 		target.lookX = 0.95;
