@@ -219,14 +219,16 @@ export class FaceRenderer {
 	/** Update canvas dimensions (call after resize). */
 	resize(width: number, height: number): void {
 		const dpr = typeof devicePixelRatio !== "undefined" ? devicePixelRatio : 1;
-		if (width === this.width && height === this.height && dpr === this.pixelRatio) return;
+		const layoutChanged = width !== this.width || height !== this.height;
+		if (!layoutChanged && dpr === this.pixelRatio) return;
 		this.pixelRatio = dpr;
 		this.canvas.width = width * dpr;
 		this.canvas.height = height * dpr;
 		this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		this.width = width;
 		this.height = height;
-		this.resetAccessoryPhysics();
+		// Simulated points are in CSS pixels, independent of backing resolution.
+		if (layoutChanged) this.resetAccessoryPhysics();
 		this.pacer.invalidate();
 		// ResizeObserver runs after animation callbacks, before compositing. A
 		// cleared bitmap must show this pose now, without advancing either clock.
