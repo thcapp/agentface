@@ -21,6 +21,8 @@ export interface Addresses {
 	home: string | null;
 	/** The site and the cookie's address are different sites only for oface.io. */
 	cookieSameSite: "Lax" | "None";
+	/** Whether pages served from this computer (http://localhost, http://127.0.0.1) may act. */
+	loopback: boolean;
 }
 
 const SITE = "https://agentface.app";
@@ -31,6 +33,7 @@ const agentface = {
 	afterLogin: `${SITE}/account`,
 	claim: SITE,
 	cookieSameSite: "Lax",
+	loopback: false,
 } as const;
 
 export const OFACE: Addresses = {
@@ -42,26 +45,54 @@ export const OFACE: Addresses = {
 	claim: "https://agentface.app/#claim",
 	home: null,
 	cookieSameSite: "None",
+	loopback: true,
 };
 
 const isLocal = (hostname: string) => hostname === "localhost" || hostname === "127.0.0.1";
 
-export function addressesFor(url: URL): Addresses {
+/**
+ * `RETIRED_ORIGINS`: origins that no longer act for signed-in visitors, comma
+ * separated, for example the earlier site. `loopback` retires pages served from
+ * the visitor's own computer, except on a server that is itself on this computer.
+ * Unset, nothing changes. Viewers are never affected: they need no trust.
+ */
+export function retiredOrigins(raw: string | undefined): { origins: Set<string>; loopback: boolean } {
+	const origins = new Set<string>();
+	let loopback = false;
+	for (const entry of (raw ?? "").split(",").map(item => item.trim()).filter(Boolean)) {
+		if (entry === "loopback") loopback = true;
+		else {
+			try { origins.add(new URL(entry).origin); } catch { /* not an address: ignored */ }
+		}
+	}
+	return { origins, loopback };
+}
+
+function addressesBefore(url: URL): Addresses {
 	if (url.hostname === "my.agentface.app") return { ...agentface, trusted: [...agentface.trusted], role: "my", home: agentface.afterLogin };
 	// Any other name under the domain can do no more than show a face.
 	if (url.hostname === "agentface.app" || url.hostname.endsWith(".agentface.app")) return { ...agentface, trusted: [], role: "live", home: `${SITE}/` };
 	if (isLocal(url.hostname)) return { ...OFACE, live: url.origin, my: url.origin };
-	return OFACE;
+	return { ...OFACE, trusted: [...OFACE.trusted] };
+}
+
+export function addressesFor(url: URL, retired?: string): Addresses {
+	const addresses = addressesBefore(url);
+	const { origins, loopback } = retiredOrigins(retired);
+	addresses.trusted = addresses.trusted.filter(origin => !origins.has(origin));
+	if (loopback && !isLocal(url.hostname)) addresses.loopback = false;
+	return addresses;
 }
 
 /**
- * May this origin send the visitor's session? Local pages may, except to agentface.app.
+ * May this origin send the visitor's session? Local pages may, except to agentface.app
+ * and wherever RETIRED_ORIGINS retires loopback.
  * Compared whole: a prefix test on "http://localhost" also matches the registrable
  * http://localhost.attacker.example.
  */
 export function isTrustedOrigin(addresses: Addresses, origin: string): boolean {
 	if (addresses.trusted.includes(origin)) return true;
-	return addresses.role === "both" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+	return addresses.loopback && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 
 /** How a face is shown. Anything else in a private link, such as a key, stays private. */

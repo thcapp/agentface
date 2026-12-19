@@ -95,7 +95,7 @@ Public copy in Workers KV (`FACE_REGISTRY` binding), used to find names for admi
 
 ### Username Validation
 
-**Reserved names**: 70+ blocked names including system paths (`api`, `health`, `dashboard`, `auth`, `gallery`...), AI assistants (`claude`, `gpt`, `gemini`, `copilot`, `siri`, `alexa`...), platforms (`openai`, `anthropic`, `google`, `github`, `discord`...), and other squattable names.
+**Reserved names**: 100+ blocked names including system paths (`api`, `health`, `dashboard`, `auth`, `gallery`...), our own brands, hosts and pages (`agentface`, `oface`, `my`, `live`, `lab`, `builder`, `privacy`...), AI assistants and the first lab characters (`claude`, `gpt`, `gemini`, `deepseek`, `muse`...), platforms (`openai`, `anthropic`, `google`, `github`, `discord`...), and other squattable names. A reserved first path segment is served as a site file before any face, so a name added to the list hides a face already claimed under it: check the admin list before adding one.
 
 **Profanity filtering**: 12 blocked words, matched anywhere in the name, ignoring case and punctuation. The same list applies to Gallery names and descriptions.
 
@@ -227,6 +227,15 @@ Changing a key or releasing a name disconnects agents that are already connected
 Keys are checked by the face's own Durable Object, not by KV, so a new key works and an old one stops at once everywhere. A signed-in owner may change settings without an agent key. Ownership follows the GitHub account number, not the login spelling. KV-only records are not adopted.
 
 Anything done with a sign-in that changes data must come from the server's own address or one of its trusted sites, checked by `Origin`. This blocks another site from using a visitor's sign-in through a hidden form. Account, claim and key responses are sent with `Cache-Control: private, no-store`.
+
+| Address | Trusted sites | Session cookie |
+|---------|---------------|----------------|
+| `live.agentface.app` (and any other `*.agentface.app` but `my`) | none: no sign-in, no account routes | never set |
+| `my.agentface.app` | `https://agentface.app`, `https://my.agentface.app` | `SameSite=Lax`, this host only |
+| `oface.io` | `https://openface.live`, `https://oface.io`, and pages on `http://localhost` or `http://127.0.0.1` | `SameSite=None`, this host only |
+| `localhost`, `127.0.0.1` | as oface.io | as oface.io |
+
+To retire a site, set `RETIRED_ORIGINS` to a comma-separated list of origins, for example `https://openface.live`. Add `loopback` to stop pages on the visitor's own computer acting on a public address; a server running on this computer keeps them. A retired site can no longer send account actions, read account answers or be returned to after sign-in. Viewers need no trust, so faces keep working on every address. Unset, the list above applies.
 
 ## Saved Appearance
 

@@ -50,6 +50,8 @@ interface Env {
 	GITHUB_CLIENT_SECRET: string;
 	/** GitHub account numbers with admin rights, comma separated. None if unset. */
 	ADMIN_GITHUB_IDS?: string;
+	/** Origins that may no longer act for signed-in visitors; see addresses.ts. Unset keeps today's list. */
+	RETIRED_ORIGINS?: string;
 }
 
 /**
@@ -122,7 +124,7 @@ export default {
 
 async function route(request: Request, env: Env): Promise<Response> {
 	const url = new URL(request.url);
-	const addresses = addressesFor(url);
+	const addresses = addressesFor(url, env.RETIRED_ORIGINS);
 	const cors = corsHeaders(request, addresses);
 	const claimId = request.headers.get("X-Claim-ID") || undefined;
 

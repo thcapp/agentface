@@ -19,6 +19,12 @@ const RESERVED = new Set([
 	"openai", "anthropic", "google", "microsoft", "apple", "meta", "facebook",
 	"twitter", "x", "instagram", "tiktok", "youtube", "twitch", "discord",
 	"github", "gitlab", "npm", "cloudflare",
+	// Our own brands, hosts and pages, which a face must never pass for
+	"agentface", "agent-face", "oface", "open-face", "my", "live", "lab", "labs",
+	"mail", "assets", "embed", "studio", "builder", "use-cases", "privacy", "terms",
+	"security", "abuse", "report", "about", "contact", "oauth", "callback", "webhook", "webhooks",
+	// The first lab characters, kept for their official faces
+	"deepseek", "muse",
 ]);
 
 const BLOCKED_SUBSTRINGS = [
