@@ -23,7 +23,7 @@ interface FaceAppearanceRecord {
 
 /**
  * What viewers may see of a face, from its room. Only names that could have been
- * claimed are asked about, so mistyped or reserved names never wake a room.
+ * claimed are asked about. A name reserved only for new claims may have an owner.
  */
 function publicRecord(username: string, env: FaceRoutesEnv): Promise<PublicFace | null | undefined> {
 	const valid = validateFaceAddress(username);
@@ -40,6 +40,10 @@ export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors
 	const record: FaceAppearanceRecord | null = found ?? null;
 
 	if (found === null) {
+		const claim = validateClaimUsername(username);
+		if (!claim.ok || claim.username !== username) {
+			return new Response("This address is not available.", { status: 404, headers: cors });
+		}
 		return serveUnclaimedPage(username, cors, addresses);
 	}
 

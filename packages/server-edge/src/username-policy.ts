@@ -1,4 +1,5 @@
 import manifest from "../../../faces/index.json";
+import { slugify } from "./gallery-utils.js";
 
 export type UsernameCheckReason = "invalid" | "reserved" | "blocked";
 
@@ -32,8 +33,10 @@ const RESERVED = new Set([
 const NOT_FOR_NEW_CLAIMS = new Set([
 	"agentface", "agent-face", "oface", "open-face", "my", "live", "lab",
 	"builder", "use-cases", "privacy", "terms", "security", "abuse", "report", "oauth", "callback",
-	// Bundled characters, so live.agentface.app/robot is never someone passing as ours
-	...[...manifest.official, ...manifest.community].map((item) => item.id),
+	// The pack id and the name on its gallery card can differ (frog / Pond Pop).
+	...[...manifest.official, ...manifest.community].flatMap(({ id, name }) => [
+		id, slugify(name), normalizeUsername(name),
+	]),
 ]);
 
 const BLOCKED_SUBSTRINGS = [
@@ -53,8 +56,8 @@ export function isReservedPathSegment(segment: string): boolean {
 	return RESERVED.has(segment);
 }
 
-export function normalizeUsername(input: string | undefined | null): string {
-	return (input || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
+export function normalizeUsername(input: unknown): string {
+	return typeof input === "string" ? input.toLowerCase().replace(/[^a-z0-9-]/g, "") : "";
 }
 
 export type UsernameValidation =

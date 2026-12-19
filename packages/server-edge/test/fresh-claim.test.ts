@@ -44,8 +44,36 @@ test("a name that can never be claimed does not wake a room", async () => {
 	const cloud = fakeCloudflare();
 	for (const name of ["a--b", "-edge"]) {
 		const page = await cloud.call("GET", `/${name}`, { host: "live.agentface.app" });
-		expect(page.body).toContain("Available on Agentface");
+		expect(page.status).toBe(404);
+		expect(page.body).not.toContain("Available on Agentface");
+		expect(page.body).not.toContain("Claim this face");
 		expect(cloud.meter.roomCalls.get(name)).toBeUndefined();
+	}
+});
+
+test("reserved names are never advertised as available, but existing addresses still render", async () => {
+	const cloud = fakeCloudflare();
+	const cookie = cloud.signIn("alice");
+	for (const username of ["builder", "robot", "pond-pop", "prickles", "firstcup"]) {
+		const page = await cloud.call("GET", `/${username}`, { host: "live.agentface.app" });
+		expect(page.status).toBe(404);
+		expect(page.body).not.toContain("Available on Agentface");
+		expect(page.body).not.toContain("Claim this face");
+		expect((await cloud.call("GET", `/api/check/${username}`)).body).toEqual({ available: false, reason: "reserved" });
+		expect((await cloud.call("POST", "/api/claim", {cookie, body:{username}})).status).toBe(409);
+		cloud.seedFace({ username, face: "classic" });
+		const claimed = await cloud.call("GET", `/${username}`, {host: "live.agentface.app"});
+		expect(claimed.status).toBe(200);
+		expect(claimed.body).toContain('face="classic"');
+	}
+});
+
+test("a malformed claim username is rejected as input, not as a relay failure", async () => {
+	const cloud = fakeCloudflare();
+	const cookie = cloud.signIn("wrong-shape");
+	for (const username of [true, 1, [], {}, null]) {
+		const response = await cloud.call("POST", "/api/claim", {cookie, body:{username}});
+		expect(response.status).toBe(400);
 	}
 });
 
