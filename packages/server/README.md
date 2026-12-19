@@ -6,9 +6,14 @@ Serves the face viewer, dashboard, state relay, audio relay, and chat proxy.
 
 ## Usage
 
+Run `bun install` at the repository root first. From `packages/server`:
+
 ```bash
-bun run dev   # build + start on :9999
+bun run dev   # build the viewer and face packs, then watch the relay on :9999
 ```
+
+Restart this command after editing the element or face packs to rebuild the public files.
+The root `bun run dev` builds the same files and starts the relay without watch mode.
 
 For a silent, caption-free OBS browser source on the same machine, use
 `http://127.0.0.1:9999/?face=classic&bg=transparent&audio=0&captions=0`.

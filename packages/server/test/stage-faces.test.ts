@@ -108,6 +108,32 @@ for (const target of ["server", "edge"] as const) {
 	});
 }
 
+test("package-local dev builds a viewer and default and named packs from scratch", () => {
+	const { root, server, faces } = fixture();
+	const element = join(root, "packages/element");
+	rmSync(join(element, "dist"), { recursive: true });
+	mkdirSync(join(element, "src"));
+	writeFileSync(join(element, "src/index.ts"), 'export const marker = "local-viewer";');
+
+	// Exercise Bun's real script lifecycle, replacing only the long-running watcher.
+	const pkg = JSON.parse(readFileSync(join(repo, "packages/server/package.json"), "utf8"));
+	expect(pkg.scripts.dev).toContain("bun --watch src/index.ts");
+	pkg.scripts.dev = pkg.scripts.dev.replace("bun --watch src/index.ts", "bun --version");
+	const cwd = join(root, "packages/server");
+	writeFileSync(join(cwd, "package.json"), JSON.stringify(pkg));
+	const result = Bun.spawnSync([process.execPath, "--no-env-file", "run", "dev"], {
+		cwd,
+		env: { PATH: process.env.PATH },
+	});
+	if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+	for (const name of ["open-face.js", "agent-face.js"]) {
+		expect(readFileSync(join(server, name), "utf8")).toContain("local-viewer");
+	}
+	for (const file of ["index.json", "default.face.json", "community/classic.face.json"]) {
+		expect(readFileSync(join(server, "faces", file))).toEqual(readFileSync(join(faces, file)));
+	}
+});
+
 test("invalid input cannot replace an existing release", () => {
 	const f = fixture();
 	f.build("server");

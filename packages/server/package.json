@@ -15,6 +15,7 @@
   },
   "scripts": {
     "start": "bun src/index.ts",
+    "predev": "bun run --cwd ../.. build:element && bun run --cwd ../.. build:server",
     "dev": "bun --watch src/index.ts",
     "test": "bun test"
   },
