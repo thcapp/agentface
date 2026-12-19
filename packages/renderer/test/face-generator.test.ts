@@ -340,6 +340,40 @@ describe("interpolatePacks", () => {
 		expect(validatePack(interpolatePacks(axolotl, robot, 0.6)).ok).toBe(true);
 	});
 
+	test("artwork brings its own author and license through blending and evolution", () => {
+		const a = community("lobster");
+		const b = community("robot");
+		a.meta = { name: "Reef", author: "Artist A", license: "Artist A terms" };
+		b.meta = { name: "Radar", author: "Artist B", license: "Artist B terms" };
+		for (const [t, source] of [[0.25, a], [0.5, b], [0.75, b]] as const) {
+			const blend = interpolatePacks(a, b, t);
+			expect(blend.geometry.head!.artwork).toEqual(source.geometry.head!.artwork);
+			expect(blend.meta.author).toBe(source.meta.author);
+			expect(blend.meta.license).toBe(source.meta.license);
+		}
+		const child = evolve([a, b], [2, 1])[1];
+		expect(child.geometry.head!.artwork).toEqual(a.geometry.head!.artwork);
+		expect(child.meta.author).toBe(a.meta.author);
+		expect(child.meta.license).toBe(a.meta.license);
+	});
+
+	test("unknown artwork credits stay unknown and mixed terms do not imply MIT", () => {
+		const art = community("axolotl");
+		art.meta = { name: "Pond" };
+		const child = interpolatePacks(art, faceB, 0.25);
+		expect(child.meta).not.toHaveProperty("author");
+		expect(child.meta).not.toHaveProperty("license");
+		art.meta.author = "Artist";
+		const evolved = evolve([art, faceB], [2, 1])[1];
+		expect(evolved.meta.author).toBe("Artist");
+		expect(evolved.meta).not.toHaveProperty("license");
+		art.meta.license = "Artist terms";
+		const plain = interpolatePacks(art, faceB, 0.75);
+		expect(plain.geometry.head?.artwork).toBeUndefined();
+		expect(plain.meta.author).not.toBe("Artist");
+		expect(plain.meta).not.toHaveProperty("license");
+	});
+
 	test("blends fields it has no explicit rule for and leaves the parents alone", () => {
 		const a = community("axolotl");
 		const b = community("robot");

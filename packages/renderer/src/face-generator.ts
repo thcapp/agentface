@@ -1524,14 +1524,22 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 	const persA = a.personality ?? { energy: 0.5, expressiveness: 0.5, warmth: 0.5, stability: 0.5, playfulness: 0.5 };
 	const persB = b.personality ?? { energy: 0.5, expressiveness: 0.5, warmth: 0.5, stability: 0.5, playfulness: 0.5 };
 
+	// Artwork is copied whole by blendRemaining. Keep its source's credits,
+	// including omissions. A procedural blend has no single artwork source.
+	const source = t < 0.5 ? a : b;
+	const art = source.geometry.head?.artwork;
+	const { author, license } = art && art !== "none"
+		? source.meta
+		: { author: "face-generator", license: a.meta.license === b.meta.license ? a.meta.license : undefined };
+
 	const result: FaceDefinition = {
 		$schema: FACE_SCHEMA,
 		$type: "face",
 		$version: "1.0.0",
 		meta: {
-			name: t < 0.5 ? a.meta.name : b.meta.name,
-			author: "face-generator",
-			license: "MIT",
+			name: source.meta.name,
+			...(author !== undefined && { author }),
+			...(license !== undefined && { license }),
 			description: `Interpolation between ${a.meta.name} and ${b.meta.name} at t=${t.toFixed(2)}`,
 		},
 		geometry: {
