@@ -181,17 +181,16 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 
 /** Check username availability */
 export async function handleCheck(username: string, env: FaceRoutesEnv, cors: Record<string, string>): Promise<Response> {
+	const headers = { ...cors, "Cache-Control": "no-store" };
 	const usernameValidation = validateClaimUsername(username);
 	if (!usernameValidation.ok) {
-		return Response.json({ available: false, reason: usernameValidation.reason }, { headers: cors });
+		return Response.json({ available: false, reason: usernameValidation.reason }, { headers });
 	}
-	username = usernameValidation.username;
 	if (!env.FACE_REGISTRY) {
-		// No KV = all usernames "available" (first-come when KV is added)
-		return Response.json({ available: true }, { headers: cors });
+		return Response.json({ error: "Registry not configured" }, { status: 503, headers });
 	}
-	const existing = await env.FACE_REGISTRY.get(`face:${username}`);
-	return Response.json({ available: !existing }, { headers: cors });
+	// The room decides claims. Its directory copy can lag both a claim and a release.
+	return callRoom(env, usernameValidation.username, "/internal/availability", {}, headers);
 }
 
 /** Get face config (public) */

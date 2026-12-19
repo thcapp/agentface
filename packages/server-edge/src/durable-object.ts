@@ -314,6 +314,9 @@ export class FaceRoom implements DurableObject {
 			return result;
 		}
 		if (path === "/internal/read-claim") return readClaim(this.ctx, await request.json() as ClaimRead);
+		if (path === "/internal/availability") {
+			return Response.json({ available: (await loadRecord(this.ctx)) === null });
+		}
 		if (path === "/internal/face") {
 			// Everything viewers learn about the face comes from here, never from KV.
 			const record = await loadRecord(this.ctx);

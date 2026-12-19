@@ -17,7 +17,7 @@ npx wrangler deploy        # set your own routes, KV namespace and secrets first
 - **Worker** (`worker.ts`): username routing, claim API, availability check, static assets, auth gate
 - **FaceRoom** (`durable-object.ts`): per-face state, WS fanout (Hibernation API), audio relay, chat proxy
 - **Stored data** (`face-record.ts`, `gallery-index.ts`): each username's Durable Object is the only writer of its claim, key and settings; one further object owns the gallery listing
-- **KV Registry** (`FACE_REGISTRY`): a public copy of each claim for admin name discovery and the availability check, plus published faces and sessions. Viewers are never served from it
+- **KV Registry** (`FACE_REGISTRY`): a public copy of each claim for admin name discovery, plus published faces and sessions. Viewer records and availability checks come from the face's own room.
 
 ### Addresses
 
@@ -112,7 +112,7 @@ Public copy in Workers KV (`FACE_REGISTRY` binding), used to find names for admi
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `POST` | `/api/claim` | Session (when OAuth enabled) | Claim a username, get API key |
-| `GET` | `/api/check/:username` | None | Check username availability |
+| `GET` | `/api/check/:username` | None | Uncached check against the room, not a reservation. Returns 503 when unavailable. |
 | `GET` | `/health` | None | Health check |
 
 ### Account claims

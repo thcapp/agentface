@@ -66,6 +66,9 @@ export type UsernameValidation =
 
 /** A name a new claim may take. */
 export function validateClaimUsername(raw: string | undefined | null): UsernameValidation {
+	if (typeof raw !== "string" || !/^[a-z0-9-]{2,32}$/i.test(raw)) {
+		return { ok: false, status: 400, error: "Use 2-32 letters, numbers or hyphens", reason: "invalid" };
+	}
 	const valid = validateFaceAddress(raw);
 	if (valid.ok && NOT_FOR_NEW_CLAIMS.has(valid.username)) {
 		return { ok: false, status: 409, error: "Username is reserved", reason: "reserved" };

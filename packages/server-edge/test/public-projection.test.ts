@@ -54,6 +54,33 @@ test("availability follows a claim and release even while another edge sees the 
 	expect([afterClaim, await available()]).toEqual([false, true]);
 });
 
+test("availability is uncacheable and gives only the answer, never the stored drawing", async () => {
+	const cloud = fakeCloudflare();
+	cloud.seedFace({ username: "alice", face: "frog", config: { pack: OLD_PACK } });
+	const lookup = await cloud.call("GET", "/api/check/Alice", { host: "my.agentface.app" });
+	expect(lookup.status).toBe(200);
+	expect(lookup.body).toEqual({ available: false });
+	expect(lookup.headers.get("Cache-Control")).toBe("no-store");
+	expect(cloud.meter.roomCalls.get("alice")).toBe(1);
+	for (const name of ["ali.ce", "ali/ce", "alice%2Fstate", "no_such"]) {
+		const rejected = await cloud.call("GET", `/api/check/${name}`);
+		expect(rejected.body).toEqual({ available: false, reason: "invalid" });
+	}
+	expect(cloud.meter.roomCalls.size).toBe(1);
+	expect(cloud.meter.roomCalls.get("alice")).toBe(1);
+});
+
+test("availability cannot promise a claim without its room or registry", async () => {
+	for (const key of ["FACE_ROOM", "FACE_REGISTRY"]) {
+		const cloud = fakeCloudflare();
+		Reflect.deleteProperty(cloud.env, key);
+		const result = await cloud.call("GET", "/api/check/alice", { host: "my.agentface.app" });
+		expect(result.status).toBe(503);
+		expect(result.body.available).toBeUndefined();
+		expect(result.headers.get("Cache-Control")).toBe("no-store");
+	}
+});
+
 test("release interrupts queued speech before a watching screen changes owners", async () => {
 	const cloud = fakeCloudflare();
 	const { apiKey: key } = await claim(cloud, "old-owner", "robot");
