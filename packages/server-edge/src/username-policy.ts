@@ -1,3 +1,5 @@
+import manifest from "../../../faces/index.json";
+
 export type UsernameCheckReason = "invalid" | "reserved" | "blocked";
 
 const RESERVED = new Set([
@@ -30,6 +32,8 @@ const RESERVED = new Set([
 const NOT_FOR_NEW_CLAIMS = new Set([
 	"agentface", "agent-face", "oface", "open-face", "my", "live", "lab",
 	"builder", "use-cases", "privacy", "terms", "security", "abuse", "report", "oauth", "callback",
+	// Bundled characters, so live.agentface.app/robot is never someone passing as ours
+	...[...manifest.official, ...manifest.community].map((item) => item.id),
 ]);
 
 const BLOCKED_SUBSTRINGS = [

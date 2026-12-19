@@ -126,3 +126,13 @@ test("a misspelt retirement entry is ignored, not a reason to trust nothing", as
 	expect((await write("https://openface.live")).status).toBe(403);
 	expect((await write("https://oface.io")).status).toBe(200);
 });
+
+test("every bundled character's name is kept from new claims, and stays a face address", async () => {
+	const manifest = await Bun.file(fileURLToPath(new URL("../../../faces/index.json", import.meta.url))).json();
+	const ids: string[] = [...manifest.official, ...manifest.community].map((item: { id: string }) => item.id);
+	expect(ids.length).toBeGreaterThan(20);
+	for (const id of ids) {
+		expect([id, validateClaimUsername(id).ok]).toEqual([id, false]);
+		if (id !== "default") expect([id, validateFaceAddress(id).ok]).toEqual([id, true]);
+	}
+});

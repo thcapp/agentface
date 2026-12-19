@@ -97,7 +97,7 @@ Public copy in Workers KV (`FACE_REGISTRY` binding), used to find names for admi
 
 **Reserved names**: 70+ blocked names including system paths (`api`, `health`, `dashboard`, `auth`, `gallery`...), AI assistants (`claude`, `gpt`, `gemini`, `copilot`, `siri`, `alexa`...), platforms (`openai`, `anthropic`, `google`, `github`, `discord`...), and other squattable names. The worker serves these as site paths before any face.
 
-**Names kept from new claims**: our own brands, hosts and pages (`agentface`, `agent-face`, `oface`, `open-face`, `my`, `live`, `lab`, `builder`, `use-cases`, `privacy`, `terms`, `security`, `abuse`, `report`, `oauth`, `callback`). They are no route of ours, so a face that already holds one keeps its viewer, settings, agent and owner routes; only a new claim is refused. Add a name to this list rather than the reserved one unless the worker itself answers it, so no existing face is hidden.
+**Names kept from new claims**: our own brands, hosts and pages (`agentface`, `agent-face`, `oface`, `open-face`, `my`, `live`, `lab`, `builder`, `use-cases`, `privacy`, `terms`, `security`, `abuse`, `report`, `oauth`, `callback`), and every bundled character's id from `faces/index.json` (`robot`, `kawaii`, `axolotl`...), so a new character is kept the moment it ships. They are no route of ours, so a face that already holds one keeps its viewer, settings, agent and owner routes; only a new claim is refused. Add a name to this list rather than the reserved one unless the worker itself answers it, so no existing face is hidden.
 
 **Profanity filtering**: 12 blocked words, matched anywhere in the name, ignoring case and punctuation. The same list applies to Gallery names and descriptions.
 
