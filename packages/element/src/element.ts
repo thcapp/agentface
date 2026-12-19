@@ -103,6 +103,7 @@ export class OpenFaceElement extends HTMLElement {
 	private reducedMotionMql: MediaQueryList | null = null;
 	private faceLoadRequestId = 0;
 	private baseDefinition: FaceDefinition | null = null;
+	private usingInlineFace = false;
 	private beforeHold: { pack: string | FaceDefinition; outfit: string | null } | null = null;
 	private faceDefCache = new Map<string, FaceDefinition>();
 	private static sharedFaceCache = new Map<string, FaceDefinition>();
@@ -244,9 +245,9 @@ export class OpenFaceElement extends HTMLElement {
 			this.renderer.setState(update as any);
 		}
 
-		const faceName = this.getAttribute("face");
-		if (faceName) this.loadFace(faceName);
-		else if (this.baseDefinition) this.applyDefinition(this.baseDefinition);
+		const face = this.selectedFace;
+		if (typeof face === "string") this.loadFace(face);
+		else if (face) this.applyDefinition(face);
 		else if (this.getAttribute("outfit")) this.loadFace("default");
 	}
 
@@ -312,6 +313,8 @@ export class OpenFaceElement extends HTMLElement {
 				break;
 			case "face":
 				// Attributes written in the page arrive before connectedCallback, which loads them.
+				this.usingInlineFace = false;
+				this.beforeHold = null;
 				if (newVal && this.renderer) this.loadFace(newVal);
 				break;
 			case "server":
@@ -435,6 +438,15 @@ export class OpenFaceElement extends HTMLElement {
 	loadFaceDefinition(def: FaceDefinition): void {
 		this.faceLoadRequestId++;
 		this.applyDefinition(def);
+		this.usingInlineFace = true;
+		this.beforeHold = null;
+		this.setAttribute("loaded-face", "custom");
+	}
+
+	// A direct load supersedes the page's face attribute without rewriting it.
+	private get selectedFace(): string | FaceDefinition | null {
+		if (this.usingInlineFace) return this.baseDefinition;
+		return this.getAttribute("face") || this.baseDefinition;
 	}
 
 	private applyDefinition(def: FaceDefinition): void {
@@ -452,12 +464,11 @@ export class OpenFaceElement extends HTMLElement {
 		}
 		const ref = parsePackRef(data.pack);
 		if (!ref || ref.kind === "gallery") return;
-		if (typeof data.holdSeconds === "number") {
-			this.beforeHold ??= {
-				pack: this.getAttribute("face") || this.baseDefinition || "default",
-				outfit: this.getAttribute("outfit"),
-			};
-		} else this.beforeHold = null;
+		// Both selection paths clear a pending return. Keep it only for temporary changes.
+		const origin = typeof data.holdSeconds === "number" ? this.beforeHold ?? {
+			pack: this.selectedFace ?? "default",
+			outfit: this.getAttribute("outfit"),
+		} : null;
 		if (typeof data.outfit === "string") this.setAttribute("outfit", data.outfit);
 		else this.removeAttribute("outfit");
 		if (ref.kind === "builtin") {
@@ -465,8 +476,8 @@ export class OpenFaceElement extends HTMLElement {
 		} else {
 			this.removeAttribute("face");
 			this.loadFaceDefinition(ref.pack);
-			this.setAttribute("loaded-face", "custom");
 		}
+		this.beforeHold = origin;
 	}
 
 	// --- Face Loading ---

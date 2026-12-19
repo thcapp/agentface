@@ -669,7 +669,7 @@ test("a line with both mouth frames and muted WAVs waits for both to drain", asy
 	expect(p.events).toEqual([1]);
 });
 
-test("a local hold restores a directly loaded drawing over an earlier face attribute", () => {
+function appearanceScreen() {
 	const drawing = (name: string) => ({ ...BUILTIN_FACES.default, meta: { name } });
 	const attrs = new Map<string, string>();
 	const rendered: string[] = [];
@@ -683,15 +683,93 @@ test("a local hold restores a directly loaded drawing over an earlier face attri
 			attrs.set(k, v);
 			el.attributeChangedCallback(k, old, v);
 		},
-		removeAttribute: (k: string) => attrs.delete(k),
+		removeAttribute(k: string) {
+			const old = attrs.get(k);
+			if (attrs.delete(k)) el.attributeChangedCallback(k, old, null);
+		},
 	});
 	el.setAttribute("face", "robot");
+	return { el, drawing, rendered };
+}
+
+test("a local hold restores a directly loaded drawing over an earlier face attribute", () => {
+	const { el, drawing, rendered } = appearanceScreen();
 	el.loadFaceDefinition(drawing("My drawing"));
 	expect(rendered.at(-1)).toBe("My drawing");
+	expect(el.getAttribute("face")).toBe("robot");
 	el.applyAppearance({ pack: "owl", holdSeconds: 10 });
 	expect(rendered.at(-1)).toBe("Owl");
 	el.applyAppearance({ pack: null });
 	expect(rendered.at(-1)).toBe("My drawing");
+	expect(el.getAttribute("loaded-face")).toBe("custom");
+});
+
+test("an ordinary local hold restores the named pack and outfit, not an inline copy", () => {
+	const { el, rendered } = appearanceScreen();
+	el.setAttribute("outfit", "snow");
+	el.applyAppearance({ pack: "owl", holdSeconds: 10 });
+	expect(el.getAttribute("outfit")).toBeNull();
+	el.applyAppearance({ pack: null });
+	expect(rendered.at(-1)).toBe("Robot");
+	expect(el.getAttribute("face")).toBe("robot");
+	expect(el.getAttribute("loaded-face")).toBe("robot");
+	expect(el.getAttribute("outfit")).toBe("snow");
+});
+
+test("reconnect after repeated local holds restores the first inline drawing and outfit once", () => {
+	const { el, drawing, rendered } = appearanceScreen();
+	el.resetSpeech = () => {};
+	el.loadFaceDefinition(drawing("First"));
+	el.setAttribute("outfit", "snow");
+	el.applyAppearance({ pack: "owl", holdSeconds: 10 });
+	el.wsDisconnect();
+	el.applyAppearance({ pack: "owl", holdSeconds: 4 }); // reconnect during the hold
+	el.applyAppearance({ pack: "robot", holdSeconds: 5 });
+	expect(rendered.at(-1)).toBe("Robot");
+	el.wsDisconnect();
+	el.applyAppearance({ pack: null }); // reconnect after missing expiry
+	expect(rendered.at(-1)).toBe("First");
+	expect(el.getAttribute("outfit")).toBe("snow");
+	const count = rendered.length;
+	el.applyAppearance({ pack: null });
+	expect(rendered).toHaveLength(count);
+});
+
+test("a saved appearance at hold expiry wins over the local inline drawing", () => {
+	const { el, drawing, rendered } = appearanceScreen();
+	el.loadFaceDefinition(drawing("First"));
+	el.applyAppearance({ pack: "owl", holdSeconds: 10 });
+	el.applyAppearance({ pack: "default" });
+	el.applyAppearance({ pack: null });
+	expect(rendered.at(-1)).toBe(BUILTIN_FACES.default.meta.name);
+	expect(el.getAttribute("face")).toBe("default");
+});
+
+test("a new inline drawing during a local hold supersedes the pending return", () => {
+	const { el, drawing, rendered } = appearanceScreen();
+	el.loadFaceDefinition(drawing("First"));
+	el.applyAppearance({ pack: "owl", holdSeconds: 10 });
+	el.loadFaceDefinition(drawing("Second"));
+	el.applyAppearance({ pack: null });
+	expect(rendered.at(-1)).toBe("Second");
+	expect(el.getAttribute("loaded-face")).toBe("custom");
+	el.applyAppearance({ pack: "robot", holdSeconds: 5 });
+	el.applyAppearance({ pack: null });
+	expect(rendered.at(-1)).toBe("Second");
+});
+
+test("an explicit face selection resets an inline drawing and any pending return", () => {
+	const { el, drawing, rendered } = appearanceScreen();
+	el.loadFaceDefinition(drawing("My drawing"));
+	el.setAttribute("face", "owl");
+	el.applyAppearance({ pack: "robot", holdSeconds: 10 });
+	el.applyAppearance({ pack: null });
+	expect(el.getAttribute("loaded-face")).toBe("owl");
+	el.applyAppearance({ pack: "robot", holdSeconds: 10 });
+	el.setAttribute("face", "default");
+	el.applyAppearance({ pack: null });
+	expect(el.getAttribute("loaded-face")).toBe("default");
+	expect(rendered.at(-1)).toBe(BUILTIN_FACES.default.meta.name);
 });
 
 test("appearance applies the selected face, ignoring unsafe references", () => {
