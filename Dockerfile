@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package.json bun.lock* tsconfig*.json ./
 COPY packages/ packages/
 COPY faces/ faces/
+COPY scripts/stage-public.ts scripts/
 RUN bun install --ignore-scripts && bun run build:element && bun run build:server
 
 # The server itself has no runtime dependencies.

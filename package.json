@@ -14,9 +14,9 @@
 	"scripts": {
 		"build": "bun run build:element && bun run build:server && bun run build:edge",
     "build:element": "bun build packages/element/src/index.ts --outdir packages/element/dist --target browser --minify --entry-naming open-face.js && cp packages/element/dist/open-face.js packages/element/dist/agent-face.js",
-    "build:server": "cp packages/element/dist/open-face.js packages/element/dist/agent-face.js packages/server/public/ && rm -rf packages/server/public/faces && mkdir -p packages/server/public/faces && cp -r faces/* packages/server/public/faces/",
+    "build:server": "bun scripts/stage-public.ts server",
 		"build:plugin": "bun scripts/build-plugin.ts",
-		"build:edge": "mkdir -p packages/server-edge/public && cp packages/server/public/index.html packages/server/public/dashboard.html packages/server/public/_headers packages/element/dist/open-face.js packages/server-edge/public/ && rm -rf packages/server-edge/public/faces && cp -r faces packages/server-edge/public/faces",
+		"build:edge": "bun scripts/stage-public.ts server-edge",
     "dev": "bun run build:element && bun run build:server && bun packages/server/src/index.ts",
 		"test": "bun test packages/renderer/test/ packages/server/test/ packages/server-edge/test/ packages/filter/test/ packages/client/test/ packages/mcp/test/ && bun test packages/element/test/ && bun test packages/plugin/test/",
 		"test:faces": "bun test packages/renderer/test/face-manifest.test.ts",

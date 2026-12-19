@@ -1,0 +1,164 @@
+import { afterEach, expect, test } from "bun:test";
+import {
+	copyFileSync,
+	cpSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	readdirSync,
+	renameSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const repo = resolve(import.meta.dir, "../../..");
+const roots: string[] = [];
+afterEach(() => {
+	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+function fixture() {
+	const root = mkdtempSync(join(tmpdir(), "agentface-build-"));
+	roots.push(root);
+	const faces = join(root, "faces");
+	const server = join(root, "packages/server/public");
+	const edge = join(root, "packages/server-edge/public");
+	const bundle = join(root, "packages/element/dist");
+	for (const dir of [
+		server,
+		bundle,
+		join(root, "packages/server-edge"),
+		join(faces, "community"),
+		join(root, "scripts"),
+	]) {
+		mkdirSync(dir, { recursive: true });
+	}
+	copyFileSync(join(repo, "package.json"), join(root, "package.json"));
+	copyFileSync(join(repo, "scripts/stage-public.ts"), join(root, "scripts/stage-public.ts"));
+	cpSync(join(repo, "packages/renderer/src"), join(root, "packages/renderer/src"), {
+		recursive: true,
+	});
+	for (const file of ["_headers", "dashboard.html", "index.html"])
+		writeFileSync(join(server, file), file);
+	for (const file of ["agent-face.js", "open-face.js"]) writeFileSync(join(bundle, file), "bundle");
+	const official = [{ id: "default", file: "default.face.json" }];
+	const community = [{ id: "classic", file: "community/classic.face.json" }];
+	for (const { file } of [...official, ...community]) {
+		copyFileSync(join(repo, "faces", file), join(faces, file));
+	}
+	function indexes() {
+		writeFileSync(join(faces, "index.json"), JSON.stringify({ official, community }));
+		const packs = community.map(({ id }) => ({ id, file: `${id}.face.json` }));
+		writeFileSync(join(faces, "community/index.json"), JSON.stringify({ packs }));
+	}
+	indexes();
+	function build(target: string) {
+		const result = Bun.spawnSync([process.execPath, "--no-env-file", "run", `build:${target}`], {
+			cwd: root,
+			env: { PATH: process.env.PATH },
+		});
+		if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+		return result.stderr.toString();
+	}
+	return { root, faces, server, edge, build, official, community, indexes };
+}
+
+for (const target of ["server", "edge"] as const) {
+	test(`build:${target} stages only listed packs and indexes, including on rebuild`, () => {
+		const f = fixture();
+		const output = join(f[target], "faces");
+		for (const file of ["notes.log", "draft.face.json", "community/unlisted.face.json"]) {
+			writeFileSync(join(f.faces, file), "local");
+		}
+		const log = f.build(target);
+		expect(log).not.toContain("Previous faces saved");
+		expect(readFileSync(join(f[target], "open-face.js"), "utf8")).toBe("bundle");
+		expect(readFileSync(join(f[target], "index.html"), "utf8")).toBe("index.html");
+		if (target === "server")
+			expect(readFileSync(join(f.server, "agent-face.js"), "utf8")).toBe("bundle");
+		const files = [
+			"community",
+			"community/classic.face.json",
+			"community/index.json",
+			"default.face.json",
+			"index.json",
+		];
+		expect(readdirSync(output, { recursive: true }).sort()).toEqual(files);
+		for (const file of files.slice(1)) {
+			expect(readFileSync(join(output, file))).toEqual(readFileSync(join(f.faces, file)));
+		}
+		writeFileSync(join(f[target], "local.txt"), "keep");
+		writeFileSync(join(output, "old.log"), "old");
+		f.community.length = 0;
+		f.indexes();
+		const rebuilt = f.build(target);
+		const backup = rebuilt.match(/Previous faces saved: (.+)/)?.[1];
+		expect(backup).toBeDefined();
+		expect(readFileSync(join(backup ?? "", "old.log"), "utf8")).toBe("old");
+		expect(readdirSync(output, { recursive: true }).sort()).toEqual(
+			files.filter((file) => !file.includes("classic")),
+		);
+		expect(readFileSync(join(f[target], "local.txt"), "utf8")).toBe("keep");
+		expect(readFileSync(join(f.faces, "notes.log"), "utf8")).toBe("local");
+		expect(existsSync(join(f.faces, "community/classic.face.json"))).toBe(true);
+	});
+}
+
+test("invalid input cannot replace an existing release", () => {
+	const f = fixture();
+	f.build("server");
+	const published = join(f.server, "faces/index.json");
+	const previous = readFileSync(published);
+	const original = f.official[0];
+	f.official.length = 0;
+	f.indexes();
+	expect(() => f.build("server")).toThrow();
+	f.official.push(original);
+	const entry = f.community[0];
+	for (const file of ["../package.json", "community/other.face.json", "/classic.face.json"]) {
+		entry.file = file;
+		f.indexes();
+		expect(() => f.build("server")).toThrow();
+	}
+	entry.file = "community/classic.face.json";
+	f.community.push(entry);
+	f.indexes();
+	expect(() => f.build("server")).toThrow();
+	f.community.pop();
+	f.indexes();
+	writeFileSync(join(f.faces, "community/index.json"), '{"packs":[]}');
+	expect(() => f.build("server")).toThrow();
+	f.indexes();
+	const pack = join(f.faces, entry.file);
+	rmSync(pack);
+	expect(() => f.build("server")).toThrow();
+	writeFileSync(pack, "{");
+	expect(() => f.build("server")).toThrow();
+	writeFileSync(pack, "{}");
+	expect(() => f.build("server")).toThrow();
+	rmSync(pack);
+	symlinkSync(join(f.faces, "default.face.json"), pack);
+	expect(() => f.build("server")).toThrow();
+	expect(readFileSync(published)).toEqual(previous);
+	expect(existsSync(join(f.server, "faces", entry.file))).toBe(true);
+});
+
+test("cannot stage through linked source or output directories", () => {
+	const f = fixture();
+	const community = join(f.faces, "community");
+	const elsewhere = join(f.root, "other");
+	renameSync(community, elsewhere);
+	symlinkSync(elsewhere, community, "dir");
+	expect(() => f.build("server")).toThrow();
+	rmSync(community);
+	renameSync(elsewhere, community);
+	symlinkSync(f.faces, join(f.server, "faces"), "dir");
+	expect(() => f.build("server")).toThrow();
+	symlinkSync(f.server, f.edge, "dir");
+	expect(() => f.build("edge")).toThrow();
+	expect(existsSync(join(community, "classic.face.json"))).toBe(true);
+});
