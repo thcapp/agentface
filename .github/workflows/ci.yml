@@ -32,8 +32,15 @@ jobs:
             exit 1
           fi
 
-      - name: Run tests
-        run: bun run test
+      - name: Run only the tests in this checkout
+        run: |
+          # Bare Bun test filters also match copies of these paths in nested checkouts.
+          for dir in packages/{renderer,server,server-edge,filter,client,mcp,element,plugin}/test examples; do
+            mkdir -p "scratch/other/$dir"
+            echo 'throw new Error("test discovery escaped the checkout")' > "scratch/other/$dir/face-manifest.test.ts"
+          done
+          bun --no-env-file run test
+          bun --no-env-file run test:faces
 
   visual:
     # Playwright's Chromium does not support ubuntu-latest (26.04) yet.
