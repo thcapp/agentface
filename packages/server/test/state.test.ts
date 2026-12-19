@@ -14,6 +14,24 @@ test("the published schema covers WebSocket state snapshots and speech boundarie
 	expect(fields.entries.type).toBe("array");
 	expect(fields.seq.type).toBe("integer");
 	expect(fields.expectAudio.type).toBe("boolean");
+	expect(fields.releaseAfterMs).toMatchObject({ type: "number", minimum: 1, maximum: 30000 });
+	expect(fields.lookAt.minProperties).toBe(1);
+	expect(fields.lookAt.required).toBeUndefined();
+});
+
+test("the reference tables match the pose fields, states and emotions actually accepted", async () => {
+	const spec = await Bun.file(new URL("../../../protocol/v1/spec.md", import.meta.url)).text();
+	function table(header: string): string[] {
+		const [_, section] = spec.split("### " + header + "\n");
+		expect(section).toBeDefined();
+		return [...section.split("\n#")[0].matchAll(/^\| `(\w+)` \|/gm)].map(row => row[1]);
+	}
+	expect(table("Fields").sort()).toEqual(Object.keys(createDefaultState()).filter(key => key !== "_ts").sort());
+	expect(table(`States (${VALID_STATES.size})`)).toEqual([...VALID_STATES]);
+	expect(table(`Emotions (${VALID_EMOTIONS.size})`)).toEqual([...VALID_EMOTIONS]);
+	for (const [, format, block] of spec.matchAll(/```(jsonl?)\n([\s\S]*?)\n```/g)) {
+		for (const row of format === "jsonl" ? block.split("\n") : [block]) expect(JSON.parse(row)).toBeObject();
+	}
 });
 
 describe("createDefaultState", () => {

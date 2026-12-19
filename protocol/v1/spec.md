@@ -11,7 +11,9 @@ Use the [local state](state.schema.json) and [face](face.schema.json) schemas to
 
 ## State Message
 
-All fields are optional. Partial updates merge into current state.
+All state fields are optional. Partial updates merge into the current pose.
+`text` and `detail` are one-shot events, cleared after the broadcast.
+Appearance is a separate message, not a pose field.
 
 ```json
 {
@@ -27,6 +29,7 @@ All fields are optional. Partial updates merge into current state.
   "winkRight": 0.0,
   "progress": null,
   "text": "Hello!",
+  "detail": "Greeting",
   "textDuration": 3000
 }
 ```
@@ -137,7 +140,7 @@ These are the four basic styles. For the full list, including illustrated styles
 
 ### Rendering Principles
 
-1. **Single-path rendering**: Every visual element is one bezier path, one fill call. No threshold branching between render modes. No alpha crossfade between overlapping shapes.
+1. **Layered rendering**: The renderer composes the body, head artwork, facial features, indicators and accessories. A pack can leave the character unframed.
 2. **Stable specular positioning**: Specular reflections use a fixed unit reference for placement, then clamp inside the live eye contour to prevent drift during scale transitions.
 3. **Mouth renderer modes**: Mouth can be `fill` or `line`, with per-state/per-emotion overrides from the face pack.
 4. **Strict schema contract**: Deprecated keys like `geometry.eyes.highlight`, `palette.highlight`, and `geometry.mouth.speakingFill` are rejected.
@@ -183,11 +186,13 @@ finalColor = lerp(stateColor, emotionColor, emotionColorBlend * intensity)
 |--------|------|------|-------------|
 | `POST` | `/api/state` | Yes | Push state update (JSON body) |
 | `GET` | `/api/state` | No | Get current state |
+| `GET` | `/api/config` | No | Read the saved local character choice |
+| `PUT` | `/api/config` | Yes | Save a character by manifest ID |
 | `POST` | `/api/audio` | Yes | Relay audio chunk to viewers (binary WAV or JSON base64) |
 | `POST` | `/api/audio-done` | Yes | Signal end of audio stream |
 | `POST` | `/api/speak` | Yes | Atomic: set speaking state + increment audio seq |
 | `POST` | `/api/chat` | Yes | Proxy message to OpenClaw gateway |
-| `GET` | `/api/history` | No | Read recent state history ring buffer |
+| `GET` | `/api/history` | Yes | Read the local relay's recent event buffer |
 | `GET` | `/health` | No | Health check |
 
 Auth: `Authorization: Bearer <key>` header when `FACE_API_KEY` is set.
@@ -236,6 +241,7 @@ Agent auth: `?token=<key>` query parameter.
 | Type | Fields | Description |
 |------|--------|-------------|
 | `state` | All state fields, `_ts` (Unix milliseconds) | Full state broadcast |
+| `appearance` | `pack`, optionally `holdSeconds` or `outfit` | Temporary character, saved appearance or return to the screen's own look |
 | `history` | `entries` (array of `{type, ts, data}`) | Local server only, sent on connect if there is recent history |
 | `audio` | `data` (base64), `format` ("wav"), `seq` (int) | Audio chunk for playback, when the owner shares the voice |
 | `audio-level` | `levels` (numbers 0–1), `frameMs` (int), `seq` (int) | How loud a clip is, sent instead of `audio` when the voice is private. Drives the mouth only |
@@ -244,12 +250,13 @@ Agent auth: `?token=<key>` query parameter.
 | `pong` | — | Keepalive response |
 | `error` | `message` (string) | Error notification (e.g., rate limited) |
 
-```json
-{"type": "state", "state": "thinking", "emotion": "neutral", ...}
-{"type": "audio", "data": "UklGR...", "format": "wav", "seq": 3}
+One message per line (state excerpt and a private-voice sequence):
+
+```jsonl
+{"type": "state", "state": "thinking", "emotion": "neutral", "_ts": 1700000000000}
+{"type": "audio-seq", "seq": 3, "expectAudio": true}
 {"type": "audio-level", "levels": [0, 0.42, 0.61, 0.3], "frameMs": 50, "seq": 3}
 {"type": "audio-done", "seq": 3}
-{"type": "audio-seq", "seq": 4}
 {"type": "pong"}
 {"type": "error", "message": "Rate limited"}
 ```
@@ -259,10 +266,11 @@ Agent auth: `?token=<key>` query parameter.
 | Type | Fields | Description |
 |------|--------|-------------|
 | (none) | (state fields) | State update — `type` field is optional |
+| `appearance` | `pack`, `holdSeconds` | Borrow a catalog character for 1 to 3600 seconds |
 | `ping` | — | Keepalive request |
 | `reset` | — | Reset to default state |
 
-```json
+```jsonl
 {"state": "speaking", "amplitude": 0.5}
 {"type": "ping"}
 {"type": "reset"}
@@ -369,16 +377,18 @@ When the last agent socket disconnects, a socket-controlled face sleeps after
 old socket closes later. Connecting an agent wakes a sleeping face to `idle`.
 
 ### Rate Limiting
-60 messages/second per agent (token bucket), per IP for HTTP.
+The Bun default is 60 messages/second per agent socket, per IP for HTTP
+(`FACE_RATE_LIMIT`). The hosted relay shares a 30 updates/second budget
+across the room's agent socket and HTTP state, speech and audio calls.
 
 ## Face Definition Format
 
 Face definitions (`.face.json`) describe the visual identity of a face pack. See `face.schema.json` for the full schema.
 
 Required sections:
-- **meta** — name, author, license, description
-- **geometry** — eye style/size/spacing, mouth style/width, brows, blush
-- **palette** — colors for states, emotions, and feature modules
+- **meta** — `name` is required. Include author, license and description when known.
+- **geometry** — `eyes` and `mouth`; other features are optional
+- **palette** — `states`; optional emotion and feature colors
 
 Optional sections:
 - **animation** — breathing, blink intervals, lerp speeds, micro-expressions
@@ -460,7 +470,7 @@ Locks prevent the interpolation engine from animating the locked parameter. Cons
 
 ### Strict Contract
 
-- Use only `geometry.eyes.style` values: `oval`, `round`, `rectangle`, `dot`
+- Use the exact `geometry.eyes.style` values in the [face schema](face.schema.json), including illustrated styles such as `ink`.
 - Deprecated keys are **rejected** at load time: `geometry.eyes.highlight`, `palette.highlight`, `geometry.mouth.speakingFill`
 - Legacy eye style aliases (`narrow`, `square`, `pixel`) are no longer accepted
 

@@ -53,8 +53,7 @@ beforeAll(async () => {
 		FACE_HOST: "127.0.0.1", FACE_PORT: "0", FACE_SETTINGS_DB: ":memory:", FACE_RATE_LIMIT: "1000",
 		FACE_CHAT_TIMEOUT: "400", FACE_IDLE_TIMEOUT: "300", OPENCLAW_GATEWAY_URL: gatewayUrl,
 	};
-	const previous = Object.keys(process.env).filter(key => /^(FACE|OPENCLAW)_/.test(key))
-		.map(key => [key, process.env[key]!] as const);
+	const previous = Object.entries(process.env).filter(([key]) => /^(FACE|OPENCLAW)_/.test(key));
 	try {
 		for (const [key] of previous) delete process.env[key];
 		Object.assign(process.env, settings);
@@ -111,8 +110,26 @@ function wav(ms: number): Uint8Array {
 	return bytes;
 }
 
+const spec = await Bun.file(new URL("../../../protocol/v1/spec.md", import.meta.url)).text();
+function example(heading: string) {
+	const block = spec.split("## " + heading + "\n")[1].match(/```json\n([\s\S]*?)\n```/);
+	if (!block) throw new Error("Missing protocol example: " + heading);
+	return JSON.parse(block[1]);
+}
+
 for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as const) {
 	describe(name, () => {
+		test("the published state example reaches a viewer and does not repeat its text", async () => {
+			const relay = open();
+			const pose = example("State Message");
+			expect((await relay.post("/api/state", pose)).ok).toBe(true);
+			expect((await relay.post("/api/state", { lookAt: { x: 0 } })).ok).toBe(true);
+			const frames = (await relay.messages()).filter(m => m.type === "state");
+			expect(frames[0]).toMatchObject(pose);
+			expect(frames[1]).toMatchObject({ ...pose, text: null, detail: null, lookAt: { x: 0, y: pose.lookAt.y } });
+			await relay.post("/api/state", { type: "reset" });
+			await relay.messages();
+		});
 		test("a timed line releases once, even after a gaze update", async () => {
 			const relay = open();
 			await relay.post("/api/speak", { text: "Solo", expectAudio: false, releaseAfterMs: 80 });
@@ -190,7 +207,7 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 
 		test("only a valid timed appearance reaches viewers", async () => {
 			const relay = open();
-			const change = { type: "appearance", pack: "axolotl", holdSeconds: 1 };
+			const change = example("Live appearance");
 			expect((await relay.post("/api/state", { ...change, pack: "unknown" })).status).toBe(400);
 			expect((await relay.post("/api/state", change)).ok).toBe(true);
 			expect((await relay.messages()).filter(m => m.type === "appearance")).toEqual([change]);

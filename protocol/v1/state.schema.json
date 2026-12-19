@@ -5,7 +5,11 @@
   "description": "JSON schema for Agentface state messages. Partial state updates merge into current state. Appearance messages require a pack.",
   "type": "object",
   "if": { "required": ["type"], "properties": { "type": { "const": "appearance" } } },
-  "then": { "required": ["pack"] },
+  "then": {
+    "required": ["pack"],
+    "if": { "required": ["holdSeconds"] },
+    "then": { "properties": { "pack": { "type": "string" } } }
+  },
   "else": { "not": { "anyOf": [{ "required": ["pack"] }, { "required": ["holdSeconds"] }, { "required": ["outfit"] }] } },
   "properties": {
     "pack": { "oneOf": [{ "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" }, { "$ref": "face.schema.json" }, { "type": "null", "readOnly": true, "description": "Relay to viewer: restore this screen's own look after a hold." }] },
@@ -52,9 +56,9 @@
         "x": { "type": "number", "minimum": -1.0, "maximum": 1.0 },
         "y": { "type": "number", "minimum": -1.0, "maximum": 1.0 }
       },
-      "required": ["x", "y"],
+      "minProperties": 1,
       "additionalProperties": false,
-      "description": "Eye gaze target. (0,0)=center, (-1,-1)=top-left, (1,1)=bottom-right"
+      "description": "Gaze target. An omitted axis keeps its current value. (0,0)=center, (-1,-1)=top-left, (1,1)=bottom-right"
     },
     "color": {
       "type": ["string", "null"],
@@ -128,6 +132,12 @@
     "expectAudio": {
       "type": "boolean",
       "description": "Whether WAV chunks will follow this line (POST /api/speak and audio-seq messages)"
+    },
+    "releaseAfterMs": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 30000,
+      "description": "POST /api/speak only: return this line to idle unless newer speech or control takes over. Rounded up to whole milliseconds."
     },
     "_ts": {
       "type": "integer",
