@@ -279,16 +279,7 @@ export function interpolate(
 			if (s === "alert") current.shake = 15;
 			if (s === "alert" || s === "reacting") current.bounce = 1.06;
 		}
-		// The ink lids and extended smile must start from the previous frame,
-		// not a single neutral frame between two equally strong expressions.
-		if (!story) {
-			current.confusion *= 0.2;
-			current.happiness *= 0.2;
-		}
-		if (!ink) {
-			current.browLeft *= 0.2;
-			current.browRight *= 0.2;
-		}
+		// Restart the action cue, but ease facial features from the pose on screen.
 		current.pulse *= 0.1;
 	}
 	ctx.stateTime += dt;

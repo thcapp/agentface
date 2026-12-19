@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createAnticipationState, createBlinkState, createMicroState } from "../src/blink.js";
 import { createDefaultGeometry } from "../src/face-loader.js";
 import { interpolate, type InterpolationContext } from "../src/interpolation.js";
+import { dlerp } from "../src/math.js";
 import type { CurrentState, TargetState } from "../src/types.js";
 
 function makeCurrent(): CurrentState {
@@ -93,6 +94,30 @@ describe("interpolate", () => {
 		a.step();
 		b.step();
 		expect(a.current.mouthOpen).toBeCloseTo(b.current.mouthOpen, 5);
+	});
+
+	test("changing actions interpolates from the displayed expression, not a neutral frame", () => {
+		for (const hz of [30, 60, 120]) {
+			const { current, target, geom, step } = fixture();
+			target.emotion = "happy";
+			geom.lockBrows = true; // Isolate the authored brow targets from anticipation.
+			geom.stateOverrides.idle = { confusion: 0.4, brows: [-0.4, 0.2] };
+			geom.stateOverrides.listening = { confusion: 0.6, brows: [-0.6, 0.4] };
+			step(5 * hz, 1 / hz);
+			const before = { ...current };
+			target.state = "listening";
+			step(1, 1 / hz);
+			const first = { ...current };
+			step(5 * hz, 1 / hz);
+			expect(current.happiness).toBeGreaterThan(before.happiness);
+			const speeds = {
+				happiness: geom.lerpHappiness, confusion: geom.lerpConfusion,
+				browLeft: geom.lerpBrows, browRight: geom.lerpBrows,
+			};
+			for (const key of Object.keys(speeds) as (keyof typeof speeds)[]) {
+				expect(first[key]).toBeCloseTo(dlerp(before[key], current[key], speeds[key] * 1.5, 1 / hz), 10);
+			}
+		}
 	});
 
 	test("preserves neutral zero and exact authored pose values", () => {
