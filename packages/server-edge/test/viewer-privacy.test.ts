@@ -134,6 +134,40 @@ test("a late private recording cannot animate the next line after a room sleep",
 	expect(seen.map(m => [m.type, m.seq])).toEqual([["audio-level", second]]);
 });
 
+test("releasing an idle face retires its audio even across sleep and reconnect", async () => {
+	const cloud = await claimed();
+	await share(cloud, { captions: true, voice: true });
+	const seen = cloud.watch("alice");
+	const line = await cloud.call("POST", "/alice/api/speak", { key: cloud.key, body: { text: "Earlier line" } });
+	const seq = line.body.seq;
+	const data = base64(clip());
+	await cloud.call("POST", "/alice/api/audio", { key: cloud.key, body: { seq, data } });
+	expect(seen.at(-1).type).toBe("audio");
+	await cloud.call("POST", "/alice/api/state", { key: cloud.key, body: { state: "idle" } });
+	expect(seen.at(-1).state).toBe("idle");
+	seen.length = 0;
+	await cloud.sleep("alice");
+	const account = { cookie: cloud.signIn(OWNER), host: "my.agentface.app" };
+	expect((await cloud.call("DELETE", "/api/account/claims/alice", account)).status).toBe(200);
+	expect(seen[0]).toMatchObject({ type: "audio-seq", expectAudio: false });
+	expect(seen[0].seq).toBeGreaterThan(seq);
+
+	await cloud.sleep("alice");
+	const claim = await cloud.call("POST", "/api/claim", { cookie: cloud.signIn("next-owner"), body: { username: "alice", face: "robot" } });
+	expect(claim.status).toBe(200);
+	const key = claim.body.apiKey;
+	const { socket } = await cloud.connectViewer("alice");
+	expect(socket?.sent).toEqual([
+		expect.objectContaining({ type: "state", state: "idle", text: null, detail: null, amplitude: 0 }),
+		{ type: "appearance", pack: "robot" },
+	]);
+	// Even a rejoining viewer without the interruption frame must not animate a late chunk.
+	expect((await cloud.call("POST", "/alice/api/audio", { key, body: { data, seq } })).status).toBe(200);
+	expect(socket?.sent).toHaveLength(2);
+	await cloud.call("POST", "/alice/api/audio", { key, body: { data } });
+	expect(socket?.sent.at(-1)).toMatchObject({ type: "audio-level", seq: seen[0].seq });
+});
+
 test("only true or false are accepted", async () => {
 	const cloud = await claimed();
 	expect((await share(cloud, { captions: "yes" })).status).toBe(400);

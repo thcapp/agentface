@@ -341,6 +341,10 @@ export class FaceRoom implements DurableObject {
 		}
 		if (result.ok && change.action === "release") {
 			this.live.reset();
+			// A screen can still be playing a WAV or waiting for a TTS gesture even at idle.
+			// Retire the old line before changing faces, including for viewers that reconnect.
+			this.live.audioSeq = nextAudioSeq(this.live.audioSeq);
+			this.broadcastToViewers(JSON.stringify({ type: "audio-seq", seq: this.live.audioSeq, expectAudio: false }));
 			this.broadcastToViewers(JSON.stringify({ type: "appearance", pack: "default" }));
 			this.broadcast();
 			await this.live.save();
