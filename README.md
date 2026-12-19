@@ -86,6 +86,7 @@ There are other ways to drive it:
 | **Raw model output** | [`packages/filter`](packages/filter/) turns Claude, OpenAI, Gemini or Ollama output into clean text and an emotion |
 | **OpenClaw** | [`packages/plugin`](packages/plugin/) follows the agent's turns automatically |
 | **LiveKit or Pipecat** | [Browser adapters](examples/voice-agents/) turn existing call events into poses and mouth motion locally |
+| **Claude Code or Codex** | [Optional Unix hooks](examples/coding-hooks/) show activity without sending prompts, paths or tool results to the relay |
 | **Anything else** | HTTP or WebSocket, described in the [protocol](protocol/v1/spec.md) |
 
 > The default local relay listens on `127.0.0.1` and shares text and voice with connected viewers. Set `FACE_SHARE_CAPTIONS=0` and `FACE_SHARE_VOICE=0` to send just the pose and mouth movement. To listen beyond loopback, set `FACE_HOST=0.0.0.0` and `FACE_API_KEY`; sharing then defaults to off. [Relay settings](packages/server/README.md)

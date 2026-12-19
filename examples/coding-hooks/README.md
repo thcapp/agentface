@@ -11,8 +11,8 @@ bun --no-env-file test examples/coding-hooks/test/
 
 The synthetic sessions check both HTTP destinations with an injected sender.
 The pipe test uses an owner-only FIFO in a fresh temporary directory. No
-account, agent, API key or running relay is needed. Run this test explicitly:
-it is not part of the package test command.
+account, agent, API key or running relay is needed. The repository test command
+also runs these fixtures. The Unix FIFO test is skipped on Windows.
 
 ## Optional connection
 

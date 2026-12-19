@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { driver, project } from "../face";
 import { emit, reader } from "../pipe";
 
-test("private FIFO survives dropped writers; a missing reader never blocks or spools", async () => {
+test.skipIf(process.platform === "win32")("private FIFO survives dropped writers; a missing reader never blocks or spools", async () => {
 	const dir = mkdtempSync(join(tmpdir(), "agentface-test-"));
 	const path = join(dir, "signal");
 	const events: string[] = [];
