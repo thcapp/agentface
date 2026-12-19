@@ -3,7 +3,7 @@ import { type Addresses, viewerSocket } from "./addresses.js";
 import { getSession, getSessionToken, isAdmin, oauthEnabled, type Owner } from "./auth-session.js";
 import type { Actor } from "./face-record.js";
 import { callAccount, callFaceRecord, callRoom, type PublicFace, roomFace } from "./rooms.js";
-import { validateClaimUsername } from "./username-policy.js";
+import { validateClaimUsername, validateFaceAddress } from "./username-policy.js";
 import { renderUnclaimedHtml, renderViewerHtml } from "./viewer-pages.js";
 
 export interface FaceRoutesEnv {
@@ -26,7 +26,7 @@ interface FaceAppearanceRecord {
  * claimed are asked about, so mistyped or reserved names never wake a room.
  */
 function publicRecord(username: string, env: FaceRoutesEnv): Promise<PublicFace | null | undefined> {
-	const valid = validateClaimUsername(username);
+	const valid = validateFaceAddress(username);
 	return valid.ok && valid.username === username ? roomFace(env, username) : Promise.resolve(null);
 }
 

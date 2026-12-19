@@ -19,12 +19,17 @@ const RESERVED = new Set([
 	"openai", "anthropic", "google", "microsoft", "apple", "meta", "facebook",
 	"twitter", "x", "instagram", "tiktok", "youtube", "twitch", "discord",
 	"github", "gitlab", "npm", "cloudflare",
-	// Our own brands, hosts and pages, which a face must never pass for
-	"agentface", "agent-face", "oface", "open-face", "my", "live", "lab", "labs",
-	"mail", "assets", "embed", "studio", "builder", "use-cases", "privacy", "terms",
-	"security", "abuse", "report", "about", "contact", "oauth", "callback", "webhook", "webhooks",
-	// The first lab characters, kept for their official faces
-	"deepseek", "muse",
+]);
+
+/**
+ * Names that read as ours but are no route of ours. Refused to new claims only:
+ * the worker still routes them, so a face claimed before they were listed keeps
+ * its viewer, settings, agent and owner routes. Add a name here, not to RESERVED,
+ * unless the worker itself answers it.
+ */
+const NOT_FOR_NEW_CLAIMS = new Set([
+	"agentface", "agent-face", "oface", "open-face", "my", "live", "lab",
+	"builder", "use-cases", "privacy", "terms", "security", "abuse", "report", "oauth", "callback",
 ]);
 
 const BLOCKED_SUBSTRINGS = [
@@ -52,7 +57,17 @@ export type UsernameValidation =
 	| { ok: true; username: string }
 	| { ok: false; status: 400 | 409; error: string; reason: UsernameCheckReason };
 
+/** A name a new claim may take. */
 export function validateClaimUsername(raw: string | undefined | null): UsernameValidation {
+	const valid = validateFaceAddress(raw);
+	if (valid.ok && NOT_FOR_NEW_CLAIMS.has(valid.username)) {
+		return { ok: false, status: 409, error: "Username is reserved", reason: "reserved" };
+	}
+	return valid;
+}
+
+/** A name that can hold a face, claimed now or before a name was reserved for new claims. */
+export function validateFaceAddress(raw: string | undefined | null): UsernameValidation {
 	const username = normalizeUsername(raw);
 	if (!username || username.length < 2 || username.length > 32) {
 		return {

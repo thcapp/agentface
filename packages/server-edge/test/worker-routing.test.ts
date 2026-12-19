@@ -156,11 +156,9 @@ describe("CORS credentialed origins", () => {
 		});
 	});
 
-	test("localhost dev with a port is trusted", async () => {
-		expect(await cors("http://localhost:5173")).toEqual({
-			allowOrigin: "http://localhost:5173",
-			credentials: "true",
-		});
+	// Only a server on this computer trusts pages on it; see address-policy.test.ts.
+	test("localhost dev pages get no credentials from the public address", async () => {
+		expect(await cors("http://localhost:5173")).toEqual({ allowOrigin: "*", credentials: null });
 	});
 
 	// startsWith("http://localhost") also matched registrable attacker domains.

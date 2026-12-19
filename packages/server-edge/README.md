@@ -95,7 +95,9 @@ Public copy in Workers KV (`FACE_REGISTRY` binding), used to find names for admi
 
 ### Username Validation
 
-**Reserved names**: 100+ blocked names including system paths (`api`, `health`, `dashboard`, `auth`, `gallery`...), our own brands, hosts and pages (`agentface`, `oface`, `my`, `live`, `lab`, `builder`, `privacy`...), AI assistants and the first lab characters (`claude`, `gpt`, `gemini`, `deepseek`, `muse`...), platforms (`openai`, `anthropic`, `google`, `github`, `discord`...), and other squattable names. A reserved first path segment is served as a site file before any face, so a name added to the list hides a face already claimed under it: check the admin list before adding one.
+**Reserved names**: 70+ blocked names including system paths (`api`, `health`, `dashboard`, `auth`, `gallery`...), AI assistants (`claude`, `gpt`, `gemini`, `copilot`, `siri`, `alexa`...), platforms (`openai`, `anthropic`, `google`, `github`, `discord`...), and other squattable names. The worker serves these as site paths before any face.
+
+**Names kept from new claims**: our own brands, hosts and pages (`agentface`, `agent-face`, `oface`, `open-face`, `my`, `live`, `lab`, `builder`, `use-cases`, `privacy`, `terms`, `security`, `abuse`, `report`, `oauth`, `callback`). They are no route of ours, so a face that already holds one keeps its viewer, settings, agent and owner routes; only a new claim is refused. Add a name to this list rather than the reserved one unless the worker itself answers it, so no existing face is hidden.
 
 **Profanity filtering**: 12 blocked words, matched anywhere in the name, ignoring case and punctuation. The same list applies to Gallery names and descriptions.
 
@@ -232,10 +234,12 @@ Anything done with a sign-in that changes data must come from the server's own a
 |---------|---------------|----------------|
 | `live.agentface.app` (and any other `*.agentface.app` but `my`) | none: no sign-in, no account routes | never set |
 | `my.agentface.app` | `https://agentface.app`, `https://my.agentface.app` | `SameSite=Lax`, this host only |
-| `oface.io` | `https://openface.live`, `https://oface.io`, and pages on `http://localhost` or `http://127.0.0.1` | `SameSite=None`, this host only |
-| `localhost`, `127.0.0.1` | as oface.io | as oface.io |
+| `oface.io` | `https://openface.live`, `https://oface.io` | `SameSite=None`, this host only |
+| `localhost`, `127.0.0.1` | as oface.io, plus pages on `http://localhost` or `http://127.0.0.1` | as oface.io |
 
-To retire a site, set `RETIRED_ORIGINS` to a comma-separated list of origins, for example `https://openface.live`. Add `loopback` to stop pages on the visitor's own computer acting on a public address; a server running on this computer keeps them. A retired site can no longer send account actions, read account answers or be returned to after sign-in. Viewers need no trust, so faces keep working on every address. Unset, the list above applies.
+Pages on the visitor's own computer may act only for a server that is on that computer too. A public address never trusts them: any local program could serve one.
+
+To retire a site, set `RETIRED_ORIGINS` to a comma-separated list of origins, for example `https://openface.live`. A retired site can no longer send account actions, read account answers or be returned to after sign-in. Viewers need no trust, so faces keep working on every address. Unset, the list above applies; retiring a hosted site is the owner's decision.
 
 ## Saved Appearance
 
