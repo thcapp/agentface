@@ -1,12 +1,12 @@
 # @agentface/element
 
-`<open-face>` web component. Drop-in animated AI face.
+`<agent-face>` web component. Drop-in animated AI face. The original tag, `<open-face>`, still works.
 
 ## Usage
 
 ```html
 <script type="module" src="https://agentface.app/open-face.js"></script>
-<open-face state="thinking" emotion="happy" face="cyberpunk"></open-face>
+<agent-face state="thinking" emotion="happy" face="cyberpunk"></agent-face>
 ```
 
 Load the module once before using any of the examples below. Default is built in. Named packs resolve from the `faces/` folder beside the module first, then from the page's `faces/` folder. Each folder can map IDs to files in its own `index.json`. Unlisted names use `{name}.face.json` or `community/{name}.face.json`.
@@ -16,15 +16,15 @@ A page file with the same name no longer overrides a working module pack. Give a
 ### Connected Mode (WebSocket)
 
 ```html
-<open-face server="ws://localhost:9999/ws/viewer" face="default"></open-face>
+<agent-face server="ws://localhost:9999/ws/viewer" face="default"></agent-face>
 ```
 
 ### Standalone Mode (Attributes)
 
 ```html
-<open-face id="face" state="idle" emotion="neutral"></open-face>
+<agent-face id="face" state="idle" emotion="neutral"></agent-face>
 <script type="module">
-  await customElements.whenDefined("open-face");
+  await customElements.whenDefined("agent-face");
   const face = document.getElementById("face");
   face.state = "speaking";
   face.emotion = "excited";
@@ -165,7 +165,7 @@ When the face's owner keeps the voice private, the relay sends `type:"audio-leve
 A page that embeds the face in a frame can drive it with `postMessage`, but only from an origin the face lists:
 
 ```html
-<open-face message-origin="https://studio.example"></open-face>
+<agent-face message-origin="https://studio.example"></agent-face>
 ```
 
 ```js
@@ -179,7 +179,7 @@ Messages from any other origin, including ads and other frames on the page, are 
 When the `tts` attribute is set, the element speaks text aloud using the browser's SpeechSynthesis API — no external TTS server needed:
 
 ```html
-<open-face server="ws://localhost:9999/ws/viewer" tts></open-face>
+<agent-face server="ws://localhost:9999/ws/viewer" tts></agent-face>
 ```
 
 - Text received via WebSocket, or via `postMessage` from an origin listed in `message-origin`, is spoken automatically

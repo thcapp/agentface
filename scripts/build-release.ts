@@ -30,7 +30,7 @@ const packages = [...libraries, "server", "mcp"];
 const { repository } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const usage: Record<string, string> = {
 	client:
-		'Use `import { OpenFaceClient } from "@agentface/client"` and call `new OpenFaceClient("http://127.0.0.1:9999").setState({state:"thinking"})` with a running relay.',
+		'Use `import { AgentFaceClient } from "@agentface/client"` and call `new AgentFaceClient("http://127.0.0.1:9999").setState({state:"thinking"})` with a running relay.',
 	filter:
 		'Use `import { createFilter } from "@agentface/filter"` to create a local filtering pipeline.',
 	renderer:

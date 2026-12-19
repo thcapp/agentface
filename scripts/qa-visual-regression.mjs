@@ -45,7 +45,7 @@ const POSES = [
 	{ id: "sleeping", update: { state: "sleeping", emotion: "neutral" } },
 ];
 
-const out = resolve(option("--out") ?? (await mkdtemp(join(tmpdir(), "openface-visual-"))));
+const out = resolve(option("--out") ?? (await mkdtemp(join(tmpdir(), "agentface-visual-"))));
 await mkdir(out, { recursive: true });
 
 // Always build current sources; never test a stale bundle.

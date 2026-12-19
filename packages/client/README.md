@@ -7,9 +7,9 @@ Control a local or hosted Agentface display over HTTP. This package is part of t
 Run `bun install` at the repository root. From a TypeScript file there, use the relative import below. A workspace that declares this package as a dependency can import from `"@agentface/client"` instead.
 
 ```ts
-import { OpenFaceClient } from "./packages/client/src/index.ts";
+import { AgentFaceClient } from "./packages/client/src/index.ts";
 
-const face = new OpenFaceClient(process.env.FACE_URL || "http://127.0.0.1:9999", {
+const face = new AgentFaceClient(process.env.FACE_URL || "http://127.0.0.1:9999", {
   apiKey: process.env.FACE_API_KEY,
 });
 

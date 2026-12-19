@@ -327,7 +327,7 @@ A loudness track uses the same scale as the viewer's own analyser (RMS × 3, cap
 
 ### Built-in TTS Fallback
 
-The `<open-face>` element supports browser-native text-to-speech via the `tts` attribute. When enabled and no audio chunks are being received, the element uses `window.speechSynthesis` to speak any `text` field from state messages.
+The `<agent-face>` element supports browser-native text-to-speech via the `tts` attribute. When enabled and no audio chunks are being received, the element uses `window.speechSynthesis` to speak any `text` field from state messages.
 
 - External audio pipeline always takes priority over built-in TTS
 - Face auto-transitions to `speaking` on utterance start, `idle` on end

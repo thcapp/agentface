@@ -5,8 +5,8 @@
  *
  * Usage:
  * ```ts
- * import { OpenFaceClient } from "@agentface/client";
- * const face = new OpenFaceClient("https://face.example.com", { apiKey: "secret" });
+ * import { AgentFaceClient } from "@agentface/client";
+ * const face = new AgentFaceClient("https://face.example.com", { apiKey: "secret" });
  * await face.setState({ state: "thinking", emotion: "happy" });
  * await face.setState({ state: "speaking", amplitude: 0.7, text: "Hello!" });
  * await face.reset();
@@ -52,7 +52,7 @@ export interface ClientOptions {
 	timeout?: number;
 }
 
-export class OpenFaceClient {
+export class AgentFaceClient {
 	private baseUrl: string;
 	private apiKey: string | null;
 	private timeout: number;
@@ -162,3 +162,7 @@ export class OpenFaceClient {
 		}
 	}
 }
+
+/** The original name, kept so existing code keeps working. */
+export const OpenFaceClient = AgentFaceClient;
+export type OpenFaceClient = AgentFaceClient;

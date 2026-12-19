@@ -199,3 +199,17 @@ test("state colors are required, as in the published schema", () => {
 		if (!result.ok) expect(result.errors.join()).toContain("palette.states");
 	}
 });
+
+describe("pack errors carry the project name", () => {
+	const broken = { ...validPack, accessories: "hat" };
+
+	test("a thrown error is tagged [agentface]", () => {
+		expect(() => applyFaceDefinition(broken as unknown as FaceDefinition, createDefaultGeometry(), {}, {})).toThrow(/^\[agentface\] accessories must be an array/);
+	});
+
+	test("validatePack shows the message without the tag", () => {
+		const r = validatePack(broken);
+		expect(r.ok).toBe(false);
+		if (!r.ok) expect(r.errors).toEqual(["accessories must be an array."]);
+	});
+});

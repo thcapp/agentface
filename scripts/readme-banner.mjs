@@ -39,7 +39,7 @@ code b { color: #7fe3c4; } code i { color: #ffc46b; font-style: normal; }
 <div id="cast">${CAST.map((id) => `<open-face face="${id}"></open-face>`).join("")}</div>
 </section></main><script type="module" src="/open-face.js"></script>`;
 
-const frames = await mkdtemp(join(tmpdir(), "openface-banner-"));
+const frames = await mkdtemp(join(tmpdir(), "agentface-banner-"));
 const browser = await chromium.launch();
 try {
 	const page = await browser.newPage({ viewport: { width: 1200, height: 440 } });

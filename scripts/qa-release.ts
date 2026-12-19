@@ -50,7 +50,8 @@ function run(cwd: string, cmd: string[], input?: string) {
 
 const probes: Record<string, string> = {
 	client: `
-import { OpenFaceClient } from "@agentface/client";
+import { AgentFaceClient, OpenFaceClient } from "@agentface/client";
+new AgentFaceClient("http://127.0.0.1");
 new OpenFaceClient("http://127.0.0.1");
 `,
 	filter: `
@@ -146,8 +147,8 @@ async function viewer(cwd: string) {
 						'open-face[loaded-face="classic"]',
 					)?.connected,
 			);
-			const { OpenFaceClient } = await import(join(installed(cwd, "client"), "index.js"));
-			await new OpenFaceClient(base).setState({ state: "thinking", emotion: "happy" });
+			const { AgentFaceClient } = await import(join(installed(cwd, "client"), "index.js"));
+			await new AgentFaceClient(base).setState({ state: "thinking", emotion: "happy" });
 			await tab.waitForFunction(
 				() =>
 					document.querySelector<HTMLElement & { state: string }>("open-face")?.state ===

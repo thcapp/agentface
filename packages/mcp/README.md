@@ -15,9 +15,9 @@ Normally your MCP client launches this process and communicates over stdin/stdou
 ```json
 {
   "mcpServers": {
-    "openface": {
+    "agentface": {
       "command": "bun",
-      "args": ["/absolute/path/to/openface/packages/mcp/src/index.ts"],
+      "args": ["/absolute/path/to/agentface/packages/mcp/src/index.ts"],
       "env": { "FACE_URL": "http://127.0.0.1:9999" }
     }
   }

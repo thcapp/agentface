@@ -108,7 +108,7 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 	try {
 		prepareFaceParts(pack);
 	} catch (err) {
-		return { ok: false, errors: [(err as Error).message.replace("[openface] ", "")] };
+		return { ok: false, errors: [(err as Error).message.replace(/^\[(agentface|openface)\] /, "")] };
 	}
 	return { ok: true, pack };
 }

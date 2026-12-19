@@ -19,7 +19,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const src = join(root, "packages/renderer/src");
 const verbose = process.argv.includes("--verbose");
 
-const out = await mkdtemp(join(tmpdir(), "openface-pupils-"));
+const out = await mkdtemp(join(tmpdir(), "agentface-pupils-"));
 const entry = join(out, "entry.ts");
 await writeFile(entry, `
 import { drawFace } from ${JSON.stringify(join(src, "draw.js"))};

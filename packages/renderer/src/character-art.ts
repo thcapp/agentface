@@ -113,7 +113,7 @@ export interface CompiledArt {
 }
 
 function fail(where: string, problem: string): never {
-	throw new Error(`[openface] geometry.head.artwork${where} ${problem}.`);
+	throw new Error(`[agentface] geometry.head.artwork${where} ${problem}.`);
 }
 
 function record(value: unknown, where: string, keys: readonly string[]): Record<string, unknown> {

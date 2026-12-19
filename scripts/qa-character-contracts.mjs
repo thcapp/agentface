@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 
 // Build current sources into scratch space; never audit a stale deployed bundle.
 const root = fileURLToPath(new URL("../", import.meta.url));
-const output = await mkdtemp(join(tmpdir(), "openface-character-qa-"));
+const output = await mkdtemp(join(tmpdir(), "agentface-character-qa-"));
 const entry = join(output, "entry.ts");
 await Bun.write(entry, `import ${JSON.stringify(join(root, "packages/element/src/index.ts"))};
 export * from ${JSON.stringify(join(root, "packages/renderer/src/index.ts"))};

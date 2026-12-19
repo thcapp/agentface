@@ -26,7 +26,7 @@ describe("renderViewerHtml", () => {
 		const live = renderViewerHtml("alice", "default", "/ws/viewer", { overlay: true, notice });
 		expect(live).not.toContain('id="face-notice"');
 		expect(live).not.toContain(notice);
-		expect(live).toContain('console.warn("[open-face]", "Missing \\u003c/script>');
+		expect(live).toContain('console.warn("[agentface]", "Missing \\u003c/script>');
 		const normal = renderViewerHtml("alice", "default", "/ws/viewer", { notice });
 		expect(normal).toContain('id="face-notice" role="status">Missing &lt;/script&gt;');
 	});

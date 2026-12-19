@@ -284,7 +284,7 @@ test("the built folder works after being copied away from the repository", async
 	const root = join(import.meta.dir, "../../..");
 	const built = Bun.spawnSync(["bun", join(root, "scripts/build-plugin.ts")], { cwd: root });
 	expect(built.exitCode).toBe(0);
-	const copy = join(await mkdtemp(join(tmpdir(), "openface-plugin-")), "openface");
+	const copy = join(await mkdtemp(join(tmpdir(), "agentface-plugin-")), "openface");
 	await cp(join(root, "packages/plugin/dist"), copy, { recursive: true });
 	const { main, openclaw } = await Bun.file(join(copy, "package.json")).json();
 	expect(openclaw.extensions).toEqual([`./${main}`]);

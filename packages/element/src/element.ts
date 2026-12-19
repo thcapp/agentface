@@ -513,7 +513,7 @@ export class OpenFaceElement extends HTMLElement {
 			await this.loadFace("default");
 			return;
 		}
-		console.warn(`[open-face] Failed to load face "${name}"`);
+		console.warn(`[agentface] Failed to load face "${name}"`);
 		this.renderer?.resetFace();
 		this.setAttribute("loaded-face", "default");
 	}

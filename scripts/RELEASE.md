@@ -67,7 +67,7 @@ before adding the link to a stream.
 | --- | --- |
 | server | `agentface` (Bun); the relay and viewer |
 | mcp | `npx --offline --no-install agentface-mcp` (Node); stdio bridge to a running relay |
-| client | `import { OpenFaceClient } from "@agentface/client"` |
+| client | `import { AgentFaceClient } from "@agentface/client"` |
 | filter | `import { createFilter } from "@agentface/filter"` |
 | renderer | `import { FaceRenderer } from "@agentface/renderer"`; pack resolution in `@agentface/renderer/pack-resolver` |
 | element | Browser module and matching character catalog |

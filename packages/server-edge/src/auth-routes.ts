@@ -130,7 +130,7 @@ export async function handleAuthCallback(request: Request, url: URL, env: AuthEn
 		const userRes = await fetch("https://api.github.com/user", {
 			headers: {
 				"Authorization": `Bearer ${accessToken}`,
-				"User-Agent": "openface",
+				"User-Agent": "agentface",
 				"Accept": "application/json",
 			},
 		});

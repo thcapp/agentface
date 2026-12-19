@@ -24,7 +24,7 @@ if (!customElements.get("open-face")) {
 try {
 	const w = window as Window & { __OPEN_FACE_BUILD__?: string };
 	w.__OPEN_FACE_BUILD__ = OPEN_FACE_BUILD;
-	console.info(`[open-face] build=${OPEN_FACE_BUILD}`);
+	console.info(`[agentface] build=${OPEN_FACE_BUILD}`);
 } catch {
 	// Non-browser context.
 }

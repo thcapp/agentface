@@ -77,18 +77,18 @@ function normalizeAccessoryOverrides<K extends string>(raw: unknown, keys: reado
 
 function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 	if (!isRecord(raw)) {
-		throw new Error(`[openface] accessories[${index}] must be an object.`);
+		throw new Error(`[agentface] accessories[${index}] must be an object.`);
 	}
 	const id = raw.id;
 	if (typeof id !== "string" || id.trim().length === 0) {
-		throw new Error(`[openface] accessories[${index}].id must be a non-empty string.`);
+		throw new Error(`[agentface] accessories[${index}].id must be a non-empty string.`);
 	}
 	const type = raw.type;
 	if (type !== "antenna" && type !== "glasses" && type !== "wearable") {
-		throw new Error(`[openface] accessories[${index}].type "${String(type)}" is unsupported.`);
+		throw new Error(`[agentface] accessories[${index}].type "${String(type)}" is unsupported.`);
 	}
 	if (!isRecord(raw.anchor) || typeof raw.anchor.x !== "number" || typeof raw.anchor.y !== "number") {
-		throw new Error(`[openface] accessories[${index}].anchor must be an object with numeric x/y.`);
+		throw new Error(`[agentface] accessories[${index}].anchor must be an object with numeric x/y.`);
 	}
 	const common = {
 		id,
@@ -105,36 +105,36 @@ function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 
 	if (type === "wearable") {
 		const style = WEARABLES.find(value => value === raw.style);
-		if (!style) throw new Error("[openface] Unsupported wearable style.");
+		if (!style) throw new Error("[agentface] Unsupported wearable style.");
 		const scale = raw.scale ?? 1;
 		if (typeof scale !== "number" || !Number.isFinite(scale) || scale < 0.4 || scale > 1.6) {
-			throw new Error("[openface] Wearable scale must be between 0.4 and 1.6.");
+			throw new Error("[agentface] Wearable scale must be between 0.4 and 1.6.");
 		}
 		return { ...common, type, style, scale, accent: typeof raw.accent === "string" ? raw.accent : undefined };
 	}
 
 	if (type === "antenna") {
 		if (typeof raw.segments !== "number" || !Number.isInteger(raw.segments)) {
-			throw new Error(`[openface] accessories[${index}].segments must be an integer.`);
+			throw new Error(`[agentface] accessories[${index}].segments must be an integer.`);
 		}
 		const segments = raw.segments;
 		if (segments < 2 || segments > MAX_ANTENNA_SEGMENTS) {
-			throw new Error(`[openface] accessories[${index}].segments must be between 2 and ${MAX_ANTENNA_SEGMENTS}.`);
+			throw new Error(`[agentface] accessories[${index}].segments must be between 2 and ${MAX_ANTENNA_SEGMENTS}.`);
 		}
 		if (typeof raw.segmentLength !== "number") {
-			throw new Error(`[openface] accessories[${index}].segmentLength must be a number.`);
+			throw new Error(`[agentface] accessories[${index}].segmentLength must be a number.`);
 		}
 		if (raw.segmentLength < 0.01 || raw.segmentLength > 0.15) {
-			throw new Error(`[openface] accessories[${index}].segmentLength must be between 0.01 and 0.15.`);
+			throw new Error(`[agentface] accessories[${index}].segmentLength must be between 0.01 and 0.15.`);
 		}
 		if (raw.restAngle !== undefined && (typeof raw.restAngle !== "number" || raw.restAngle < -85 || raw.restAngle > 85)) {
-			throw new Error(`[openface] accessories[${index}].restAngle must be between -85 and 85.`);
+			throw new Error(`[agentface] accessories[${index}].restAngle must be between -85 and 85.`);
 		}
 		if (raw.restCurve !== undefined && (typeof raw.restCurve !== "number" || raw.restCurve < -1 || raw.restCurve > 1)) {
-			throw new Error(`[openface] accessories[${index}].restCurve must be between -1 and 1.`);
+			throw new Error(`[agentface] accessories[${index}].restCurve must be between -1 and 1.`);
 		}
 		if (raw.tipCurl !== undefined && (typeof raw.tipCurl !== "number" || raw.tipCurl < -1 || raw.tipCurl > 1)) {
-			throw new Error(`[openface] accessories[${index}].tipCurl must be between -1 and 1.`);
+			throw new Error(`[agentface] accessories[${index}].tipCurl must be between -1 and 1.`);
 		}
 		let thickness: AntennaAccessoryDefinition["thickness"];
 		if (isRecord(raw.thickness)) {
@@ -170,7 +170,7 @@ function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 	}
 
 	if (raw.shape !== "round" && raw.shape !== "rect") {
-		throw new Error(`[openface] accessories[${index}].shape must be \"round\" or \"rect\" for glasses.`);
+		throw new Error(`[agentface] accessories[${index}].shape must be \"round\" or \"rect\" for glasses.`);
 	}
 	return {
 		...common,
@@ -197,7 +197,7 @@ function mirrorAccessoryX(accessory: AccessoryDefinition): AccessoryDefinition {
 
 function normalizeAccessories(raw: unknown): AccessoryDefinition[] {
 	if (raw === undefined) return [];
-	if (!Array.isArray(raw)) throw new Error("[openface] accessories must be an array.");
+	if (!Array.isArray(raw)) throw new Error("[agentface] accessories must be an array.");
 	const normalized: AccessoryDefinition[] = [];
 	const ids = new Set<string>();
 	let dynamicPoints = 0;
@@ -210,10 +210,10 @@ function normalizeAccessories(raw: unknown): AccessoryDefinition[] {
 
 		for (const entry of toAdd) {
 			if (normalized.length >= MAX_ACCESSORIES) {
-				throw new Error(`[openface] accessories exceeds max count of ${MAX_ACCESSORIES}.`);
+				throw new Error(`[agentface] accessories exceeds max count of ${MAX_ACCESSORIES}.`);
 			}
 			if (ids.has(entry.id)) {
-				throw new Error(`[openface] accessories has duplicate id "${entry.id}".`);
+				throw new Error(`[agentface] accessories has duplicate id "${entry.id}".`);
 			}
 			ids.add(entry.id);
 			normalized.push(entry);
@@ -224,7 +224,7 @@ function normalizeAccessories(raw: unknown): AccessoryDefinition[] {
 	}
 
 	if (dynamicPoints > MAX_DYNAMIC_ACCESSORY_POINTS) {
-		throw new Error(`[openface] accessories dynamic point budget exceeded (${dynamicPoints} > ${MAX_DYNAMIC_ACCESSORY_POINTS}).`);
+		throw new Error(`[agentface] accessories dynamic point budget exceeded (${dynamicPoints} > ${MAX_DYNAMIC_ACCESSORY_POINTS}).`);
 	}
 	return normalized;
 }
@@ -252,12 +252,12 @@ function normalizeDecorations(raw: unknown): FaceDecoration[] {
 
 function normalizeEyeStyle(style: string): FaceGeometry["eyeStyle"] {
 	if (isOption(EYE_STYLES, style)) return style;
-	throw new Error(`[openface] Unsupported geometry.eyes.style "${style}". Supported values: ${EYE_STYLES.join(", ")}.`);
+	throw new Error(`[agentface] Unsupported geometry.eyes.style "${style}". Supported values: ${EYE_STYLES.join(", ")}.`);
 }
 
 function normalizeHeadShape(shape: string): FaceGeometry["headShape"] {
 	if (isOption(HEAD_SHAPES, shape)) return shape;
-	throw new Error(`[openface] Unsupported geometry.head.shape "${shape}". Supported values: ${HEAD_SHAPES.join(", ")}.`);
+	throw new Error(`[agentface] Unsupported geometry.head.shape "${shape}". Supported values: ${HEAD_SHAPES.join(", ")}.`);
 }
 
 // Share the fallible parts of loading with publication checks, without pulling
@@ -265,7 +265,7 @@ function normalizeHeadShape(shape: string): FaceGeometry["headShape"] {
 export function prepareFaceParts(def: FaceDefinition) {
 	const { shape, head, eyes, mouth } = def.geometry;
 	if (mouth.opticalSizing !== undefined && typeof mouth.opticalSizing !== "boolean") {
-		throw new Error("[openface] geometry.mouth.opticalSizing must be true or false.");
+		throw new Error("[agentface] geometry.mouth.opticalSizing must be true or false.");
 	}
 	const legacyShape = shape === undefined ? undefined : normalizeHeadShape(shape);
 	const headShape = head?.shape === undefined ? legacyShape : normalizeHeadShape(head.shape);
@@ -464,7 +464,7 @@ export function applyFaceDefinition(
 	emotionColors: Record<string, string | null>,
 ): void {
 	const errors = specularSizeErrors(def.geometry.eyes);
-	if (errors.length) throw new Error(`[openface] ${errors.join("; ")}`);
+	if (errors.length) throw new Error(`[agentface] ${errors.join("; ")}`);
 
 	// Reset to default baseline each load so pack switches cannot leak geometry/renderer config.
 	const defaults = createDefaultGeometry();
@@ -493,13 +493,13 @@ export function applyFaceDefinition(
 	let bodyArmsExplicit = false;
 
 	if ("highlight" in eyesRecord) {
-		throw new Error("[openface] geometry.eyes.highlight has been removed. Use geometry.eyes.specular.");
+		throw new Error("[agentface] geometry.eyes.highlight has been removed. Use geometry.eyes.specular.");
 	}
 	if ("highlight" in paletteRecord) {
-		throw new Error("[openface] palette.highlight has been removed. Use palette.specular.");
+		throw new Error("[agentface] palette.highlight has been removed. Use palette.specular.");
 	}
 	if ("speakingFill" in mouthRecord) {
-		throw new Error("[openface] geometry.mouth.speakingFill has been removed. Use geometry.mouth.rendererByState.speaking = \"fill\".");
+		throw new Error("[agentface] geometry.mouth.speakingFill has been removed. Use geometry.mouth.rendererByState.speaking = \"fill\".");
 	}
 
 	// Colors

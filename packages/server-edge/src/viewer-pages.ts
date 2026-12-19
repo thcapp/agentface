@@ -59,7 +59,7 @@ ${opts.notice && !opts.overlay ? `<div id="face-notice" role="status">${escapeHt
   (function () {
     const params = new URLSearchParams(location.search);
     const face = document.getElementById("face");
-    ${opts.overlay && opts.notice ? `console.warn("[open-face]", ${embedJson(opts.notice)});` : ""}
+    ${opts.overlay && opts.notice ? `console.warn("[agentface]", ${embedJson(opts.notice)});` : ""}
 
     // Configure the source before the deferred module upgrades the element.
     const off = key => ["0", "false", "off", "no"].includes(params.get(key)?.toLowerCase());
@@ -89,7 +89,7 @@ ${opts.notice && !opts.overlay ? `<div id="face-notice" role="status">${escapeHt
           if (typeof face.loadFaceDefinition === "function") face.loadFaceDefinition(def);
         });
       } catch (err) {
-        console.error("[open-face] could not parse the configured appearance", err);
+        console.error("[agentface] could not parse the configured appearance", err);
       }
     }
 

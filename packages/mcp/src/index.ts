@@ -57,7 +57,7 @@ async function faceGet(): Promise<unknown> {
 }
 
 const server = new McpServer({
-	name: "openface",
+	name: "agentface",
 	version: "0.1.0",
 });
 

@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, mock, afterEach } from "bun:test";
-import { OpenFaceClient } from "../src/index.js";
+import { AgentFaceClient, OpenFaceClient } from "../src/index.js";
 import type { StateUpdate, ClientOptions } from "../src/index.js";
 
 // Other test files in the same run talk to real servers.
@@ -27,41 +27,41 @@ function setupFetch(responseBody: unknown = { ok: true }, status = 200) {
 describe("constructor", () => {
 	test("strips trailing slashes from baseUrl", () => {
 		setupFetch();
-		const client = new OpenFaceClient("http://localhost:9999///");
+		const client = new AgentFaceClient("http://localhost:9999///");
 		expect((client as any).baseUrl).toBe("http://localhost:9999");
 	});
 
 	test("sets default timeout", () => {
 		setupFetch();
-		const client = new OpenFaceClient("http://localhost:9999");
+		const client = new AgentFaceClient("http://localhost:9999");
 		expect((client as any).timeout).toBe(5000);
 	});
 
 	test("accepts custom timeout", () => {
 		setupFetch();
-		const client = new OpenFaceClient("http://localhost:9999", { timeout: 10000 });
+		const client = new AgentFaceClient("http://localhost:9999", { timeout: 10000 });
 		expect((client as any).timeout).toBe(10000);
 	});
 
 	test("stores api key", () => {
 		setupFetch();
-		const client = new OpenFaceClient("http://localhost:9999", { apiKey: "secret" });
+		const client = new AgentFaceClient("http://localhost:9999", { apiKey: "secret" });
 		expect((client as any).apiKey).toBe("secret");
 	});
 
 	test("api key defaults to null", () => {
 		setupFetch();
-		const client = new OpenFaceClient("http://localhost:9999");
+		const client = new AgentFaceClient("http://localhost:9999");
 		expect((client as any).apiKey).toBeNull();
 	});
 });
 
 describe("setState", () => {
-	let client: OpenFaceClient;
+	let client: AgentFaceClient;
 
 	beforeEach(() => {
 		setupFetch({ ok: true });
-		client = new OpenFaceClient("http://localhost:9999");
+		client = new AgentFaceClient("http://localhost:9999");
 	});
 
 	test("posts to /api/state", async () => {
@@ -85,7 +85,7 @@ describe("setState", () => {
 	});
 
 	test("includes Authorization header when apiKey set", async () => {
-		const authClient = new OpenFaceClient("http://localhost:9999", { apiKey: "my-key" });
+		const authClient = new AgentFaceClient("http://localhost:9999", { apiKey: "my-key" });
 		await authClient.setState({ state: "idle" });
 		const headers = lastFetchInit.headers as Record<string, string>;
 		expect(headers.Authorization).toBe("Bearer my-key");
@@ -104,7 +104,7 @@ describe("setState", () => {
 
 	test("throws on non-ok response", async () => {
 		setupFetch({ error: "bad" }, 400);
-		client = new OpenFaceClient("http://localhost:9999");
+		client = new AgentFaceClient("http://localhost:9999");
 		expect(client.setState({ state: "invalid" as any })).rejects.toThrow("Agentface API error: 400");
 	});
 });
@@ -112,7 +112,7 @@ describe("setState", () => {
 describe("reset", () => {
 	test("sends type: reset via setState", async () => {
 		setupFetch({ ok: true });
-		const client = new OpenFaceClient("http://localhost:9999");
+		const client = new AgentFaceClient("http://localhost:9999");
 		await client.reset();
 		const body = JSON.parse(lastFetchInit.body as string);
 		expect(body.type).toBe("reset");
@@ -123,7 +123,7 @@ describe("getState", () => {
 	test("fetches from /api/state", async () => {
 		const stateData = { state: "idle", emotion: "neutral", amplitude: 0 };
 		setupFetch(stateData);
-		const client = new OpenFaceClient("http://localhost:9999");
+		const client = new AgentFaceClient("http://localhost:9999");
 		const result = await client.getState();
 		expect(lastFetchUrl).toBe("http://localhost:9999/api/state");
 		expect(lastFetchInit.method).toBeUndefined(); // GET has no method set
@@ -132,7 +132,7 @@ describe("getState", () => {
 
 	test("throws on non-ok response", async () => {
 		setupFetch({}, 500);
-		const client = new OpenFaceClient("http://localhost:9999");
+		const client = new AgentFaceClient("http://localhost:9999");
 		expect(client.getState()).rejects.toThrow("Agentface API error: 500");
 	});
 });
@@ -141,7 +141,7 @@ describe("health", () => {
 	test("fetches from /health", async () => {
 		const healthData = { status: "ok", uptime: 1234 };
 		setupFetch(healthData);
-		const client = new OpenFaceClient("http://localhost:9999");
+		const client = new AgentFaceClient("http://localhost:9999");
 		const result = await client.health();
 		expect(lastFetchUrl).toBe("http://localhost:9999/health");
 		expect(result).toEqual(healthData);
@@ -149,11 +149,11 @@ describe("health", () => {
 });
 
 describe("convenience methods", () => {
-	let client: OpenFaceClient;
+	let client: AgentFaceClient;
 
 	beforeEach(() => {
 		setupFetch({ ok: true });
-		client = new OpenFaceClient("http://localhost:9999");
+		client = new AgentFaceClient("http://localhost:9999");
 	});
 
 	test("thinking() sets state to thinking", async () => {
@@ -201,7 +201,7 @@ describe("abort timeout", () => {
 	test("uses AbortController with configured timeout", async () => {
 		// Verify the client sets up an abort signal
 		setupFetch({ ok: true });
-		const client = new OpenFaceClient("http://localhost:9999", { timeout: 100 });
+		const client = new AgentFaceClient("http://localhost:9999", { timeout: 100 });
 		const result = await client.setState({ state: "idle" });
 		expect(result).toEqual({ ok: true });
 		// Confirm signal was passed
@@ -212,7 +212,7 @@ describe("abort timeout", () => {
 describe("speech", () => {
 	test("speak starts a line without promising audio", async () => {
 		setupFetch({ ok: true, seq: 12 });
-		const client = new OpenFaceClient("http://localhost:9999");
+		const client = new AgentFaceClient("http://localhost:9999");
 		expect((await client.speak("Hello", { emotion: "happy", intensity: 0.5 })).seq).toBe(12);
 		expect(lastFetchUrl).toBe("http://localhost:9999/api/speak");
 		expect(JSON.parse(lastFetchInit.body as string)).toEqual({ expectAudio: false, emotion: "happy", intensity: 0.5, text: "Hello" });
@@ -220,11 +220,16 @@ describe("speech", () => {
 
 	test("audio calls carry the line's sequence", async () => {
 		setupFetch({ ok: true, seq: 12 });
-		const client = new OpenFaceClient("http://localhost:9999");
+		const client = new AgentFaceClient("http://localhost:9999");
 		await client.sendAudio("UklGRg==", 12);
 		expect(JSON.parse(lastFetchInit.body as string)).toEqual({ data: "UklGRg==", seq: 12 });
 		await client.audioDone(12);
 		expect(lastFetchUrl).toBe("http://localhost:9999/api/audio-done");
 		expect(JSON.parse(lastFetchInit.body as string)).toEqual({ seq: 12 });
 	});
+});
+
+test("OpenFaceClient is still exported as the same client", () => {
+	expect(OpenFaceClient).toBe(AgentFaceClient);
+	expect(new OpenFaceClient("http://localhost:9999")).toBeInstanceOf(AgentFaceClient);
 });
