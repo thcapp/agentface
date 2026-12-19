@@ -166,10 +166,13 @@ The characters are in [`faces/`](faces/) and the message format is in [`protocol
 ```bash
 bun run dev            # build, then serve on :9999
 bun run test           # unit tests
-bun run typecheck      # renderer and element types
+bun run typecheck      # all eight packages; output stays in .typecheck/
+bun run lint:ci        # reject new Biome findings in source, tests and scripts
 bun run qa:visual      # compare every character with its reference picture
 bun run readme:images  # redraw the pictures on this page
 ```
+
+Use Bun 1.3.11 and `bun install --frozen-lockfile --ignore-scripts` to reproduce CI. After fixing existing lint findings, run `bun run lint:ci --update` and review the removals in `.github/biome-baseline.txt`. Do not baseline new findings.
 
 `qa:visual` and `readme:images` need Chromium: `bunx playwright install chromium`. The animated banner also needs Python 3 with Pillow.
 

@@ -30,6 +30,7 @@
 		"qa:visual:update": "bun scripts/qa-visual-regression.mjs --update",
 		"readme:images": "bun run build:element && bun scripts/readme-banner.mjs && bun scripts/readme-images.mjs",
 		"typecheck": "tsc -b",
+		"lint:ci": "bun scripts/lint-ci.ts",
 		"check": "biome check .",
     "format": "biome format --write ."
   },

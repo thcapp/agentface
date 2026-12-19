@@ -21,6 +21,9 @@
     }
   },
   "files": {
-    "ignore": ["dist/", "node_modules/", "*.face.json", "site/"]
+    "ignore": [
+      "**/dist/**", "**/node_modules/**", ".typecheck/**", "*.face.json", "site/**",
+      "packages/server/public/*.js", "packages/server/public/faces/**", "packages/server-edge/public/**"
+    ]
   }
 }
