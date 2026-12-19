@@ -9,7 +9,10 @@ const face = Bun.serve({
 	hostname: "127.0.0.1", port: 0,
 	async fetch(request) {
 		const path = new URL(request.url).pathname;
-		if (request.method === "GET") return Response.json({ state });
+		if (request.method === "GET") {
+			calls.push({ path, body: null });
+			return Response.json({ state });
+		}
 		const body = await request.json() as any;
 		calls.push({ path, body });
 		if (path === "/api/speak") state = "speaking";
@@ -55,11 +58,12 @@ test("state changes without a new primary keep partial mood patches partial", as
 	]);
 });
 
-test("face_speak starts a sequenced line and returns to idle afterwards", async () => {
+test("face_speak delegates expiry without polling or writing idle over another speaker", async () => {
 	await call("face_speak", { text: "Hello", duration: 500 });
-	expect(calls[0]).toEqual({ path: "/api/speak", body: { text: "Hello", textDuration: 500, expectAudio: false } });
 	await Bun.sleep(800);
-	expect(calls.at(-1)).toEqual({ path: "/api/state", body: { state: "idle" } });
+	expect(calls).toEqual([{ path: "/api/speak", body: {
+		text: "Hello", textDuration: 500, expectAudio: false, releaseAfterMs: 500,
+	} }]);
 });
 
 test("face_speak does not interrupt what the face does next", async () => {

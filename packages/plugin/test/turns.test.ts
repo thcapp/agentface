@@ -189,6 +189,15 @@ test("indistinguishable overlapping runs stay silent, then a single run works", 
 	expect(calls.filter(c => c.path === "/tts/speak").map(c => c.body.text)).toEqual(["Fresh reply."]);
 });
 
+test("pose-only speech delegates its five-second release without a delayed idle write", async () => {
+	const emit = start({ share_captions: false });
+	await emit("agent_end", reply("Short reply."));
+	await Bun.sleep(5200);
+	expect(states()).toEqual(["idle", "speak"]);
+	expect(calls[1].body).toMatchObject({ expectAudio: false, releaseAfterMs: 5000 });
+	expect(calls[1].body).not.toHaveProperty("text");
+}, 8000);
+
 test("the second turn shows thinking again and is not sent back to idle by the first", async () => {
 	const emit = start();
 	await emit("before_agent_run");

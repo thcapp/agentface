@@ -13,6 +13,7 @@ const DEFAULT_FACE_URL = "http://127.0.0.1:9999";
 const DEFAULT_TTS_URL = "http://127.0.0.1:9200";
 const PUSH_TIMEOUT_MS = 2500;
 const STATE_PUSH_DEBOUNCE_MS = 5;
+const REPLY_DURATION_MS = 5000;
 /** Servers return a quiet face to idle after 30 seconds, so refresh during long work. */
 const WORK_REFRESH_MS = 20_000;
 const WORK_REFRESH_LIMIT_MS = 30 * 60_000;
@@ -366,6 +367,7 @@ const plugin = {
 			const speakRes = await push.speak({
 				...(shareCaptions && { text: content.replace(/```[\s\S]*?```/g, "[code]") }),
 				expectAudio,
+				...(!expectAudio && { releaseAfterMs: REPLY_DURATION_MS }),
 				emotion: blended.emotion,
 				emotionSecondary: blended.emotionSecondary ?? "neutral",
 				emotionBlend: blended.emotionBlend ?? 0,
@@ -390,11 +392,11 @@ const plugin = {
 				// A slow server may still be speaking. Only a clear refusal ends the turn here;
 				// otherwise the viewer leaves the speaking state when the audio is done.
 				if (typeof tts !== "string" || !current()) return;
+				idleTimer = setTimeout(() => {
+					if (current()) goIdle(blended.emotion);
+				}, REPLY_DURATION_MS);
+				idleTimer.unref?.();
 			}
-			idleTimer = setTimeout(() => {
-				if (current()) goIdle(blended.emotion);
-			}, 5000);
-			idleTimer.unref?.();
 		});
 
 		// ── Session lifecycle ──

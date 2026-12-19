@@ -134,20 +134,29 @@ function ledBy(source: "http" | "socket") {
 	sleepTimer = null;
 }
 
-function settle(state: "idle" | "sleeping") {
+function settle(state: "idle" | "sleeping", keepMood = false) {
 	if (idleTimer) clearTimeout(idleTimer);
 	idleTimer = null;
-	Object.assign(currentState, { state, emotion: "neutral", amplitude: 0, text: null, _ts: Date.now() });
+	playback.restart();
+	Object.assign(currentState, { state, emotion: keepMood ? currentState.emotion : "neutral", amplitude: 0, text: null, _ts: Date.now() });
 	broadcastState();
 }
 
 function resetIdleTimer() {
 	if (idleTimer) clearTimeout(idleTimer);
+	idleTimer = null;
 	if (holdsWithoutTimeout(currentState.state)) return;
-	idleTimer = setTimeout(() => {
-		settle("idle");
+	const releaseAt = playback.releaseAt(audioSeq, currentState.state);
+	const delay = releaseAt === null ? IDLE_TIMEOUT_MS + playback.remaining() : Math.max(0, releaseAt - Date.now());
+	const timer = setTimeout(() => {
+		if (idleTimer !== timer) return;
+		if (releaseAt !== null && (playback.releaseAt(audioSeq, currentState.state) !== releaseAt || Date.now() < releaseAt)) {
+			return resetIdleTimer();
+		}
+		settle("idle", releaseAt !== null);
 		log("IDLE_TIMEOUT", "Auto-returned to idle");
-	}, IDLE_TIMEOUT_MS + playback.remaining());
+	}, delay);
+	idleTimer = timer;
 }
 
 function checkAgentPresence() {
@@ -167,8 +176,9 @@ function broadcastState() {
 	for (const ws of viewers) ws.send(msg);
 }
 
-function handleStateUpdate(partial: Record<string, unknown>, source: "http" | "socket" = "http") {
+function handleStateUpdate(partial: Record<string, unknown>, source: "http" | "socket" = "http", lineSeq?: number) {
 	const prevState = currentState.state;
+	playback.control(partial, lineSeq);
 	mergeState(currentState, partial);
 	ledBy(source);
 	resetIdleTimer();
@@ -387,12 +397,11 @@ export const server = Bun.serve<WsData>({
 				const expectAudio = data.expectAudio !== false;
 				delete data.expectAudio;
 				audioSeq = nextAudioSeq(audioSeq);
-				playback.restart();
 				data.state = data.state || "speaking";
 				// Release the previous line before viewers decide whether to speak this text.
 				const seqMsg = JSON.stringify({ type: "audio-seq", seq: audioSeq, expectAudio });
 				for (const ws of viewers) ws.send(seqMsg);
-				handleStateUpdate(data);
+				handleStateUpdate(data, "http", audioSeq);
 				log("SPEAK", `seq=${audioSeq} chars=${typeof data.text === "string" ? data.text.length : 0}`);
 				return Response.json({ ok: true, seq: audioSeq, state: publicState(currentState) }, { headers });
 			} catch {

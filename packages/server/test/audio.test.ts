@@ -35,6 +35,25 @@ test("queued clips add up and a new line starts over", () => {
 	expect(clock.remaining(1500)).toBe(0);
 });
 
+test("only /api/speak can grant a timed release, for that sequence and pose only", () => {
+	const clock = new PlaybackClock();
+	const line = { state: "speaking", releaseAfterMs: 500 };
+	clock.control(line);
+	expect(clock.releaseAt(1, "speaking")).toBeNull();
+	for (const releaseAfterMs of [null, "500", false, -1, 0, Infinity, NaN, 30_001]) {
+		clock.control({ ...line, releaseAfterMs }, 1);
+		expect(clock.releaseAt(1, "speaking")).toBeNull();
+	}
+	for (const patch of [{ state: "speaking" }, { type: "reset" }, { text: "New speech" }]) {
+		clock.control(line, 2);
+		expect(clock.releaseAt(2, "speaking")).toBeNumber();
+		expect(clock.releaseAt(1, "speaking")).toBeNull();
+		expect(clock.releaseAt(2, "working")).toBeNull();
+		clock.control(patch);
+		expect(clock.releaseAt(2, "speaking")).toBeNull();
+	}
+});
+
 test("sequences keep rising when the clock moves backwards", () => {
 	expect(nextAudioSeq(0, 500)).toBe(500);
 	expect(nextAudioSeq(900, 500)).toBe(901);

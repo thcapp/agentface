@@ -7,7 +7,7 @@
  */
 
 import type { Hold } from "@agentface/server/appearance";
-import { PlaybackClock } from "@agentface/server/audio";
+import { PlaybackClock, type LineRelease } from "@agentface/server/audio";
 import { createDefaultState } from "@agentface/server/state";
 import type { FaceStateData } from "@agentface/server/state";
 
@@ -18,6 +18,7 @@ interface Saved {
 	state: FaceStateData;
 	audioSeq: number;
 	audioEndsAt: number;
+	release?: LineRelease | null;
 	idleAt: number | null;
 	sleepAt: number | null;
 	socketLed: boolean;
@@ -53,7 +54,7 @@ export class LiveState {
 		this.current = { ...createDefaultState(), ...saved.state };
 		this.audioSeq = saved.audioSeq;
 		this.hold = saved.hold ?? null;
-		this.playback = new PlaybackClock(saved.audioEndsAt);
+		this.playback = new PlaybackClock(saved.audioEndsAt, saved.release);
 		this.idleAt = this.savedIdleAt = saved.idleAt;
 		this.sleepAt = saved.sleepAt;
 		this.socketLed = saved.socketLed;
@@ -90,6 +91,7 @@ export class LiveState {
 		if (pose !== this.savedPose || moved) {
 			const saved: Saved = {
 				hold: this.hold,
+				release: this.playback.release,
 				// Movement is saved at rest: a value caught mid-word would stick after waking.
 				state: { ...this.current, amplitude: 0, lookAt: { x: 0, y: 0 } }, audioSeq: this.audioSeq, audioEndsAt: this.playback.endsAt,
 				idleAt: this.idleAt, sleepAt: this.sleepAt, socketLed: this.socketLed,
@@ -111,6 +113,8 @@ export class LiveState {
 	/** Everything worth a write. Lip and eye movement is replaced many times a second. */
 	private pose(): string {
 		const { amplitude, lookAt, _ts, ...pose } = this.current;
-		return JSON.stringify([pose, this.hold, this.audioSeq, this.sleepAt, this.socketLed]);
+		// A line may be shorter than the ordinary deadline write slack.
+		const line = this.playback.release && [this.playback.release, this.playback.endsAt];
+		return JSON.stringify([pose, this.hold, this.audioSeq, line, this.sleepAt, this.socketLed]);
 	}
 }

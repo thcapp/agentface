@@ -139,6 +139,7 @@ export class FaceRoom implements DurableObject {
 					const ok = await this.hold(data, username ?? "");
 					return Response.json(ok ? { ok } : { error: "Invalid appearance" }, { status: ok ? 200 : 400, headers: corsHeaders() });
 				}
+				this.live.playback.control(data);
 				mergeState(this.live.current, data);
 				this.live.ledBy("http");
 				this.resetIdleDeadline();
@@ -217,8 +218,8 @@ export class FaceRoom implements DurableObject {
 				delete data.expectAudio;
 				const seq = nextAudioSeq(this.live.audioSeq);
 				this.live.audioSeq = seq;
-				this.live.playback.restart();
 				data.state = data.state || "speaking";
+				this.live.playback.control(data, seq);
 				mergeState(this.live.current, data);
 				this.live.ledBy("http");
 				this.resetIdleDeadline();
@@ -314,6 +315,7 @@ export class FaceRoom implements DurableObject {
 				return;
 			}
 			// Agent message — merge state
+			this.live.playback.control(data);
 			mergeState(this.live.current, data);
 			this.live.ledBy("socket");
 			this.resetIdleDeadline();
@@ -362,7 +364,12 @@ export class FaceRoom implements DurableObject {
 			this.live.sleepAt = null;
 			if (this.getAgents().length === 0) this.settle("sleeping");
 		}
-		if (this.live.idleAt !== null && this.live.idleAt <= now) this.settle("idle");
+		if (this.live.idleAt !== null && this.live.idleAt <= now) {
+			const { playback, audioSeq, current } = this.live;
+			const releaseAt = playback.releaseAt(audioSeq, current.state);
+			if (playback.release && (releaseAt === null || releaseAt > now)) this.resetIdleDeadline();
+			else this.settle("idle", releaseAt !== null);
+		}
 		await this.live.save();
 	}
 
@@ -395,15 +402,17 @@ export class FaceRoom implements DurableObject {
 	}
 
 	private resetIdleDeadline(): void {
-		this.live.idleAt = holdsWithoutTimeout(this.live.current.state)
-			? null
-			: Date.now() + IDLE_AFTER_MS + this.live.playback.remaining();
+		const { current, audioSeq, playback } = this.live;
+		this.live.idleAt = holdsWithoutTimeout(current.state) ? null
+			: playback.releaseAt(audioSeq, current.state) ?? Date.now() + IDLE_AFTER_MS + playback.remaining();
 	}
 
 	/** Come to rest, with nothing left to time out. */
-	private settle(state: "idle" | "sleeping"): void {
+	private settle(state: "idle" | "sleeping", keepMood = false): void {
 		this.live.idleAt = null;
-		Object.assign(this.live.current, { state, emotion: "neutral", amplitude: 0, text: null, _ts: Date.now() });
+		this.live.playback.restart();
+		const emotion = keepMood ? this.live.current.emotion : "neutral";
+		Object.assign(this.live.current, { state, emotion, amplitude: 0, text: null, _ts: Date.now() });
 		this.broadcast();
 	}
 

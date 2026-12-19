@@ -67,6 +67,52 @@ test("each update moves the timeout, and waiting has none", async () => {
 	expect(await state()).toBe("waiting");
 });
 
+test("a timed line survives eviction and releases at its own deadline", async () => {
+	const { fake, call, state, sent } = open();
+	await call("/api/speak", { expectAudio: false, releaseAfterMs: 500 });
+	await fake.sleep();
+	at(499);
+	expect(await fake.ring()).toBe(false);
+	expect(await state()).toBe("speaking");
+	at(500);
+	expect(await fake.ring()).toBe(true);
+	expect(await state()).toBe("idle");
+	await fake.sleep();
+	expect(fake.alarm).toBeNull();
+	expect(sent.filter(m => m.state === "idle")).toHaveLength(1);
+});
+
+test("a replacement's later expiry wins after an early alarm and another eviction", async () => {
+	const { fake, call, state } = open();
+	await call("/api/speak", { expectAudio: false, releaseAfterMs: 500 });
+	at(100);
+	await call("/api/speak", { expectAudio: false, releaseAfterMs: 5000 });
+	await fake.sleep();
+	at(500);
+	await fake.ring();
+	expect(await state()).toBe("speaking");
+	await fake.sleep();
+	at(5100);
+	await fake.ring();
+	expect(await state()).toBe("idle");
+});
+
+test("a socket superseding a timed line can leave and put the room to sleep", async () => {
+	const { fake, call, agent, agents, state } = open();
+	await call("/api/speak", { expectAudio: false, releaseAfterMs: 500 });
+	agents.push(agent);
+	await fake.room.webSocketMessage(agent as never, JSON.stringify({ state: "speaking" }));
+	await fake.room.webSocketClose(agent as never, 1000);
+	agents.length = 0;
+	await fake.sleep();
+	at(500);
+	await fake.ring();
+	expect(await state()).toBe("speaking");
+	at(5000);
+	await fake.ring();
+	expect(await state()).toBe("sleeping");
+});
+
 test("speech keeps its time through a sleep", async () => {
 	const { fake, call, state } = open();
 	const { seq } = await call("/api/speak", { text: "A long line" });

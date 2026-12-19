@@ -1,5 +1,7 @@
 // Audio relay rules shared by the Bun server and the edge relay.
 
+import { VALID_STATES } from "./state.js";
+
 export const DEFAULT_MAX_AUDIO_BYTES = 1024 * 1024;
 export const DEFAULT_MAX_AUDIO_B64_CHARS = 2 * 1024 * 1024;
 
@@ -104,11 +106,39 @@ export function encodeBase64(bytes: Uint8Array): string {
 	return btoa(binary);
 }
 
-/** Tracks how long queued speech will keep playing, so the idle timeout can wait for it. */
+export interface LineRelease {
+	seq: number;
+	at: number;
+}
+
+/** Tracks playback and, only for lines that request it, permission to release the pose. */
 export class PlaybackClock {
-	/** When the queued audio runs out. Pass a saved value to carry on from it. */
-	constructor(public endsAt = 0) {}
-	restart(): void { this.endsAt = 0; }
+	constructor(public endsAt = 0, public release: LineRelease | null = null) {}
+	restart(): void {
+		this.endsAt = 0;
+		this.release = null;
+	}
+
+	/** Only /api/speak supplies a sequence. A fresh speaking pose can replace it without one. */
+	control(update: Record<string, unknown>, seq?: number): void {
+		if (seq === undefined) {
+			if (this.release && (update.type === "reset" || VALID_STATES.has(update.state as string) || typeof update.text === "string")) {
+				this.restart();
+			}
+			return;
+		}
+		this.restart();
+		const ms = update.releaseAfterMs;
+		if (update.state === "speaking" && update.type !== "reset" && typeof ms === "number" && ms >= 1 && ms <= 30_000) {
+			this.release = { seq, at: Date.now() + Math.ceil(ms) };
+		}
+	}
+
+	releaseAt(seq: number, state: string): number | null {
+		if (state !== "speaking" || this.release?.seq !== seq) return null;
+		return Math.max(this.release.at, Math.ceil(this.endsAt));
+	}
+
 	add(durationMs: number, now = Date.now()): void { this.endsAt = Math.min(now + MAX_CLIP_MS, Math.max(this.endsAt, now) + durationMs); }
 	remaining(now = Date.now()): number { return Math.max(0, this.endsAt - now); }
 }

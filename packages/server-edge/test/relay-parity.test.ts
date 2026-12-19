@@ -7,6 +7,7 @@ interface Relay {
 	post(path: string, body: unknown, type?: string): Promise<Response>;
 	messages(): Promise<any[]>;
 	reconnect(): Promise<void>;
+	wait(ms: number): Promise<void>;
 }
 
 let gatewayMode = "ok";
@@ -33,6 +34,7 @@ function edge(env: FaceRoomEnv = { OPENCLAW_GATEWAY_URL: gatewayUrl }): Relay {
 			method: "POST", headers: { "Content-Type": type, Authorization: "Bearer test-key", "X-Face-Username": "alice" }, body: type === "application/json" ? JSON.stringify(body) : body as BodyInit,
 		})),
 		messages: async () => sent,
+		async wait(ms) { await Bun.sleep(ms); await room.ring(); },
 		async reconnect() {
 			viewers.length = sent.length = 0;
 			await room.sleep();
@@ -91,6 +93,7 @@ function selfHosted(): Relay {
 			method: "POST", headers: { "Content-Type": type }, body: type === "application/json" ? JSON.stringify(body) : body as BodyInit,
 		}),
 		messages: async () => { await Bun.sleep(40); return bunMessages; },
+		async wait(ms) { await Bun.sleep(ms); },
 		reconnect: connectViewer,
 	};
 }
@@ -110,6 +113,33 @@ function wav(ms: number): Uint8Array {
 
 for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as const) {
 	describe(name, () => {
+		test("a timed line releases once, even after a gaze update", async () => {
+			const relay = open();
+			await relay.post("/api/speak", { text: "Solo", expectAudio: false, releaseAfterMs: 80 });
+			await relay.post("/api/state", { lookAt: { x: 0.4 }, emotion: "happy" });
+			await relay.wait(140);
+			const frames = (await relay.messages()).filter(m => m.type === "state");
+			expect(frames.map(m => m.state)).toEqual(["speaking", "speaking", "idle"]);
+			expect(frames.at(-1).lookAt.x).toBe(0.4);
+			expect(frames.at(-1).emotion).toBe("happy");
+			expect(frames[0]).not.toHaveProperty("releaseAfterMs");
+		});
+
+		for (const [label, path, body] of [
+			["new line", "/api/speak", { text: "B", expectAudio: false, releaseAfterMs: 5000 }],
+			["working", "/api/state", { state: "working" }],
+			["same pose", "/api/state", { state: "speaking" }],
+		] as const) {
+			test(`a timed line cannot release a later writer: ${label}`, async () => {
+				const relay = open();
+				await relay.post("/api/speak", { text: "A", expectAudio: false, releaseAfterMs: 80 });
+				await relay.post(path, body);
+				await relay.wait(140);
+				const states = (await relay.messages()).filter(m => m.type === "state").map(m => m.state);
+				expect(states).toEqual(["speaking", label === "working" ? "working" : "speaking"]);
+			});
+		}
+
 		test("only a valid timed appearance reaches viewers", async () => {
 			const relay = open();
 			const change = { type: "appearance", pack: "axolotl", holdSeconds: 1 };
@@ -125,6 +155,7 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 			const second = await (await relay.post("/api/speak", { text: "Two" })).json() as { seq: number };
 			expect(first.seq).toBeGreaterThanOrEqual(before);
 			expect(second.seq).toBeGreaterThan(first.seq);
+			expect((await relay.messages()).filter(m => m.type === "audio-seq").map(m => m.seq)).toEqual([first.seq, second.seq]);
 		});
 
 		test("each sequence precedes its own text, including text-only interruptions", async () => {
@@ -198,6 +229,17 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 		});
 	});
 }
+
+test("a timed HTTP line cannot release a Bun socket's speaking pose after it leaves", async () => {
+	const relay = selfHosted();
+	const agent = new WebSocket(base.replace("http:", "ws:") + "/ws/agent");
+	await new Promise<void>(resolve => { agent.onopen = () => resolve(); });
+	await relay.post("/api/speak", { expectAudio: false, releaseAfterMs: 80 });
+	agent.send(JSON.stringify({ state: "speaking", emotion: "happy" }));
+	await new Promise<void>(resolve => { agent.onclose = () => resolve(); agent.close(); });
+	await relay.wait(140);
+	expect((await relay.messages()).filter(m => m.type === "state").at(-1)).toMatchObject({ state: "speaking", emotion: "happy" });
+});
 
 test("self-hosted chat stops waiting for a silent gateway", async () => {
 	gatewayMode = "slow";

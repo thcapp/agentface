@@ -210,6 +210,10 @@ Returns `{"ok": true, "seq": <int>}`.
 
 Set `"expectAudio": false` when no audio will follow, so viewers with built-in speech start at once instead of waiting.
 
+Optional `releaseAfterMs` (1–30000 ms, rounded up) asks the relay to return **this line only** to idle. For example, `{"text":"Hello","expectAudio":false,"releaseAfterMs":500}` releases after half a second. The relay starts the deadline when it accepts the line, not when a client timer fires. `textDuration` controls the caption separately.
+
+Only a speaking line started by `/api/speak` can arm a release. Another `/api/speak`, a reset, a valid explicit `state` (even another `"speaking"`) or a new text string over HTTP or the agent socket cancels it. Gaze and amplitude alone do not. Omitted or out-of-range durations keep the ordinary idle timeout. No follow-up idle write is needed.
+
 Returns `{"ok": true, "seq": <int>, "state": {...}}`.
 
 **POST /api/chat** proxies a user message to the OpenClaw gateway. Body: `{"message": "<string>"}`. Requires `OPENCLAW_GATEWAY_URL` env var. Returns the gateway response, or an `error` with status 502 when the gateway fails and 504 when it does not answer in time (`FACE_CHAT_TIMEOUT`, 60000 ms by default).

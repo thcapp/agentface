@@ -115,8 +115,6 @@ server.tool(
 	},
 );
 
-let spokenLine = 0;
-
 server.tool(
 	"face_speak",
 	"Say a line: shows the text, sets the speaking state and replaces any earlier speech. The face returns to idle after the duration.",
@@ -125,16 +123,7 @@ server.tool(
 		duration: z.number().min(500).max(30000).default(3000).describe("Display duration in ms"),
 	},
 	async ({ text, duration }) => {
-		const line = ++spokenLine;
-		const result = await facePost({ text, textDuration: duration, expectAudio: false }, "/api/speak");
-		setTimeout(async () => {
-			try {
-				// Leave the face alone if anything else has changed it since.
-				if (line !== spokenLine) return;
-				const now = await faceGet() as { state?: string };
-				if (now.state === "speaking") await facePost({ state: "idle" });
-			} catch { /* fire-and-forget */ }
-		}, duration);
+		const result = await facePost({ text, textDuration: duration, expectAudio: false, releaseAfterMs: duration }, "/api/speak");
 		return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
 	},
 );
