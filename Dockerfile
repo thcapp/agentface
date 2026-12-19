@@ -13,6 +13,9 @@ COPY --from=build /app/packages/server/package.json packages/server/
 COPY --from=build /app/packages/server/src/ packages/server/src/
 COPY --from=build /app/packages/server/public/ packages/server/public/
 
+# A container must listen on every interface to be reachable at all, so the relay
+# refuses to start without FACE_API_KEY. Publish it as 127.0.0.1:9999:9999 to keep it local.
+ENV FACE_HOST=0.0.0.0
 EXPOSE 9999
 
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \

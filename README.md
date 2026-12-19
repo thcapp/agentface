@@ -81,7 +81,7 @@ There are other ways to drive it:
 | **OpenClaw** | [`packages/plugin`](packages/plugin/) follows the agent's turns automatically |
 | **Anything else** | HTTP or WebSocket, described in the [protocol](protocol/v1/spec.md) |
 
-> The server accepts updates from anyone who can reach it unless you start it with `FACE_API_KEY` set. Set it before making the server reachable from other machines.
+> The server listens on this computer only (`127.0.0.1`). To reach it from other machines, set `FACE_HOST=0.0.0.0` and `FACE_API_KEY`; it refuses to open up without a key. Docker Compose publishes on `127.0.0.1` and needs `FACE_API_KEY` set.
 
 ## Use a hosted face
 

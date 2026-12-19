@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { parseHold, remaining, type Hold } from "./appearance.js";
 import { RateLimiter } from "./rate-limit.js";
 import { checkAuth, getClientIp } from "./auth.js";
+import { allowedOrigin, isLoopback, parseOrigins, readLimited, readLimitedBytes, startupProblem } from "./access.js";
 import {
 	DEFAULT_MAX_AUDIO_B64_CHARS, DEFAULT_MAX_AUDIO_BYTES, PlaybackClock,
 	base64DurationMs, binaryDurationMs, encodeBase64, nextAudioSeq, readAudioSeq,
@@ -21,7 +22,17 @@ import { clearEphemeral, createDefaultState, holdsWithoutTimeout, mergeState, pu
 import type { FaceStateData } from "./state.js";
 
 const PORT = parseInt(process.env.FACE_PORT || "9999");
+// Only this computer can reach the relay unless FACE_HOST opens it, and opening it needs a key.
+const HOST = process.env.FACE_HOST || "127.0.0.1";
 const API_KEY = process.env.FACE_API_KEY || "";
+const ALLOWED_ORIGINS = parseOrigins(process.env.FACE_ALLOWED_ORIGINS);
+// Behind a reverse proxy, the proxy's forwarding header names the caller; otherwise it is forgeable.
+const TRUST_PROXY = process.env.FACE_TRUST_PROXY === "1";
+const problem = startupProblem(HOST, API_KEY);
+if (problem) {
+	console.error(problem);
+	process.exit(1);
+}
 const IDLE_TIMEOUT_MS = parseInt(process.env.FACE_IDLE_TIMEOUT || "30000");
 const GATEWAY_URL = process.env.OPENCLAW_GATEWAY_URL || "";
 const GATEWAY_TOKEN = process.env.OPENCLAW_GATEWAY_TOKEN || "";
@@ -29,6 +40,7 @@ const GATEWAY_SESSION = process.env.OPENCLAW_SESSION_KEY || "agent:main";
 const MAX_VIEWERS = parseInt(process.env.FACE_MAX_VIEWERS || "50");
 const MAX_AGENTS = parseInt(process.env.FACE_MAX_AGENTS || "5");
 const MAX_MSG_BYTES = 4096;
+const MAX_SMALL_BODY_BYTES = 1024;
 const RATE_LIMIT_PER_SEC = parseInt(process.env.FACE_RATE_LIMIT || "60");
 const MAX_CHAT_CHARS = parseInt(process.env.FACE_CHAT_MAX_CHARS || String(DEFAULT_MAX_CHAT_CHARS));
 const CHAT_TIMEOUT_MS = parseInt(process.env.FACE_CHAT_TIMEOUT || String(DEFAULT_CHAT_TIMEOUT_MS));
@@ -178,11 +190,11 @@ const rateLimiter = new RateLimiter(RATE_LIMIT_PER_SEC);
 
 // --- CORS ---
 
-const CORS_HEADERS = {
-	"Access-Control-Allow-Origin": "*",
-	"Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
-	"Access-Control-Allow-Headers": "Content-Type, Authorization",
-};
+// Reads stay open to any page; writes answer only the relay's own and listed sites.
+const CORS_HEADERS = { "Access-Control-Allow-Origin": "*" };
+function writeHeaders(origin: string | null): Record<string, string> {
+	return origin ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {};
+}
 
 // --- Server ---
 
@@ -191,13 +203,26 @@ interface WsData { role: "viewer" | "agent" }
 export const server = Bun.serve<WsData>({
 	port: PORT,
 
+	hostname: HOST,
+
 	async fetch(req, server) {
 		const url = new URL(req.url);
+		const origin = allowedOrigin(req, ALLOWED_ORIGINS, !isLoopback(HOST));
 
 		// CORS preflight
 		if (req.method === "OPTIONS") {
-			return new Response(null, { status: 204, headers: CORS_HEADERS });
+			return new Response(null, { status: 204, headers: origin ? {
+				...writeHeaders(origin),
+				"Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+				"Access-Control-Allow-Headers": "Content-Type, Authorization",
+			} : {} });
 		}
+		const writing = req.method !== "GET" && req.method !== "HEAD";
+		if (origin === false && (writing || url.pathname === "/ws/agent")) {
+			return Response.json({ error: "This page's site may not drive the face. Add it to FACE_ALLOWED_ORIGINS." }, { status: 403 });
+		}
+		const ip = TRUST_PROXY ? getClientIp(req) : server.requestIP(req)?.address ?? "unknown";
+		const headers = writing ? writeHeaders(origin || null) : CORS_HEADERS;
 
 		// WebSocket: viewer
 		if (url.pathname === "/ws/viewer") {
@@ -221,18 +246,17 @@ export const server = Bun.serve<WsData>({
 		}
 		if (configure || (url.pathname === "/api/state" && req.method === "POST")) {
 			if (!checkAuth(API_KEY, req)) {
-				return Response.json({ error: "Unauthorized" }, { status: 401, headers: CORS_HEADERS });
+				return Response.json({ error: "Unauthorized" }, { status: 401, headers });
 			}
-			const ip = getClientIp(req);
 			if (!rateLimiter.checkIp(ip)) {
 				errorCount++;
-				return Response.json({ error: "Rate limited" }, { status: 429, headers: CORS_HEADERS });
+				return Response.json({ error: "Rate limited" }, { status: 429, headers });
 			}
 			try {
-				const text = await req.text();
-				if (text.length > MAX_MSG_BYTES) {
+				const text = await readLimited(req, MAX_MSG_BYTES);
+				if (text === null) {
 					errorCount++;
-					return Response.json({ error: "Payload too large" }, { status: 413, headers: CORS_HEADERS });
+					return Response.json({ error: "Payload too large" }, { status: 413, headers });
 				}
 				const data = JSON.parse(text);
 				if (configure || data.type === "appearance") {
@@ -240,20 +264,20 @@ export const server = Bun.serve<WsData>({
 						try {
 							openSettings().run("INSERT OR REPLACE INTO appearance VALUES (1, ?)", [data.face]);
 						} catch {
-							return Response.json({ error: "Settings unavailable" }, { status: 503, headers: CORS_HEADERS });
+							return Response.json({ error: "Settings unavailable" }, { status: 503, headers });
 						}
 						savedFace = data.face;
 						if (!remaining(hold)) publishAppearance();
-						return Response.json({ ok: true, face: savedFace, config: {} }, { headers: CORS_HEADERS });
+						return Response.json({ ok: true, face: savedFace, config: {} }, { headers });
 					}
-					if (!configure && showTemporarily(data)) return Response.json({ ok: true }, { headers: CORS_HEADERS });
-					return Response.json({ error: "Invalid appearance" }, { status: 400, headers: CORS_HEADERS });
+					if (!configure && showTemporarily(data)) return Response.json({ ok: true }, { headers });
+					return Response.json({ error: "Invalid appearance" }, { status: 400, headers });
 				}
 				handleStateUpdate(data);
-				return Response.json({ ok: true, state: publicState(currentState) }, { headers: CORS_HEADERS });
+				return Response.json({ ok: true, state: publicState(currentState) }, { headers });
 			} catch {
 				errorCount++;
-				return Response.json({ error: "Invalid JSON" }, { status: 400, headers: CORS_HEADERS });
+				return Response.json({ error: "Invalid JSON" }, { status: 400, headers });
 			}
 		}
 
@@ -262,11 +286,10 @@ export const server = Bun.serve<WsData>({
 		//   - Raw binary WAV (Content-Type: audio/wav) — from Kokoro TTS
 		//   - JSON {data: base64, seq?} (Content-Type: application/json) — from custom clients
 		if (url.pathname === "/api/audio" && req.method === "POST") {
-			if (!checkAuth(API_KEY, req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers: CORS_HEADERS });
-			const ip = getClientIp(req);
+			if (!checkAuth(API_KEY, req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
 			if (!rateLimiter.checkIp(ip)) {
 				errorCount++;
-				return Response.json({ error: "Rate limited" }, { status: 429, headers: CORS_HEADERS });
+				return Response.json({ error: "Rate limited" }, { status: 429, headers });
 			}
 			try {
 				const contentType = req.headers.get("content-type") || "";
@@ -276,20 +299,22 @@ export const server = Bun.serve<WsData>({
 
 				if (contentType.includes("audio/") || contentType.includes("octet-stream")) {
 					// Raw binary — convert to base64 for WebSocket broadcast
-					const raw = new Uint8Array(await req.arrayBuffer());
-					if (raw.byteLength > MAX_AUDIO_BYTES) {
-						return Response.json({ error: "Audio payload too large" }, { status: 413, headers: CORS_HEADERS });
+					const raw = await readLimitedBytes(req, MAX_AUDIO_BYTES);
+					if (!raw) {
+						return Response.json({ error: "Audio payload too large" }, { status: 413, headers });
 					}
 					b64 = encodeBase64(raw);
 					durationMs = binaryDurationMs(raw);
 					log("AUDIO", `binary ${(raw.byteLength / 1024).toFixed(0)}KB seq=${seq} → ${viewers.size} viewers`);
 				} else {
 					// JSON with base64 data
-					const body = await req.json() as { data?: string; seq?: number };
-					if (typeof body?.data !== "string" || !body.data) return Response.json({ error: "data field required" }, { status: 400, headers: CORS_HEADERS });
+					const text = await readLimited(req, MAX_AUDIO_B64_CHARS + MAX_SMALL_BODY_BYTES);
+					if (text === null) return Response.json({ error: "Audio payload too large" }, { status: 413, headers });
+					const body = JSON.parse(text) as { data?: string; seq?: number };
+					if (typeof body?.data !== "string" || !body.data) return Response.json({ error: "data field required" }, { status: 400, headers });
 					b64 = body.data;
 					if (b64.length > MAX_AUDIO_B64_CHARS) {
-						return Response.json({ error: "Audio payload too large" }, { status: 413, headers: CORS_HEADERS });
+						return Response.json({ error: "Audio payload too large" }, { status: 413, headers });
 					}
 					seq = readAudioSeq(body.seq, audioSeq);
 					durationMs = base64DurationMs(b64);
@@ -303,23 +328,22 @@ export const server = Bun.serve<WsData>({
 				}
 				const msg = JSON.stringify({ type: "audio", data: b64, format: "wav", seq });
 				for (const ws of viewers) ws.send(msg);
-				return Response.json({ ok: true, seq }, { headers: CORS_HEADERS });
+				return Response.json({ ok: true, seq }, { headers });
 			} catch {
-				return Response.json({ error: "Invalid request" }, { status: 400, headers: CORS_HEADERS });
+				return Response.json({ error: "Invalid request" }, { status: 400, headers });
 			}
 		}
 
 		// POST /api/audio-done — signal end of audio stream
 		if (url.pathname === "/api/audio-done" && req.method === "POST") {
-			if (!checkAuth(API_KEY, req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers: CORS_HEADERS });
-			const ip = getClientIp(req);
+			if (!checkAuth(API_KEY, req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
 			if (!rateLimiter.checkIp(ip)) {
 				errorCount++;
-				return Response.json({ error: "Rate limited" }, { status: 429, headers: CORS_HEADERS });
+				return Response.json({ error: "Rate limited" }, { status: 429, headers });
 			}
 			let seq = audioSeq;
 			try {
-				const body = await req.json() as { seq?: number };
+				const body = JSON.parse(await readLimited(req, MAX_SMALL_BODY_BYTES) ?? "") as { seq?: number };
 				seq = readAudioSeq(body?.seq, audioSeq);
 			} catch {
 				// Body is optional; default to latest seq
@@ -327,19 +351,20 @@ export const server = Bun.serve<WsData>({
 			const msg = JSON.stringify({ type: "audio-done", seq });
 			for (const ws of viewers) ws.send(msg);
 			log("AUDIO_DONE", `seq=${seq} → ${viewers.size} viewers`);
-			return Response.json({ ok: true, seq }, { headers: CORS_HEADERS });
+			return Response.json({ ok: true, seq }, { headers });
 		}
 
 		// POST /api/speak — atomic: set speaking state + increment audio seq
 		if (url.pathname === "/api/speak" && req.method === "POST") {
-			if (!checkAuth(API_KEY, req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers: CORS_HEADERS });
-			const ip = getClientIp(req);
+			if (!checkAuth(API_KEY, req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
 			if (!rateLimiter.checkIp(ip)) {
 				errorCount++;
-				return Response.json({ error: "Rate limited" }, { status: 429, headers: CORS_HEADERS });
+				return Response.json({ error: "Rate limited" }, { status: 429, headers });
 			}
 			try {
-				const data = await req.json() as Record<string, unknown>;
+				const text = await readLimited(req, MAX_MSG_BYTES);
+				if (text === null) return Response.json({ error: "Payload too large" }, { status: 413, headers });
+				const data = JSON.parse(text) as Record<string, unknown>;
 				// A sequence bump always invalidates stale audio, but it does not prove
 				// playable audio will follow. Callers with no audio provider say so, and
 				// viewers then fall back to speech synthesis immediately instead of waiting.
@@ -353,26 +378,27 @@ export const server = Bun.serve<WsData>({
 				const seqMsg = JSON.stringify({ type: "audio-seq", seq: audioSeq, expectAudio });
 				for (const ws of viewers) ws.send(seqMsg);
 				log("SPEAK", `seq=${audioSeq} chars=${typeof data.text === "string" ? data.text.length : 0}`);
-				return Response.json({ ok: true, seq: audioSeq, state: publicState(currentState) }, { headers: CORS_HEADERS });
+				return Response.json({ ok: true, seq: audioSeq, state: publicState(currentState) }, { headers });
 			} catch {
-				return Response.json({ error: "Invalid request" }, { status: 400, headers: CORS_HEADERS });
+				return Response.json({ error: "Invalid request" }, { status: 400, headers });
 			}
 		}
 
 		// POST /api/chat — proxy user message to OpenClaw gateway
 		if (url.pathname === "/api/chat" && req.method === "POST") {
-			if (!checkAuth(API_KEY, req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers: CORS_HEADERS });
-			const ip = getClientIp(req);
+			if (!checkAuth(API_KEY, req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
 			if (!rateLimiter.checkIp(ip)) {
 				errorCount++;
-				return Response.json({ error: "Rate limited" }, { status: 429, headers: CORS_HEADERS });
+				return Response.json({ error: "Rate limited" }, { status: 429, headers });
 			}
+			const text = await readLimited(req, MAX_CHAT_CHARS * 4 + MAX_SMALL_BODY_BYTES);
+			if (text === null) return Response.json({ error: "message too long" }, { status: 413, headers });
 			const reply = await relayChat({
 				url: GATEWAY_URL, token: GATEWAY_TOKEN, sessionKey: GATEWAY_SESSION,
 				timeoutMs: CHAT_TIMEOUT_MS, maxChars: MAX_CHAT_CHARS,
-			}, req);
+			}, new Request(req.url, { method: "POST", body: text }));
 			log("CHAT", `gateway ${reply.status}`);
-			return Response.json(reply.body, { status: reply.status, headers: CORS_HEADERS });
+			return Response.json(reply.body, { status: reply.status, headers });
 		}
 
 		// GET /api/state
@@ -381,7 +407,9 @@ export const server = Bun.serve<WsData>({
 		}
 
 		// GET /api/history — recent state history for late-joining viewers
+		// It carries what the agent said, so it needs the key like a write does.
 		if (url.pathname === "/api/history" && req.method === "GET") {
+			if (!checkAuth(API_KEY, req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers: CORS_HEADERS });
 			return Response.json({ entries: stateHistory, count: stateHistory.length }, { headers: CORS_HEADERS });
 		}
 
@@ -495,9 +523,10 @@ export const server = Bun.serve<WsData>({
 	},
 });
 
-log("START", `Agentface server listening on :${PORT}`);
-log("START", `API:    http://127.0.0.1:${PORT}/api/state`);
-log("START", `Health: http://127.0.0.1:${PORT}/health`);
-log("START", `WS:     ws://127.0.0.1:${PORT}/ws/viewer`);
+const shown = HOST.includes(":") ? `[${HOST}]` : HOST;
+log("START", `Agentface server listening on http://${shown}:${server.port}`);
+log("START", `API:    http://127.0.0.1:${server.port}/api/state`);
+log("START", `Health: http://127.0.0.1:${server.port}/health`);
+log("START", `WS:     ws://127.0.0.1:${server.port}/ws/viewer`);
 if (API_KEY) log("START", "API key auth enabled");
 else log("START", "WARNING: No FACE_API_KEY set — API is open");
