@@ -28,7 +28,16 @@ test("workspace imports use current element types, not a previous build", () => 
 	const read = host.readFile;
 	host.readFile = (file) => (file === entry ? consumer : read(file));
 	const program = ts.createProgram([entry], options, host);
-	const errors = ts.getPreEmitDiagnostics(program);
+	// The workspace typecheck owns the implementation. This test exercises
+	// consumer diagnostics and must not typecheck the entire renderer again.
+	const file = program.getSourceFile(entry);
+	if (!file) throw new Error("Missing virtual element consumer");
+	const errors = ts.getPreEmitDiagnostics(program, file);
 	expect(errors.map((e) => ts.flattenDiagnosticMessageText(e.messageText, "\n"))).toEqual([]);
-	expect(program.getSourceFile(ts.sys.resolvePath(`${import.meta.dir}/../${types}`))).toBeDefined();
+	const source = ts.sys.resolvePath(`${import.meta.dir}/../src/index.ts`);
+	expect(ts.sys.resolvePath(`${import.meta.dir}/../${types}`)).toBe(source);
+	for (const name of ["@agentface/element", "@agentface/element/agent-face.js", "@agentface/element/open-face.js"]) {
+		const result = ts.resolveModuleName(name, entry, options, host, undefined, undefined, ts.ModuleKind.ESNext);
+		expect(result.resolvedModule?.resolvedFileName).toBe(source);
+	}
 });
