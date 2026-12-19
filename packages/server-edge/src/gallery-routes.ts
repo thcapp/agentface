@@ -142,10 +142,7 @@ export async function handleGalleryGet(id: string, env: GalleryRoutesEnv, cors: 
 			return Response.json({ error: "Not found" }, { status: 404, headers: cors });
 		}
 
-		// Counted in the listing. Rewriting the record here could undo an edit or a deletion.
-		const counted = await callGallery(env, { action: "count", id });
-		if (counted.ok) raw.downloads = (await counted.json() as { downloads: number }).downloads;
-
+		// This is a pack snapshot. Preview and Remix reads must not wake the counter.
 		return Response.json(publicEntry(raw), { headers: cors });
 	} catch {
 		return Response.json({ error: "Registry unavailable" }, { status: 503, headers: cors });

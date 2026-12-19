@@ -105,7 +105,8 @@ test("the listing is rebuilt from published faces, including ones an old list lo
 	expect((await cloud.call("GET", "/api/gallery")).status).toBe(503);
 	cloud.control.kvDown = false;
 	expect((await cloud.call("GET", "/api/gallery")).body.map((entry: any) => entry.id)).toEqual(["one", "three", "two"]);
-	expect((await cloud.call("GET", "/api/gallery/two")).body.downloads).toBe(3);
+	expect((await cloud.call("GET", "/api/gallery/two")).body.downloads).toBe(2);
+	expect((await cloud.call("POST", "/api/gallery/two/download")).body.downloads).toBe(3);
 	expect(cloud.json("gallery:two").downloads).toBe(2);
 });
 

@@ -95,6 +95,7 @@ const ADMIN_BAN = /^\/api\/admin\/bans\/([^/]+)$/;
 const ACCOUNT_CLAIM = /^\/api\/account\/claims\/([^/]+)$/;
 const ACCOUNT_KEY = /^\/api\/account\/claims\/([^/]+)\/regenerate-key$/;
 const ACCOUNT_GALLERY = /^\/api\/account\/gallery\/([^/]+)$/;
+const GALLERY_DOWNLOAD = /^\/api\/gallery\/([^/]+)\/download$/;
 
 /** Anyone may read a face. Only our own pages may act for a signed-in visitor. */
 function corsHeaders(request: Request, addresses: Addresses): Record<string, string> {
@@ -184,6 +185,19 @@ async function route(request: Request, env: Env): Promise<Response> {
 			return callGallery(env, { action: "publicPage", limit: Number(size), after }, cors);
 		}
 		return handleGalleryList(env, cors);
+	}
+	const download = GALLERY_DOWNLOAD.exec(url.pathname);
+	if (download) {
+		if (request.method !== "POST") return Response.json({ error: "POST required" }, { status: 405, headers: { ...cors, Allow: "POST, OPTIONS" } });
+		const origin = request.headers.get("Origin");
+		if (origin !== null && origin !== url.origin && !isTrustedOrigin(addresses, origin)) {
+			return Response.json({ error: "Forbidden" }, { status: 403, headers: cors });
+		}
+		const id = download[1];
+		if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,59}$/.test(id)) {
+			return Response.json({ error: "Invalid gallery ID" }, { status: 400, headers: cors });
+		}
+		return callGallery(env, { action: "count", id }, cors);
 	}
 	if (url.pathname.startsWith("/api/gallery/") && request.method === "GET") {
 		const id = url.pathname.slice("/api/gallery/".length);

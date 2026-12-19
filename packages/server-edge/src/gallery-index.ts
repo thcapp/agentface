@@ -68,6 +68,8 @@ async function build(ctx: DurableObjectState, kv: KVNamespace): Promise<void> {
 	if (await ctx.storage.get("galleryReady")) return;
 	for (const name of await listKeys(kv, "gallery:")) {
 		if (name === LEGACY_INDEX) continue;
+		// A download may have initialized this entry before the first listing.
+		if (await ctx.storage.get(entryKey(name.slice("gallery:".length)))) continue;
 		const record = await kv.get(name, "json") as GalleryRecord | null;
 		if (record?.id) await ctx.storage.put(entryKey(record.id), toEntry(record));
 	}
@@ -83,6 +85,21 @@ export async function galleryHandler(ctx: DurableObjectState, env: GalleryEnv, r
 	const kv = env.FACE_REGISTRY;
 	if (!kv) return reply({ error: "Registry not configured" }, 503);
 	try {
+		// Internal Gallery requests are serialized by FaceRoom. Never start a full
+		// listing rebuild for a counter event, or resurrect a deleted face from stale KV.
+		if (request.action === "count") {
+			const key = entryKey(request.id);
+			let entry = await ctx.storage.get<GalleryIndexEntry>(key);
+			if (!entry && !await ctx.storage.get("galleryReady")) {
+				const record = await kv.get(`gallery:${request.id}`, "json") as GalleryRecord | null;
+				if (record?.id === request.id) entry = toEntry(record);
+			}
+			if (!entry) return reply({ error: "Not found" }, 404);
+			entry.downloads = (entry.downloads ?? 0) + 1;
+			await ctx.storage.put(key, entry);
+			return reply({ downloads: entry.downloads });
+		}
+
 		await build(ctx, kv);
 		if (request.action === "list") return reply(await entries(ctx));
 		if (request.action === "publicPage") {
@@ -103,12 +120,6 @@ export async function galleryHandler(ctx: DurableObjectState, env: GalleryEnv, r
 
 		const entry = await ctx.storage.get(entryKey(request.id)) as GalleryIndexEntry | undefined;
 		if (!entry) return reply({ error: "Not found" }, 404);
-
-		if (request.action === "count") {
-			entry.downloads += 1;
-			await ctx.storage.put(entryKey(entry.id), entry);
-			return reply({ downloads: entry.downloads });
-		}
 
 		if (request.action === "delete") {
 			if (request.owner !== undefined && (entry.authorType !== "github" || !ownsRecord({ githubUser: entry.author, githubId: entry.authorId }, request.owner))) {

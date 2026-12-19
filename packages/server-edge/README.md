@@ -135,7 +135,10 @@ Community gallery for user-submitted face packs. When GitHub sign-in is configur
 | `POST` | `/api/gallery` | Session when OAuth is enabled | Submit a pack under your signed-in GitHub name |
 | `GET` | `/api/gallery` | None | List all gallery packs (metadata only) |
 | `GET` | `/api/gallery?limit=500` | None | Public metadata in ID order. Supply `limit` (1-500) on every request. Response: `{items, next}`; pass a non-null `next` as `after` for the next page (exclusive). No snapshot across concurrent edits. |
-| `GET` | `/api/gallery/:id` | None | Get a single gallery pack (full JSON) |
+| `GET` | `/api/gallery/:id` | None | Read the published pack snapshot. This does not count a download. Use the listing for current totals, not the snapshot's original `downloads` field. |
+| `POST` | `/api/gallery/:id/download` | None | Report a download start once, with no body. Returns `{ downloads }`. Browser requests must come from the site or API origin. |
+
+Counts are best-effort signals of intent, not completed saves or unique people. Serve the file independently and do not retry the POST. Gallery previews, shared links, Remix, dashboard reads and Builder exports are not downloads of the published submission. Detail GETs read KV only. An accepted report updates one index entry without rewriting the pack; before index initialization it may also read that pack once. No per-viewer state is stored.
 
 ### Admin API
 

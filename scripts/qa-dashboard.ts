@@ -91,6 +91,8 @@ try {
 	view = await open(dashboard("alice", key));
 	equal((await view.shown()).meta.name, "Paper Lantern");
 	await view.close();
+	const gallery = await cloud.call("GET", "/api/gallery");
+	equal(gallery.body.find((item: { id: string }) => item.id === "lantern-1").downloads, 0, "previewing a submission is not a download");
 	await cloud.call("PUT", "/alice/api/config", { key, body: { config: { pack: { kind: "snapshot", pack: { ...PACK, meta: { name: "Mine" } } } } } });
 	view = await open(dashboard("alice", key));
 	equal((await view.shown()).meta.name, "Mine");
