@@ -85,6 +85,7 @@ There are other ways to drive it:
 | **TypeScript** | [`packages/client`](packages/client/) wraps the HTTP API |
 | **Raw model output** | [`packages/filter`](packages/filter/) turns Claude, OpenAI, Gemini or Ollama output into clean text and an emotion |
 | **OpenClaw** | [`packages/plugin`](packages/plugin/) follows the agent's turns automatically |
+| **LiveKit or Pipecat** | [Browser adapters](examples/voice-agents/) turn existing call events into poses and mouth motion locally |
 | **Anything else** | HTTP or WebSocket, described in the [protocol](protocol/v1/spec.md) |
 
 > The default local relay listens on `127.0.0.1` and shares text and voice with connected viewers. Set `FACE_SHARE_CAPTIONS=0` and `FACE_SHARE_VOICE=0` to send just the pose and mouth movement. To listen beyond loopback, set `FACE_HOST=0.0.0.0` and `FACE_API_KEY`; sharing then defaults to off. [Relay settings](packages/server/README.md)
@@ -159,7 +160,17 @@ The [element guide](packages/element/README.md) covers speech, attributes and ev
 | [`plugin`](packages/plugin/) | OpenClaw plugin |
 | [`server-edge`](packages/server-edge/) | The server for Cloudflare Workers |
 
-The characters are in [`faces/`](faces/) and the message format is in [`protocol/v1/`](protocol/v1/). The packages are not on npm yet, so use them from a clone.
+The characters are in [`faces/`](faces/) and the message format is in [`protocol/v1/`](protocol/v1/). The packages are not on npm yet. Use a clone, or install a [verified local archive](scripts/RELEASE.md) if someone has built one for you.
+
+With a server archive, run these in a new project outside the checkout. Replace the path with your file. **Both commands to launch the server need Bun on PATH.** The client libraries and Node MCP bridge do not start the server.
+
+```sh
+npm install --offline --ignore-scripts /path/to/agentface-server-0.1.0.tgz
+npx --offline --no-install agentface
+# Or, after the same install: bun x --no-install agentface
+```
+
+Open [Face](http://127.0.0.1:9999/?face=classic) and try the [first update](#connect-an-agent).
 
 ## Development
 
@@ -169,6 +180,8 @@ bun run test           # unit tests
 bun run typecheck      # all eight packages; output stays in .typecheck/
 bun run lint:ci        # reject new Biome findings in source, tests and scripts
 bun run qa:visual      # compare every character with its reference picture
+bun run qa:lip-sync    # exercise caller-owned audio and relay handoff
+bun run qa:release     # pack twice and verify clean installs outside this checkout
 bun run readme:images  # redraw the pictures on this page
 ```
 

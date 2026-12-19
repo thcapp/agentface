@@ -15,7 +15,7 @@ const roots = readdirSync("packages")
 	.filter(existsSync);
 const report = spawnSync(
 	"biome",
-	["lint", "--reporter=gitlab", "--max-diagnostics=none", "scripts", ...roots],
+	["lint", "--reporter=gitlab", "--max-diagnostics=none", "scripts", "examples", ...roots],
 	{
 		encoding: "utf8",
 	},
