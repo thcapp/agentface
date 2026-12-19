@@ -47,7 +47,7 @@ For a hosted face set `face_url` to `https://live.agentface.app/<name>` and prov
 **By default the face gets the pose only**: listening, thinking, working, speaking and the mood of the reply. What the person typed, which tools ran and what the agent said stay off the face, so a public OBS link or hosted address shows nothing private.
 
 - `share_captions: true` sends the cleaned reply text, so the face can show captions or read it aloud with the browser's voice.
-- `share_activity: true` sends the first 200 characters of each incoming message and a summary of each tool call.
+- `share_activity: true` sends fixed labels such as "Message received", "Reading a file" or "Using a tool". Activity never includes message text, commands, paths, tool names or arguments.
 
 These settings control what the **plugin sends**. For a hosted address, [Account](https://agentface.app/account) separately controls what **everyone watching receives**. **Viewers see captions** shares both text and activity details if supplied. **Viewers hear the voice** shares recordings instead of just mouth movement. Both are off by default on hosted faces; the local loopback relay shares both by default.
 
@@ -59,7 +59,7 @@ With `tts_enabled`, the reply also goes directly to your TTS server, even with c
 |-------------|-----------|
 | `message_received` | listening |
 | `before_agent_run` | thinking |
-| `before_tool_call` | working (tool summary only with `share_activity`) |
+| `before_tool_call` | working (fixed category only with `share_activity`) |
 | `after_tool_call` | thinking |
 | `agent_end` | speaking + emotion (reply text only with `share_captions`) |
 | `session_start` | idle + happy |

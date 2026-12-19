@@ -7,7 +7,7 @@
 //
 // Install: see README.md. The built folder bundles @agentface/filter.
 
-import { cleanForDisplay, detectFromText, blendEmotions, summarizeToolCall } from "@agentface/filter";
+import { cleanForDisplay, detectFromText, blendEmotions } from "@agentface/filter";
 
 const DEFAULT_FACE_URL = "http://127.0.0.1:9999";
 const DEFAULT_TTS_URL = "http://127.0.0.1:9200";
@@ -181,8 +181,25 @@ const SUPPRESS_PATTERNS = /sync.*token|cron|heartbeat|health.check|scheduled|\.s
 
 function isInternalTool(name: string, input: unknown): boolean {
 	if (SUPPRESS_TOOLS.has(name)) return true;
-	const str = typeof input === "string" ? input : JSON.stringify(input || "");
-	return SUPPRESS_PATTERNS.test(str);
+	try {
+		const str = typeof input === "string" ? input : JSON.stringify(input || "");
+		return SUPPRESS_PATTERNS.test(str);
+	} catch {
+		return true;
+	}
+}
+
+/** Only fixed labels are public. Even a custom tool's name can contain private text. */
+function toolActivity(name: unknown): string {
+	switch (typeof name === "string" ? name.toLowerCase() : "") {
+		case "exec": case "bash": case "shell": return "Running a command";
+		case "read": case "read_file": return "Reading a file";
+		case "edit": case "write": case "write_file": case "apply_patch": return "Editing a file";
+		case "grep": case "glob": case "file_search": return "Searching files";
+		case "web_search": case "websearch": return "Searching the web";
+		case "browser": case "web_fetch": case "webfetch": return "Browsing the web";
+		default: return "Using a tool";
+	}
 }
 
 // ── Plugin registration ──
@@ -278,20 +295,10 @@ const plugin = {
 		pushState("idle", { emotion: "neutral" }, true);
 
 		// ── User sends message → listening ──
-		api.on("message_received", async (event: any) => {
+		api.on("message_received", async () => {
 			beginTurn();
 			userIsWaiting = true;
-			let userText = "";
-			try {
-				const content = event?.content || event?.message?.content || event?.text || "";
-				userText = typeof content === "string"
-					? content
-					: Array.isArray(content)
-						? content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n")
-						: "";
-				userText = cleanForDisplay(userText);
-			} catch {}
-			pushState("listening", shareActivity && userText ? { detail: `User: ${userText.slice(0, 200)}` } : {});
+			pushState("listening", shareActivity ? { detail: "Message received" } : {});
 		});
 
 		// ── Agent starts processing → thinking ──
@@ -313,8 +320,7 @@ const plugin = {
 				return { block: false };
 			}
 			suppressedToolActive = false;
-			const toolInput = typeof input === "object" && input ? input as Record<string, unknown> : {};
-			pushState("working", shareActivity ? { detail: summarizeToolCall({ name, input: toolInput }) } : {});
+			pushState("working", shareActivity ? { detail: toolActivity(name) } : {});
 			return { block: false };
 		});
 

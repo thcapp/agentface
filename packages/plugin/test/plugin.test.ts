@@ -1,15 +1,6 @@
-import { describe, test, expect, beforeEach, mock } from "bun:test";
-
-// ── Mock @agentface/filter before plugin import ──
-mock.module("@agentface/filter", () => ({
-	cleanForDisplay: (text: string) => text.trim(),
-	detectFromText: () => [{ emotion: "neutral", intensity: 0.5, source: "pattern" }],
-	blendEmotions: (signals: any[]) => ({
-		emotion: signals[0]?.emotion || "neutral",
-		intensity: signals[0]?.intensity || 1,
-	}),
-	summarizeToolCall: (call: any) => `Using ${call.name}`,
-}));
+import { describe, test, expect, beforeEach, mock, spyOn } from "bun:test";
+import * as filter from "@agentface/filter";
+import plugin from "../src/index.js";
 
 // ── Helpers: mock fetch + mock API ──
 
@@ -46,9 +37,6 @@ function createMockApi(overrides: Record<string, unknown> = {}) {
 		},
 	};
 }
-
-// Import plugin after mocks are set up
-const { default: plugin } = await import("../src/index.js");
 
 describe("plugin registration", () => {
 	beforeEach(() => {
@@ -120,14 +108,15 @@ describe("lifecycle events", () => {
 		expect(call!.url).toContain("/api/state");
 	});
 
-	test("message_received extracts text from content array", async () => {
+	test("message_received never quotes a content array in activity details", async () => {
 		await api.emit("message_received", {
 			content: [{ type: "text", text: "Array content" }],
 		});
 		await Bun.sleep(10);
 		const call = fetchCalls.find(c => c.body?.state === "listening");
 		expect(call).toBeTruthy();
-		expect(call!.body.detail).toContain("Array content");
+		expect(call!.body.detail).toBe("Message received");
+		expect(JSON.stringify(call!.body)).not.toContain("Array content");
 	});
 
 	test("before_agent_run pushes thinking state", async () => {
@@ -212,9 +201,15 @@ describe("agent_end", () => {
 	});
 
 	test("replaces code blocks with [code] in display text", async () => {
-		await api.emit("agent_end", {
-			messages: [{ role: "assistant", content: "Check this:\n```js\nconsole.log('hi')\n```\nDone!" }],
-		});
+		// Exercise the plugin fallback for fences not already stripped by the filter.
+		const clean = spyOn(filter, "cleanForDisplay").mockImplementation(text => text.trim());
+		try {
+			await api.emit("agent_end", {
+				messages: [{ role: "assistant", content: "Check this:\n```js\nconsole.log('hi')\n```\nDone!" }],
+			});
+		} finally {
+			clean.mockRestore();
+		}
 		await Bun.sleep(10);
 		const call = fetchCalls.find(c => c.url.includes("/api/speak"));
 		expect(call).toBeTruthy();

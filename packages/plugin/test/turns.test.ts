@@ -279,6 +279,8 @@ test("the built folder works after being copied away from the repository", async
 			face_url: { type: "string", default: "http://127.0.0.1:9999" },
 			face_api_key: { type: "string", default: "" },
 			tts_enabled: { type: "boolean", default: false },
+			share_activity: { type: "boolean", default: false },
+			share_captions: { type: "boolean", default: false },
 			tts_url: { type: "string", default: "http://127.0.0.1:9200" },
 		},
 	});
