@@ -331,19 +331,19 @@ export const server = Bun.serve<WsData>({
 					if (b64.length > MAX_AUDIO_B64_CHARS) {
 						return Response.json({ error: "Audio payload too large" }, { status: 413, headers });
 					}
-					seq = readAudioSeq(body.seq, audioSeq);
+					seq = readAudioSeq(body.seq, seq);
 					bytes = SHARING.voice ? new Uint8Array(0) : decodeBase64(b64);
 					durationMs = base64DurationMs(b64);
 					log("AUDIO", `json ${(b64.length / 1024).toFixed(0)}KB seq=${seq} → ${viewers.size} viewers`);
 				}
 
-				// Speech longer than the idle timeout must not be interrupted by it.
+				// A viewer joining mid-line hasn't seen the sequence that superseded old clips.
 				if (seq >= audioSeq) {
 					playback.add(durationMs);
 					resetIdleTimer();
+					const msg = viewerAudio(bytes, b64, seq, SHARING);
+					if (msg) for (const ws of viewers) ws.send(msg);
 				}
-				const msg = viewerAudio(bytes, b64, seq, SHARING);
-				if (msg) for (const ws of viewers) ws.send(msg);
 				return Response.json({ ok: true, seq }, { headers });
 			} catch {
 				return Response.json({ error: "Invalid request" }, { status: 400, headers });

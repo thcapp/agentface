@@ -174,7 +174,7 @@ export class FaceRoom implements DurableObject {
 					if (b64.length > DEFAULT_MAX_AUDIO_B64_CHARS) {
 						return Response.json({ error: "Audio payload too large" }, { status: 413, headers: corsHeaders() });
 					}
-					seq = readAudioSeq(body.seq, this.live.audioSeq);
+					seq = readAudioSeq(body.seq, seq);
 					bytes = this.shared.voice ? new Uint8Array(0) : decodeBase64(b64);
 					durationMs = base64DurationMs(b64);
 				}
@@ -185,8 +185,11 @@ export class FaceRoom implements DurableObject {
 					this.resetIdleDeadline();
 					await this.live.save();
 				}
-				const msg = viewerAudio(bytes, b64, seq, this.shared);
-				if (msg) this.broadcastToViewers(msg);
+				// A new line can start during the save. Reconnecting viewers have no sequence floor.
+				if (seq >= this.live.audioSeq) {
+					const msg = viewerAudio(bytes, b64, seq, this.shared);
+					if (msg) this.broadcastToViewers(msg);
+				}
 				return Response.json({ ok: true, seq }, { headers: corsHeaders() });
 			} catch {
 				return Response.json({ error: "Invalid request" }, { status: 400, headers: corsHeaders() });

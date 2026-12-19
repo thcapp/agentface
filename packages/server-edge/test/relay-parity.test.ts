@@ -2,10 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { FaceRoomEnv } from "../src/durable-object.js";
 import { fakeRoom } from "./fake-cloudflare.js";
 
-// One conversation, run against the real Bun server process and the edge relay.
+// One conversation, run against the loopback Bun server and the edge relay.
 interface Relay {
 	post(path: string, body: unknown, type?: string): Promise<Response>;
 	messages(): Promise<any[]>;
+	reconnect(): Promise<void>;
 }
 
 let gatewayMode = "ok";
@@ -22,47 +23,66 @@ const gatewayUrl = `http://127.0.0.1:${gateway.port}`;
 
 function edge(env: FaceRoomEnv = { OPENCLAW_GATEWAY_URL: gatewayUrl }): Relay {
 	const sent: any[] = [];
-	const viewer = { send: (message: string) => sent.push(JSON.parse(message)) };
+	const viewers = [{ send: (message: string) => sent.push(JSON.parse(message)) }];
 	// An agent using a private server's shared key, as the worker forwards it.
 	// An owner who shares captions and voice, as the self-hosted relay does on this computer.
 	const claim = { username: "alice", apiKey: "own-key", face: "default", createdAt: "now", config: { captions: true, voice: true } };
-	const room = fakeRoom({ FACE_API_KEY: "test-key", ...env }, { viewer: [viewer] }, { claim, recordOwned: true });
+	const room = fakeRoom({ FACE_API_KEY: "test-key", ...env }, { viewer: viewers }, { claim, recordOwned: true });
 	return {
 		post: (path, body, type = "application/json") => room.fetch(new Request(`https://face.test${path}`, {
 			method: "POST", headers: { "Content-Type": type, Authorization: "Bearer test-key", "X-Face-Username": "alice" }, body: type === "application/json" ? JSON.stringify(body) : body as BodyInit,
 		})),
 		messages: async () => sent,
+		async reconnect() {
+			viewers.length = sent.length = 0;
+			await room.sleep();
+			viewers.push({ send: message => sent.push(JSON.parse(message)) });
+		},
 	};
 }
 
-let child: ReturnType<typeof Bun.spawn>;
+let server: typeof import("@agentface/server").server;
 let base = "";
 let socket: WebSocket;
 const bunMessages: any[] = [];
 beforeAll(async () => {
-	const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
-	const port = probe.port;
-	probe.stop(true);
-	base = `http://127.0.0.1:${port}`;
-	child = Bun.spawn(["bun", `${import.meta.dir}/../../server/src/index.ts`], {
-		env: { ...process.env, FACE_PORT: String(port), FACE_SETTINGS_DB: ":memory:", FACE_API_KEY: "", FACE_RATE_LIMIT: "1000", FACE_CHAT_TIMEOUT: "400", FACE_IDLE_TIMEOUT: "300", OPENCLAW_GATEWAY_URL: gatewayUrl },
-		stdout: "ignore", stderr: "ignore",
-	});
-	for (let i = 0; i < 100; i++) {
-		if (await fetch(`${base}/health`).then(r => r.ok, () => false)) break;
-		await Bun.sleep(50);
+	const settings = {
+		FACE_HOST: "127.0.0.1", FACE_PORT: "0", FACE_SETTINGS_DB: ":memory:", FACE_API_KEY: "",
+		FACE_SHARE_VOICE: "1", FACE_SHARE_CAPTIONS: "1", FACE_RATE_LIMIT: "1000",
+		FACE_CHAT_TIMEOUT: "400", FACE_IDLE_TIMEOUT: "300", OPENCLAW_GATEWAY_URL: gatewayUrl,
+		OPENCLAW_GATEWAY_TOKEN: "",
+	};
+	const previous = Object.keys(settings).map(key => [key, process.env[key]] as const);
+	try {
+		Object.assign(process.env, settings);
+		({ server } = await import("@agentface/server"));
+	} finally {
+		for (const [key, value] of previous) {
+			if (value === undefined) delete process.env[key];
+			else process.env[key] = value;
+		}
 	}
-	socket = new WebSocket(`ws://127.0.0.1:${port}/ws/viewer`);
-	socket.onmessage = event => bunMessages.push(JSON.parse(event.data));
-	await new Promise((resolve, reject) => {
-		socket.onopen = resolve;
-		socket.onerror = () => reject(new Error("Viewer could not connect to the test server"));
-	});
-	await Bun.sleep(30);
+	base = `http://127.0.0.1:${server.port}`;
+	await connectViewer();
 });
+async function connectViewer() {
+	socket?.close();
+	bunMessages.length = 0;
+	const viewer = new WebSocket(`ws://127.0.0.1:${server.port}/ws/viewer`);
+	socket = viewer;
+	await new Promise<void>((resolve, reject) => {
+		viewer.onmessage = event => {
+			if (socket !== viewer) return;
+			const frame = JSON.parse(event.data);
+			bunMessages.push(frame);
+			if (frame.type === "state") resolve();
+		};
+		viewer.onerror = () => reject(new Error("Viewer could not connect to the test server"));
+	});
+}
 afterAll(() => {
 	socket?.close();
-	child?.kill();
+	server?.stop(true);
 	gateway.stop(true);
 });
 function selfHosted(): Relay {
@@ -72,6 +92,7 @@ function selfHosted(): Relay {
 			method: "POST", headers: { "Content-Type": type }, body: type === "application/json" ? JSON.stringify(body) : body as BodyInit,
 		}),
 		messages: async () => { await Bun.sleep(40); return bunMessages; },
+		reconnect: connectViewer,
 	};
 }
 
@@ -114,6 +135,21 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 			const states = (await relay.messages()).filter(m => m.type === "state");
 			expect(states.map(m => m.text)).toEqual(["Only once", null]);
 			expect(states.map(m => m.detail)).toEqual(["note", null]);
+		});
+
+		test("a rejoining viewer hears only current chunks, including unsequenced JSON and raw WAV", async () => {
+			const relay = open();
+			const speak = async () => (await (await relay.post("/api/speak", {})).json() as { seq: number }).seq;
+			const first = await speak();
+			const second = await speak();
+			await relay.reconnect();
+			const data = Buffer.from(wav(50)).toString("base64");
+			for (const body of [{ data, seq: first }, { data, seq: second }, { data }]) {
+				expect((await relay.post("/api/audio", body)).ok).toBe(true);
+			}
+			expect((await relay.post("/api/audio", wav(50), "audio/wav")).ok).toBe(true);
+			const chunks = (await relay.messages()).filter(m => m.type === "audio" || m.type === "audio-level");
+			expect(chunks.map(m => [m.type, m.seq])).toEqual(Array(3).fill(["audio", second]));
 		});
 
 		test("a late audio-done names the line it belongs to", async () => {

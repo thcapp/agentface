@@ -115,6 +115,19 @@ test("the choice survives the room sleeping", async () => {
 	expect(JSON.stringify(seen)).not.toContain("4321");
 });
 
+test("a late private recording cannot animate the next line after a room sleep", async () => {
+	const cloud = claimed();
+	const speak = async () => (await cloud.call("POST", "/alice/api/speak", { key: "k", body: {} })).body.seq;
+	const first = await speak();
+	const second = await speak();
+	await cloud.sleep("alice");
+	const seen = cloud.watch("alice");
+	for (const seq of [first, second]) {
+		await cloud.call("POST", "/alice/api/audio", { key: "k", body: { seq, data: base64(clip()) } });
+	}
+	expect(seen.map(m => [m.type, m.seq])).toEqual([["audio-level", second]]);
+});
+
 test("only true or false are accepted", async () => {
 	const cloud = claimed();
 	expect((await share(cloud, { captions: "yes" })).status).toBe(400);
