@@ -102,6 +102,10 @@ if (import.meta.main) {
 		const pages = target === "server" ? [] : ["index.html", "dashboard.html", "_headers"];
 		for (const file of bundles)
 			copyFileSync(join(packages, "element/dist", file), join(stage, file));
+		assert(
+			readFileSync(join(stage, "agent-face.js")).equals(readFileSync(join(stage, "open-face.js"))),
+			"Element scripts differ. Run bun run build:element before staging.",
+		);
 		for (const file of pages)
 			copyFileSync(join(packages, "server/public", file), join(stage, file));
 		for (const file of [...bundles, ...pages]) renameSync(join(stage, file), join(output, file));

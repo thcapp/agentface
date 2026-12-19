@@ -95,7 +95,8 @@ jobs:
       - name: Report raw and gzip bundle size
         shell: bash
         run: |
-          bundle=packages/element/dist/open-face.js
+          bundle=packages/element/dist/agent-face.js
+          cmp "$bundle" packages/element/dist/open-face.js
           raw=$(wc -c < "$bundle")
           compressed=$(gzip -9nc "$bundle" | wc -c)
           echo "Element: $raw raw bytes, $compressed gzip bytes" | tee -a "$GITHUB_STEP_SUMMARY"

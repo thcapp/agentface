@@ -9,7 +9,9 @@ export { DISPLAY_SHAPES, shapePoints, shapeRadii, type DisplayShape } from "./sh
 
 // Re-export useful types from renderer
 export type { CharacterArt, FaceDefinition, FaceState, FaceEmotion, StateUpdate, StillFocus, StillOptions, StyleVariant, Viseme } from "@agentface/renderer";
-export const OPEN_FACE_BUILD = "2026-12-17-classic-performance";
+declare const __AGENTFACE_BUNDLE_ID__: string;
+export const AGENT_FACE_BUILD = typeof __AGENTFACE_BUNDLE_ID__ === "string" ? __AGENTFACE_BUNDLE_ID__ : "development";
+export const OPEN_FACE_BUILD = AGENT_FACE_BUILD;
 
 // Register the custom element
 import { OpenFaceElement } from "./element.js";
@@ -23,9 +25,9 @@ if (!customElements.get("open-face")) {
 }
 
 try {
-	const w = window as Window & { __OPEN_FACE_BUILD__?: string };
-	w.__OPEN_FACE_BUILD__ = OPEN_FACE_BUILD;
-	console.info(`[agentface] build=${OPEN_FACE_BUILD}`);
+	const w = window as Window & { __AGENT_FACE_BUILD__?: string; __OPEN_FACE_BUILD__?: string };
+	w.__AGENT_FACE_BUILD__ = w.__OPEN_FACE_BUILD__ = AGENT_FACE_BUILD;
+	console.info(`[agentface] build=${AGENT_FACE_BUILD}`);
 } catch {
 	// Non-browser context.
 }

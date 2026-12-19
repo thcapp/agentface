@@ -13,6 +13,12 @@ Load the module once before using any of the examples below. Default is built in
 
 A page file with the same name no longer overrides a working module pack. Give a custom pack its own ID or use `loadFaceDefinition(def)` to supply the drawing directly.
 
+To check which code the browser loaded, inspect `window.__AGENT_FACE_BUILD__` or
+import `AGENT_FACE_BUILD` from the module. The value is a 16-character identifier
+derived from the bundled JavaScript, not a release number or a hash of the
+separate character files. Direct source imports report `development`. The
+original `__OPEN_FACE_BUILD__` and `OPEN_FACE_BUILD` names still work.
+
 ### Connected Mode (WebSocket)
 
 ```html

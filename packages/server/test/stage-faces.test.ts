@@ -38,7 +38,9 @@ function fixture() {
 		mkdirSync(dir, { recursive: true });
 	}
 	copyFileSync(join(repo, "package.json"), join(root, "package.json"));
-	copyFileSync(join(repo, "scripts/stage-public.ts"), join(root, "scripts/stage-public.ts"));
+	for (const script of ["stage-public.ts", "build-element.ts"]) {
+		copyFileSync(join(repo, "scripts", script), join(root, "scripts", script));
+	}
 	cpSync(join(repo, "packages/renderer/src"), join(root, "packages/renderer/src"), {
 		recursive: true,
 	});
@@ -68,6 +70,16 @@ function fixture() {
 }
 
 for (const target of ["server", "edge"] as const) {
+	test(`build:${target} refuses mismatched script aliases before replacing either`, () => {
+		const f = fixture();
+		f.build(target);
+		writeFileSync(join(f.root, "packages/element/dist/agent-face.js"), "different");
+		expect(() => f.build(target)).toThrow("Run bun run build:element");
+		for (const file of ["agent-face.js", "open-face.js"]) {
+			expect(readFileSync(join(f[target], file), "utf8")).toBe("bundle");
+		}
+	});
+
 	test(`build:${target} stages only listed packs and indexes, including on rebuild`, () => {
 		const f = fixture();
 		const output = join(f[target], "faces");
@@ -113,7 +125,9 @@ test("package-local dev builds a viewer and default and named packs from scratch
 	const element = join(root, "packages/element");
 	rmSync(join(element, "dist"), { recursive: true });
 	mkdirSync(join(element, "src"));
-	writeFileSync(join(element, "src/index.ts"), 'export const marker = "local-viewer";');
+	const entry = join(element, "src/index.ts");
+	const source = 'export const marker = "local-viewer", build = __AGENTFACE_BUNDLE_ID__;';
+	writeFileSync(entry, source);
 
 	// Exercise Bun's real script lifecycle, replacing only the long-running watcher.
 	const pkg = JSON.parse(readFileSync(join(repo, "packages/server/package.json"), "utf8"));
@@ -129,6 +143,19 @@ test("package-local dev builds a viewer and default and named packs from scratch
 	for (const name of ["open-face.js", "agent-face.js"]) {
 		expect(readFileSync(join(server, name), "utf8")).toContain("local-viewer");
 	}
+	const bundleId = () => readFileSync(join(element, "dist/agent-face.js"), "utf8").match(/[a-f0-9]{16}/)?.[0];
+	const first = bundleId();
+	expect(first).toBeDefined();
+	const rebuild = () => {
+		const result = Bun.spawnSync([process.execPath, "--no-env-file", "scripts/build-element.ts"], { cwd: root });
+		expect(result.exitCode).toBe(0);
+		return bundleId();
+	};
+	expect(rebuild()).toBe(first);
+	writeFileSync(entry, source.replace("local-viewer", "second-viewer"));
+	const second = rebuild();
+	expect(second).toBeDefined();
+	expect(second).not.toBe(first);
 	for (const file of ["index.json", "default.face.json", "community/classic.face.json"]) {
 		expect(readFileSync(join(server, "faces", file))).toEqual(readFileSync(join(faces, file)));
 	}

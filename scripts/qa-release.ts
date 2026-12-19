@@ -150,6 +150,11 @@ async function viewer(cwd: string) {
 			tab.setDefaultTimeout(6000);
 			await tab.goto(url);
 			await tab.locator('agent-face[loaded-face="classic"]').waitFor({ state: "attached" });
+			const ids = await tab.evaluate(() => [
+				Reflect.get(window, "__AGENT_FACE_BUILD__"), Reflect.get(window, "__OPEN_FACE_BUILD__"),
+			]);
+			assert.match(ids[0], /^[a-f0-9]{16}$/);
+			assert.equal(ids[1], ids[0]);
 			assert(requests.has("faces/index.json") && requests.has("faces/community/classic.face.json"));
 			await tab.goto(`${base}/?face=classic`);
 			await tab.waitForFunction(

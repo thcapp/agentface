@@ -21,7 +21,7 @@
     }
   },
   "scripts": {
-    "build": "bun build src/index.ts --outdir dist --target browser --minify --entry-naming agent-face.js && cp dist/agent-face.js dist/open-face.js",
+    "build": "bun --no-env-file ../../scripts/build-element.ts",
     "test": "bun test"
   },
   "dependencies": {

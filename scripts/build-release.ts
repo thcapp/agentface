@@ -14,6 +14,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { buildElement } from "./build-element.js";
 import { buildPlugin } from "./build-plugin.js";
 import { readFaceFiles } from "./stage-public.js";
 
@@ -83,12 +84,11 @@ function emit(temp: string) {
 	assert.equal(result.exitCode, 0, result.stdout.toString() + result.stderr.toString());
 }
 
-async function bundle(pkg: string, target: "browser" | "node" | "bun") {
+async function bundle(pkg: string, target: "node" | "bun") {
 	const build = await Bun.build({
 		entrypoints: [entry(pkg)],
 		target,
 		format: "esm",
-		minify: target === "browser",
 		metafile: true,
 		throw: true,
 	});
@@ -132,7 +132,7 @@ try {
 	const temp = join(stage, "compiler");
 	emit(temp);
 	const faces = readFaceFiles();
-	const element = await bundle("element", "browser");
+	const element = await buildElement();
 	for (const pkg of packages) {
 		const dir = out(pkg);
 		mkdirSync(dir, { recursive: true });
@@ -178,7 +178,7 @@ try {
 		if (pkg === "plugin") Object.assign(metadata, await buildPlugin(dir));
 		if (pkg === "element" || pkg === "server") {
 			const assets = pkg === "element" ? dir : join(dir, "public");
-			for (const script of ["agent-face.js", "open-face.js"]) put(join(assets, script), element.js);
+			for (const script of ["agent-face.js", "open-face.js"]) put(join(assets, script), element);
 			for (const [file, bytes] of faces) put(join(assets, "faces", file), bytes);
 			if (pkg === "element") {
 				const types = join(temp, "renderer/src");
