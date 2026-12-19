@@ -96,7 +96,7 @@ describe("audio playback lifecycle", () => {
 			audioDeferredText: null,
 			levelTrack: [],
 			levelRafId: null,
-			levelLineHeard: false,
+			audioLineReceived: false,
 			audioEndings: 0,
 			dispatchEvent(e: { type: string }) {
 				if (e.type === "face-audio-ended") (this as { audioEndings: number }).audioEndings++;
@@ -112,6 +112,7 @@ describe("audio playback lifecycle", () => {
 			// real implementations under test
 			wsDisconnect: P.wsDisconnect,
 			resetSpeech: P.resetSpeech,
+			finishAudioIfDrained: P.finishAudioIfDrained,
 			stopAmplitudeLoop: P.stopAmplitudeLoop,
 			showText: P.showText,
 			handleAudioMessage: P.handleAudioMessage,
@@ -436,6 +437,155 @@ describe("audio playback lifecycle", () => {
 			expect(stub.audioPhase).toBe("idle");
 		});
 	});
+});
+
+// Real element queue and callbacks, with controllable Web Audio decode and playback.
+function playback() {
+	const played: number[] = [];
+	const events: number[] = [];
+	const pending = new Map<number, PromiseWithResolvers<{ id: number }>>();
+	const el = Object.assign(Object.create(P), {
+		audioEnabled: true, volumeValue: 0, audioSource: null, audioSeq: 0, audioQueue: [], maxAudioQueue: 120,
+		levelTrack: [], levelRafId: null, levelNow: () => 0,
+		startLevelLoop() {}, startAmplitudeLoop() {},
+		audioCtx: {
+			decodeAudioData(bytes: ArrayBuffer) {
+				const id = new Uint8Array(bytes)[0]!;
+				const job = Promise.withResolvers<{ id: number }>();
+				pending.set(id, job);
+				return job.promise;
+			},
+			createBufferSource: () => ({
+				buffer: { id: 0 }, connect() {}, stop() {},
+				start() { played.push(this.buffer.id); },
+			}),
+		},
+		dispatchEvent(event: Event) {
+			if (event.type === "face-audio-ended") events.push(el.audioSeq);
+		},
+	});
+	return {
+		el, played, events,
+		line: (seq: number) => el.handleAudioMessage({ type: "audio-seq", seq }),
+		chunk: (id: number, seq: number) => el.handleAudioMessage({ type: "audio", data: btoa(String.fromCharCode(id)), seq }),
+		done: (seq: number) => el.handleAudioMessage({ type: "audio-done", seq }),
+		async decode(id: number, fail = false) {
+			const job = pending.get(id)!;
+			if (fail) job.reject(new Error("unreadable WAV"));
+			else job.resolve({ id });
+			await Promise.resolve();
+		},
+		finish: () => el.audioSource.onended(),
+	};
+}
+
+test("parallel WAV decodes play in arrival order and finish once after the last source", async () => {
+	const p = playback();
+	p.line(1);
+	p.chunk(1, 1);
+	p.chunk(2, 1);
+	p.done(1);
+	await p.decode(2);
+	expect(p.played).toEqual([]);
+	expect(p.events).toEqual([]);
+	expect(p.el.audioPhase).toBe("active");
+	await p.decode(1);
+	expect(p.played).toEqual([1]);
+	p.finish();
+	expect(p.played).toEqual([1, 2]);
+	expect(p.events).toEqual([]);
+	p.finish();
+	p.done(1);
+	expect(p.events).toEqual([1]);
+	expect(p.el.audioPhase).toBe("idle");
+});
+
+test("a gap between chunks is not the end; a late done finishes the muted line once", async () => {
+	const p = playback();
+	p.line(1);
+	for (const id of [1, 2]) {
+		p.chunk(id, 1);
+		await p.decode(id);
+		p.finish();
+		expect(p.events).toEqual([]);
+	}
+	p.done(1);
+	p.done(1);
+	expect(p.played).toEqual([1, 2]);
+	expect(p.events).toEqual([1]);
+});
+
+test("failed decodes skip their slots, including a failed tail or a wholly unreadable line", async () => {
+	const p = playback();
+	p.line(1);
+	for (const id of [1, 2, 3]) p.chunk(id, 1);
+	p.done(1);
+	await p.decode(2);
+	await p.decode(1, true);
+	expect(p.played).toEqual([2]);
+	p.finish();
+	expect(p.events).toEqual([]);
+	await p.decode(3, true);
+	expect(p.events).toEqual([1]);
+	p.line(2);
+	p.chunk(4, 2);
+	p.done(2);
+	await p.decode(4, true);
+	p.done(2);
+	expect(p.events).toEqual([1, 2]);
+	expect(p.el.audioPhase).toBe("idle");
+});
+
+test("interrupting all pending decodes leaves the next line free to play and drain", async () => {
+	const p = playback();
+	p.line(1);
+	p.chunk(1, 1);
+	p.chunk(2, 1);
+	p.done(1);
+	p.line(2);
+	p.chunk(3, 2);
+	await p.decode(3);
+	expect(p.played).toEqual([3]);
+	p.chunk(4, 2);
+	p.done(2);
+	p.finish();
+	await p.decode(2, true);
+	await p.decode(1);
+	p.done(1);
+	expect(p.events).toEqual([]);
+	await p.decode(4);
+	p.finish();
+	expect(p.played).toEqual([3, 4]);
+	expect(p.events).toEqual([2]);
+});
+
+test("a late ended callback cannot complete the replacement source", async () => {
+	const p = playback();
+	p.line(1);
+	p.chunk(1, 1);
+	await p.decode(1);
+	const staleEnd = p.el.audioSource.onended;
+	p.line(2);
+	p.chunk(2, 2);
+	await p.decode(2);
+	p.done(2);
+	staleEnd();
+	expect(p.events).toEqual([]);
+	p.finish();
+	expect(p.events).toEqual([2]);
+});
+
+test("a line with both mouth frames and muted WAVs waits for both to drain", async () => {
+	const p = playback();
+	p.line(1);
+	p.chunk(1, 1);
+	p.el.handleAudioMessage({ type: "audio-level", seq: 1, levels: [0.5, 0.3], frameMs: 50 });
+	p.done(1);
+	p.el.tickLevels(100);
+	expect(p.events).toEqual([]);
+	await p.decode(1);
+	p.finish();
+	expect(p.events).toEqual([1]);
 });
 
 test("appearance applies the selected face, ignoring unsafe references", () => {

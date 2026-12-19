@@ -95,7 +95,8 @@ export class OpenFaceElement extends HTMLElement {
 	private audioCtx: AudioContext | null = null;
 	private gainNode: GainNode | null = null;
 	private analyserNode: AnalyserNode | null = null;
-	private audioQueue: AudioBuffer[] = [];
+	// Reserve a slot on arrival: a later decode may be ready before the first one.
+	private audioQueue: { buffer?: AudioBuffer }[] = [];
 	private audioSource: AudioBufferSourceNode | null = null;
 	private get audioPlaying(): boolean { return this.audioSource !== null; }
 	private audioSeq = 0;
@@ -107,8 +108,8 @@ export class OpenFaceElement extends HTMLElement {
 	private levelFrameMs = 50;
 	private levelStartedAt = 0;
 	private levelRafId: number | null = null;
-	/** This line has played a loudness track, so it owes a face-audio-ended. */
-	private levelLineHeard = false;
+	/** At least one WAV or level track belongs to the current line. */
+	private audioLineReceived = false;
 	private volumeValue = 0.8;
 	private readonly maxAudioQueue = 120;
 
@@ -679,7 +680,7 @@ export class OpenFaceElement extends HTMLElement {
 		this.audioQueue = [];
 		this.audioStreamEnded = false;
 		this.levelTrack = [];
-		this.levelLineHeard = false;
+		this.audioLineReceived = false;
 		this.stopLevelLoop();
 		this.audioReleaseAuthority();
 		if (moving || seq === 0) this.renderer?.setState({ amplitude: 0 });
@@ -707,48 +708,50 @@ export class OpenFaceElement extends HTMLElement {
 
 	private async handleAudioChunk(base64: string): Promise<void> {
 		const socket = this.ws;
-		const seq = this.audioSeq;
+		const queue = this.audioQueue;
+		if (queue.length >= this.maxAudioQueue) return;
+		const slot: { buffer?: AudioBuffer } = {};
+		queue.push(slot);
+		this.audioLineReceived = true;
 		try {
 			this.ensureAudioCtx();
 			const ctx = this.audioCtx!;
 			if (ctx.state === "suspended") await ctx.resume();
+			if (queue !== this.audioQueue) return;
 
 			const binary = atob(base64);
 			const bytes = new Uint8Array(binary.length);
 			for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
 
-			const audioBuffer = await ctx.decodeAudioData(bytes.buffer);
-			if (socket !== this.ws || seq !== this.audioSeq) return;
-			this.audioQueue.push(audioBuffer);
-			// Bound queue growth under long streams.
-			if (this.audioQueue.length > this.maxAudioQueue) {
-				this.audioQueue.splice(0, this.audioQueue.length - this.maxAudioQueue);
-			}
-
-			if (!this.audioPlaying) this.playNextChunk();
+			slot.buffer = await ctx.decodeAudioData(bytes.buffer);
 		} catch {
-			// Decode failed — skip chunk
+			// Remove this slot below; later clips can still play.
 		}
+		// Interrupting a line replaces its whole queue, even if a socket reuses a sequence.
+		if (queue !== this.audioQueue) return;
+		if (!slot.buffer || socket !== this.ws) queue.splice(queue.indexOf(slot), 1);
+		if (!this.audioPlaying) this.playNextChunk();
 	}
 
 	private playNextChunk(): void {
-		this.audioSource = null;
-		if (this.audioQueue.length === 0) {
-			this.renderer?.setState({ amplitude: 0 });
+		const buffer = this.audioQueue[0]?.buffer;
+		if (!buffer) {
+			if (!this.levelTrack.length) this.renderer?.setState({ amplitude: 0 });
 			this.stopAmplitudeLoop();
-			if (this.audioStreamEnded) {
-				this.audioReleaseAuthority();
-				this.dispatchEvent(new CustomEvent("face-audio-ended", { bubbles: true, composed: true }));
-			}
+			this.finishAudioIfDrained();
 			return;
 		}
 
-		const buffer = this.audioQueue.shift()!;
+		this.audioQueue.shift();
 		const source = this.audioCtx!.createBufferSource();
 		this.audioSource = source;
 		source.buffer = buffer;
 		source.connect(this.analyserNode!);
-		source.onended = () => this.playNextChunk();
+		source.onended = () => {
+			if (this.audioSource !== source) return;
+			this.audioSource = null;
+			this.playNextChunk();
+		};
 		source.start();
 
 		if (!this.audioRafId) this.startAmplitudeLoop();
@@ -879,19 +882,20 @@ export class OpenFaceElement extends HTMLElement {
 			return;
 		}
 
-		// Not gated on audioEnabled: a loudness track ends with it too, and ending only releases.
-		if (data.type === "audio-done") {
-			if (typeof data.seq !== "number" || data.seq === this.audioSeq) {
-				this.audioStreamEnded = true;
-				if (!this.audioPlaying && this.audioQueue.length === 0 && this.levelTrack.length === 0) {
-					// A loudness track that already ran out ends the line now. Recorded audio
-					// may still be decoding here, so its playback reports the end instead.
-					const heard = this.levelLineHeard && this.audioPhase === "active";
-					this.audioReleaseAuthority();
-					if (heard) this.dispatchEvent(new CustomEvent("face-audio-ended", { bubbles: true, composed: true }));
-				}
-			}
+		if (data.type === "audio-done" && (typeof data.seq !== "number" || data.seq === this.audioSeq)) {
+			this.audioStreamEnded = true;
+			this.finishAudioIfDrained();
 		}
+	}
+
+	/** Done and playback can finish in either order. Pending decodes still own queue slots. */
+	private finishAudioIfDrained(): void {
+		if (!this.audioStreamEnded || this.audioPlaying || this.audioQueue.length || this.levelTrack.length) return;
+		this.audioStreamEnded = false;
+		this.audioReleaseAuthority();
+		if (!this.audioLineReceived) return;
+		this.audioLineReceived = false;
+		this.dispatchEvent(new CustomEvent("face-audio-ended", { bubbles: true, composed: true }));
 	}
 
 	private levelNow(): number {
@@ -912,7 +916,7 @@ export class OpenFaceElement extends HTMLElement {
 			if (this.levelTrack.length >= MAX_LEVELS) break;
 			this.levelTrack.push(typeof level === "number" && Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0);
 		}
-		this.levelLineHeard = true;
+		this.audioLineReceived = true;
 		this.startLevelLoop();
 		return true;
 	}
@@ -925,13 +929,9 @@ export class OpenFaceElement extends HTMLElement {
 			return;
 		}
 		this.levelTrack = [];
-		this.renderer?.setState({ amplitude: 0 });
+		if (!this.audioPlaying) this.renderer?.setState({ amplitude: 0 });
 		this.stopLevelLoop();
-		if (this.audioStreamEnded && this.audioPhase === "active") {
-			this.levelLineHeard = false;
-			this.audioReleaseAuthority();
-			this.dispatchEvent(new CustomEvent("face-audio-ended", { bubbles: true, composed: true }));
-		}
+		this.finishAudioIfDrained();
 	}
 
 	private startLevelLoop(): void {
