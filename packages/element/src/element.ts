@@ -2,6 +2,7 @@ import { dressFace, FaceRenderer, STATES, EMOTIONS } from "@agentface/renderer";
 import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant, Viseme } from "@agentface/renderer";
 import { parsePackRef } from "@agentface/renderer/pack-resolver";
 import { BUILTIN_FACES } from "./builtin-faces.js";
+import { observeLevels } from "./lip-sync.js";
 import { ShapeOutline, isDisplayShape, shapeFit } from "./shapes.js";
 
 /**
@@ -91,6 +92,7 @@ export class OpenFaceElement extends HTMLElement {
 	private audioAuthoritative = false;
 
 	// Audio playback system
+	private detachLevels: (() => void) | null = null;
 	private audioEnabled = false;
 	private audioCtx: AudioContext | null = null;
 	private gainNode: GainNode | null = null;
@@ -202,6 +204,7 @@ export class OpenFaceElement extends HTMLElement {
 	}
 
 	disconnectedCallback() {
+		this.detachLevels?.();
 		this.renderer?.stop();
 		this.renderer = null;
 		this.outline?.set(null);
@@ -333,6 +336,31 @@ export class OpenFaceElement extends HTMLElement {
 	get amplitude(): number { return this.renderer?.getState().amplitude ?? 0; }
 	set amplitude(v: number) {
 		this.renderer?.setState({ amplitude: v });
+	}
+
+	/** Follow an existing local source. Playback, activation and speech pose stay with the caller. */
+	attachLipSync(source: AudioNode): () => void;
+	attachLipSync(source: MediaStream, context: AudioContext): () => void;
+	attachLipSync(source: AudioNode | MediaStream, context?: AudioContext): () => void {
+		if (!this.isConnected || !this.renderer) throw new Error("Connect the face before attaching audio");
+		let last: number | null = null;
+		const detach = observeLevels(source, context, level => {
+			if (this.audioPhase === "active" || this.ttsUtterance) {
+				last = null;
+				return;
+			}
+			// Release only our own sample while awaiting a relay line or an explicit shape.
+			if (level === null || this.audioAuthoritative || this.viseme || (this.state !== "speaking" && !this.articulating)) {
+				if (last !== null && this.amplitude === last) this.amplitude = 0;
+				last = null;
+			} else {
+				last = level;
+				this.amplitude = level;
+			}
+		}, () => { this.detachLevels = null; });
+		this.detachLevels?.();
+		this.detachLevels = detach;
+		return detach;
 	}
 
 	get lookAt(): { x: number; y: number } {

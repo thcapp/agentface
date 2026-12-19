@@ -142,8 +142,9 @@ A character is a single `.face.json` file holding its artwork, colors, motion an
 
 - **No setup:** add the `tts` attribute and the browser reads the text of incoming messages aloud while the face talks. Some browsers only allow sound after a click on the page.
 - **Your own voice:** send WAV audio to the server and add `audio-enabled`. The mouth follows the sound.
+- **Already playing audio in the browser?** Set `face.state = "speaking"` and call `const detach = face.attachLipSync(voiceNode)` before your output gain. An existing MediaStream works too. [Local audio and cleanup](packages/element/README.md#local-audio).
 
-The [element guide](packages/element/README.md) covers both, along with every attribute and event.
+The [element guide](packages/element/README.md) covers speech, attributes and events.
 
 ## What's in this repo
 

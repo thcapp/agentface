@@ -72,6 +72,40 @@ Numbers that are not finite (`NaN`, `Infinity`, `"loud"`) are ignored field by f
 
 - `loadFaceDefinition(def)` — load a face definition object directly
 - `setText(text, duration?)` — show/hide text overlay imperatively
+- `attachLipSync(node)` or `attachLipSync(stream, context)` — follow existing local audio; returns a detach function
+
+## Local audio
+
+Use a connected face and a Web Audio graph your app already controls. Tap the
+voice **before** the volume or mute gain. This adds an analyser branch, not
+another route to the speakers. No relay, microphone request, recording, or
+`audio-enabled` attribute is needed.
+
+```js
+// voiceNode is already connected to your app's output gain.
+// Call from your Play button. Your app still starts playback.
+async function followVoice(face, context, voiceNode) {
+  await context.resume();
+  face.state = "speaking";
+  const detach = face.attachLipSync(voiceNode);
+  return () => { // Call on stop or teardown.
+    detach();
+    face.state = "idle";
+  };
+}
+```
+
+For an existing `MediaStream`, use `face.attachLipSync(stream, context)` instead.
+Pass one live audio track and a caller-owned `AudioContext`; reattach after
+replacing the track. For an HTML audio or video player, use its existing
+`MediaElementAudioSourceNode` or its `srcObject` stream. Passing a player
+directly is not supported: creating a media-element source would reroute
+playback and cannot be undone by disconnecting the analyser.
+
+- The caller owns activation, playback, output volume, tracks, and context. A suspended context waits for the caller to resume it. A disabled or muted input track has no signal to measure.
+- Only amplitude is sampled, once per animation frame, without buffering. Use Speaking or set `face.articulating = true` over another expression. The helper never sets a pose, guesses visemes, or emits `face-audio-ended`.
+- An explicit `face.viseme`, pending or active relay audio (including silent levels), and browser speech take priority. Clear the viseme with `null` to resume. Detach before manually driving amplitude alone.
+- The next successful attachment replaces the old one. Detach is idempotent; the old handle cannot stop a replacement. Element removal, context closure, or track end also detach. Reattach after reinserting the face.
 
 ## Timed speech
 
