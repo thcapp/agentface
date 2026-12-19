@@ -25,6 +25,7 @@
 		"qa:overlay": "bun scripts/qa-overlay.ts",
 		"qa:dashboard": "bun scripts/qa-dashboard.ts",
 		"qa:characters": "bun scripts/qa-character-contracts.mjs",
+		"qa:pupils": "bun scripts/qa-pupils.ts",
 		"qa:visual": "bun scripts/qa-visual-regression.mjs",
 		"qa:visual:update": "bun scripts/qa-visual-regression.mjs --update",
 		"readme:images": "bun run build:element && bun scripts/readme-banner.mjs && bun scripts/readme-images.mjs",

@@ -2,6 +2,7 @@ import type { AnticipationState, BlinkState, MicroState } from "./blink.js";
 import { triggerAnticipation, updateAnticipation, updateBlink, updateMicro } from "./blink.js";
 import { inkMotion } from "./ink-motion.js";
 import { updateStorybook } from "./storybook.js";
+import { pupilVisible } from "./draw/pupils.js";
 import { dlerp, saccadeLerp } from "./math.js";
 import type { CurrentState, FaceEmotion, FaceGeometry, FaceState, TargetState } from "./types.js";
 
@@ -688,6 +689,12 @@ export function interpolate(
 	current.mouthAsymmetry = dlerp(current.mouthAsymmetry, mouthAsymTarget, 0.15 * ts, dt);
 	current.eyeSlopeL = dlerp(current.eyeSlopeL, slopeLTarget, 0.12 * ts, dt);
 	current.eyeSlopeR = dlerp(current.eyeSlopeR, slopeRTarget, 0.12 * ts, dt);
+	// A pupil fades rather than pops when a state or emotion hides it. A face that
+	// starts hidden starts that way instead of fading out on its first frame.
+	const pupilTarget = pupilVisible(geom, s, target.emotion) ? 1 : 0;
+	current.pupilShow = current.pupilShow === undefined
+		? pupilTarget
+		: dlerp(current.pupilShow, pupilTarget, 0.18 * ts, dt);
 
 	// Blink (interval scaled by animSpeed)
 	updateBlink(

@@ -266,6 +266,17 @@ function normalizeSpecularShape(shape: string): FaceGeometry["specularShape"] {
 	return isOption(SPECULAR_SHAPES, shape) ? shape : "circle";
 }
 
+/** Keeps only the listed keys whose value is true or false. */
+function booleanMap<K extends string>(raw: unknown, keys: readonly K[]): Partial<Record<K, boolean>> {
+	const out: Partial<Record<K, boolean>> = {};
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+	for (const key of keys) {
+		const value = (raw as Record<string, unknown>)[key];
+		if (typeof value === "boolean") out[key] = value;
+	}
+	return out;
+}
+
 function normalizePupilShape(shape: string): FaceGeometry["pupilShape"] {
 	return isOption(PUPIL_SHAPES, shape) ? shape : "circle";
 }
@@ -310,6 +321,7 @@ export function createDefaultGeometry(): FaceGeometry {
 		specularEnabled: true, specularShape: "circle", specularSize: 0.22, specularShiftX: 0.4, specularShiftY: 0.35, specularLookFollow: 0.16, specularAlpha: 1,
 		eyeLeftOverride: {}, eyeRightOverride: {},
 		pupilEnabled: false, pupilShape: "circle", pupilSize: 0.22, pupilShiftX: 0.5, pupilShiftY: 0.5, pupilLookFollow: 0.8, pupilColor: "#111111",
+		pupilVisibleByState: {}, pupilVisibleByEmotion: {},
 		eyelidRenderer: "none", eyelidStrength: 0.5, eyelidColor: "#111111",
 		eyelashStyle: "none",
 		inkScale: 1,
@@ -516,6 +528,8 @@ export function applyFaceDefinition(
 		if (typeof pupil.shiftY === "number") geom.pupilShiftY = pupil.shiftY;
 		if (typeof pupil.lookFollow === "number") geom.pupilLookFollow = pupil.lookFollow;
 		if (typeof pupil.color === "string") geom.pupilColor = pupil.color;
+		geom.pupilVisibleByState = booleanMap(pupil.visibleByState, STATES);
+		geom.pupilVisibleByEmotion = booleanMap(pupil.visibleByEmotion, EMOTIONS);
 	}
 	if (eyesRecord.eyelid && typeof eyesRecord.eyelid === "object") {
 		const eyelid = eyesRecord.eyelid as Record<string, unknown>;

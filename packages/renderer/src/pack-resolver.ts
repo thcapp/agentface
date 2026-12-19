@@ -17,7 +17,8 @@
  */
 
 import { compileArt } from "./character-art.js";
-import type { FaceDefinition } from "./types.js";
+import { PUPIL_SHAPES } from "./options.js";
+import { EMOTIONS, type FaceDefinition, STATES } from "./types.js";
 
 export type PackRef =
 	| { kind: "builtin"; id: string }
@@ -83,6 +84,7 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 					errors.push(`geometry.eyes.${k} must be a finite number`);
 				}
 			}
+			if (eyes.pupil !== undefined) errors.push(...pupilErrors(eyes.pupil));
 		}
 	}
 
@@ -107,6 +109,40 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 
 	if (errors.length) return { ok: false, errors };
 	return { ok: true, pack: input as unknown as FaceDefinition };
+}
+
+/** Checks geometry.eyes.pupil, naming each wrong field. */
+function pupilErrors(pupil: unknown): string[] {
+	const at = "geometry.eyes.pupil";
+	if (!isRecord(pupil)) return [`${at} must be an object`];
+	const errors: string[] = [];
+	if (pupil.enabled !== undefined && typeof pupil.enabled !== "boolean") errors.push(`${at}.enabled must be true or false`);
+	if (pupil.shape !== undefined && !(PUPIL_SHAPES as readonly unknown[]).includes(pupil.shape)) {
+		errors.push(`${at}.shape must be one of ${PUPIL_SHAPES.join(", ")}`);
+	}
+	if (pupil.color !== undefined && (typeof pupil.color !== "string" || !/^#[0-9a-f]{6}$/i.test(pupil.color))) {
+		errors.push(`${at}.color must be a color like #4FC3F7`);
+	}
+	for (const k of ["size", "shiftX", "shiftY", "lookFollow"]) {
+		const v = pupil[k];
+		if (v !== undefined && (typeof v !== "number" || !Number.isFinite(v))) errors.push(`${at}.${k} must be a finite number`);
+	}
+	for (const [field, keys, noun] of [
+		["visibleByState", STATES, "a state"],
+		["visibleByEmotion", EMOTIONS, "an emotion"],
+	] as const) {
+		const map = pupil[field];
+		if (map === undefined) continue;
+		if (!isRecord(map)) {
+			errors.push(`${at}.${field} must be an object`);
+			continue;
+		}
+		for (const [key, value] of Object.entries(map)) {
+			if (!(keys as readonly string[]).includes(key)) errors.push(`${at}.${field}.${key} is not ${noun}`);
+			else if (typeof value !== "boolean") errors.push(`${at}.${field}.${key} must be true or false`);
+		}
+	}
+	return errors;
 }
 
 /**

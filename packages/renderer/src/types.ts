@@ -89,6 +89,8 @@ export interface CurrentState {
 	/** Eye slope — tilts top bezier control points. Positive = inner up (angry), negative = inner down (sad). */
 	eyeSlopeL: number;
 	eyeSlopeR: number;
+	/** 0 hidden, 1 shown: fades the pupil when a state or emotion hides it. Unset means shown. */
+	pupilShow?: number;
 }
 
 /** Eye rendering style. */
@@ -293,6 +295,9 @@ export interface FaceGeometry {
 	pupilShiftY: number;
 	pupilLookFollow: number;
 	pupilColor: string;
+	/** Per-state and per-primary-emotion overrides of whether an enabled pupil shows. */
+	pupilVisibleByState: Partial<Record<FaceState, boolean>>;
+	pupilVisibleByEmotion: Partial<Record<FaceEmotion, boolean>>;
 	eyelidRenderer: EyelidRenderer;
 	eyelidStrength: number;
 	eyelidColor: string;
@@ -474,6 +479,10 @@ export interface FaceDefinition {
 				shiftY?: number;
 				lookFollow?: number;
 				color?: string;
+				/** Hide or show the pupil in a state. Wins over visibleByEmotion. */
+				visibleByState?: Partial<Record<FaceState, boolean>>;
+				/** Hide or show the pupil for a primary emotion, e.g. happy: false for ^ ^ eyes. */
+				visibleByEmotion?: Partial<Record<FaceEmotion, boolean>>;
 			};
 			eyelid?: {
 				renderer?: EyelidRenderer;

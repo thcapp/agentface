@@ -1,7 +1,7 @@
 import type { CurrentState, FaceGeometry } from "../types.js";
 import { drawEyeShape, getEyeSpecularBounds } from "./eye-shapes.js";
 import { drawInkLashes } from "./eyelashes.js";
-import { drawPupilShape } from "./pupils.js";
+import { drawPupilShape, fittedPupilSpot } from "./pupils.js";
 import { clamp } from "./shared.js";
 import { computeSpecularCenter, drawSpecularShape, fitInkMark, inkPupilRadius } from "./speculars.js";
 
@@ -115,7 +115,8 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 		if (effectiveLid > 0.25) {
 			const { xRadius, topRadius, bottomRadius } = getEyeSpecularBounds(eyeStyle, ew, openH, bottomH, slope);
 			const height = topRadius + bottomRadius;
-			if (G.pupilEnabled) {
+			const show = c.pupilShow ?? 1;
+			if (G.pupilEnabled && show > 0.01) {
 				const yRadius = Math.min(topRadius, bottomRadius);
 				const prx = Math.min(ew * G.pupilSize, xRadius * 0.75);
 				const pry = Math.min(openH * G.pupilSize, yRadius * 0.85, prx);
@@ -126,15 +127,23 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 				const py = eyeY - yRadius * 0.35 + sy * (yRadius * 0.7) + c.lookY * yRadius * 0.28 * follow;
 				ctx.fillStyle = pupilColor;
 				ctx.strokeStyle = pupilColor;
+				const fading = show < 0.999;
+				if (fading) {
+					ctx.save();
+					ctx.globalAlpha *= show;
+				}
+				const fitted = ink ? null : fittedPupilSpot(eyeStyle, ew, openH, bottomH, G.pupilSize, sx, sy, c.lookX, c.lookY, follow);
 				if (ink) {
-					const outer = pupilShape === "spiral" ? 1.075 : 1;
-					const r = Math.max(0, Math.min(prx * outer, height * 0.33, inkPupilRadius(ew, openH, bottomH, slope)));
+					const r = Math.max(0, Math.min(prx, height * 0.33, inkPupilRadius(ew, openH, bottomH, slope)));
 					const dy = height * ((sy - 0.5) * 0.35 + c.lookY * 0.14 * follow);
 					const pos = fitInkMark(ew, openH, bottomH, slope, px - ex, (bottomRadius - topRadius) / 2 + dy, r, r);
-					drawPupilShape(ctx, pupilShape, ex + pos.x, eyeY + pos.y, r / outer);
+					drawPupilShape(ctx, pupilShape, ex + pos.x, eyeY + pos.y, r);
+				} else if (fitted) {
+					drawPupilShape(ctx, pupilShape, ex + fitted.x, eyeY + fitted.y, Math.max(1, fitted.r));
 				} else {
 					drawPupilShape(ctx, pupilShape, px, py, Math.max(1, Math.min(prx, pry)));
 				}
+				if (fading) ctx.restore();
 			}
 			if (G.specularEnabled && G.specularAlpha > 0) {
 				const yRadius = Math.min(topRadius, bottomRadius);

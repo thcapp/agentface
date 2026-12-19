@@ -86,7 +86,19 @@
                 "shiftX": { "type": "number" },
                 "shiftY": { "type": "number" },
                 "lookFollow": { "type": "number" },
-                "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+                "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                "visibleByState": {
+                  "type": "object",
+                  "description": "Show (true) or hide (false) the pupil in a state. Wins over visibleByEmotion; unlisted states show it.",
+                  "propertyNames": { "enum": ["idle", "thinking", "speaking", "listening", "reacting", "puzzled", "alert", "working", "sleeping", "waiting", "loading"] },
+                  "additionalProperties": { "type": "boolean" }
+                },
+                "visibleByEmotion": {
+                  "type": "object",
+                  "description": "Show (true) or hide (false) the pupil for a primary emotion, e.g. happy: false for ^ ^ eyes.",
+                  "propertyNames": { "enum": ["neutral", "happy", "sad", "confused", "excited", "concerned", "surprised", "playful", "frustrated", "skeptical", "determined", "embarrassed", "proud"] },
+                  "additionalProperties": { "type": "boolean" }
+                }
               },
               "additionalProperties": false
             },
