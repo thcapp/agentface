@@ -83,7 +83,7 @@ Durable Objects use Cloudflare's Hibernation API. When no messages are being exc
 
 ### KV Registry
 
-Public copy in Workers KV (`FACE_REGISTRY` binding), used to find names for admins and to answer `GET /api/check`. Only the username's Durable Object stores the record with its owner and key, and only it answers viewers:
+Public copy in Workers KV (`FACE_REGISTRY` binding), used to find names for admins. Only the username's Durable Object stores the record with its owner and key, and only it answers viewers and valid availability checks:
 
 ```json
 {
@@ -193,7 +193,14 @@ Visiting `live.agentface.app/unclaimed-name` serves an "available" landing page 
 
 The viewer page, `GET /api/config` and the viewer socket all read the name's Durable Object, never KV. KV can take up to a minute to show a claim, a release or a new owner at other edges, and older copies held more than viewers may see. Reading the room means a face claimed seconds ago shows as itself, a released name shows this page at once, and a name with a new owner never shows the old owner's art. Viewers already watching switch to the default look on release and to the new face on the next claim. Malformed names and system paths never wake a room. Names reserved for new claims only are still checked for existing owners. If no owner is found, only claimable addresses show a claim link.
 
-What leaves the room for viewers is fixed: `username`, `face`, and from `config` only `pack`, `look`, `outfit`, `captions` and `voice`. Keys, owners, claim numbers and any other setting stay inside. `GET /api/check` still reads KV, so it can say "taken" for up to a minute after a release; the claim itself is decided by the room.
+What leaves the room for viewers is fixed: `username`, `face`, and from `config` only `pack`, `look`, `outfit`, `captions` and `voice`. Keys, owners, claim numbers and any other setting stay inside.
+
+`GET /api/check/:username` asks the room for a boolean, never a drawing, key or owner.
+Each valid candidate costs one room request, so the form waits for a pause in typing.
+Malformed or reserved candidates are rejected without a room lookup. A positive
+answer is not a reservation; a concurrent claim can still win. The account page
+handles the resulting `409`. Run `bun scripts/measure-rooms.ts` at the project root
+for the local operation counts, not a billing estimate.
 
 ### Limits
 

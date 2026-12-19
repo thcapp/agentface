@@ -40,6 +40,9 @@ let key = "";
 const nothing = async () => {};
 const awake = async (cloud: Cloud) => { await cloud.call("GET", "/alice/api/state"); };
 const rows = [
+	await measure("Availability, claimed name", nothing, async c => (await c.call("GET", "/api/check/alice", { host: "my.agentface.app" })).status),
+	await measure("Availability, unclaimed name", nothing, async c => (await c.call("GET", "/api/check/new-name", { host: "my.agentface.app" })).status),
+	await measure("Availability, reserved character", nothing, async c => (await c.call("GET", "/api/check/robot", { host: "my.agentface.app" })).status),
 	await measure("Viewer page, claimed face", nothing, async c => (await c.call("GET", "/alice", { host: "live.agentface.app" })).status),
 	await measure("Viewer page, claimed seconds ago (KV miss at this edge)", async c => {
 		await c.call("POST", "/api/claim", { cookie: c.signIn("bob-gh"), body: { username: "bob", face: "robot" } });
