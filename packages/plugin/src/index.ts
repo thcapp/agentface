@@ -110,6 +110,64 @@ function isOperationalText(text: string): boolean {
 
 const BACKGROUND_TRIGGERS = new Set(["cron", "heartbeat", "memory"]);
 
+type RunContext = { runId?: string; sessionKey?: string; sessionId?: string; trigger?: string };
+type Run = RunContext & { turn: number; ambiguous?: boolean };
+
+/** Never search past the final message: earlier text may belong to a tool step or another user turn. */
+function finalReply(event: any): string {
+	if (event?.success === false || event?.error) return "";
+	const messages = event?.messages;
+	if (!messages?.length) {
+		// Older integrations can supply the answer directly instead of a transcript.
+		const text = event?.response || event?.content || event?.output;
+		return typeof text === "string" ? text : "";
+	}
+	const last = messages[messages.length - 1];
+	if (last?.role !== "assistant" || last.stopReason === "aborted" || last.stopReason === "error") return "";
+	if (typeof last.content === "string") return last.content;
+	if (!Array.isArray(last.content) || last.content.some((part: any) => part?.type === "toolCall" || part?.type === "tool_use")) return "";
+	return last.content.filter((part: any) => part?.type === "text" && typeof part.text === "string")
+		.map((part: any) => part.text).join("\n");
+}
+
+/** Match starts before touching the current turn's timers or permission to speak. */
+function createRunTracker() {
+	const runs: Run[] = [];
+	let startedTurn = -1;
+	return {
+		start(turn: number, { runId, sessionKey, sessionId, trigger }: RunContext) {
+			startedTurn = turn;
+			const previous = runId ? runs.findIndex(run => run.runId === runId) : -1;
+			if (previous >= 0) runs.splice(previous, 1);
+			// Bound metadata even when a runner omits end hooks. Never retain transcripts.
+			if (runs.length >= 64) runs.shift();
+			runs.push({ turn, runId, sessionKey, sessionId, trigger });
+		},
+		finish(turn: number, ctx: RunContext, eventId?: string) {
+			if (eventId && ctx.runId && eventId !== ctx.runId) return;
+			const runId = eventId || ctx.runId;
+			const exact = runId ? runs.find(run => run.runId === runId) : undefined;
+			const candidates = exact ? [exact] : runs.filter(run =>
+				!(run.runId && runId) &&
+				!(run.sessionKey && ctx.sessionKey && run.sessionKey !== ctx.sessionKey) &&
+				!(run.sessionId && ctx.sessionId && run.sessionId !== ctx.sessionId));
+			const run = candidates[0];
+			if (!run) {
+				// Some runners emit only agent_end. Don't mistake a duplicate end for one.
+				if (startedTurn < 0 || (!runId && !runs.length && startedTurn !== turn)) return { speak: true };
+				return;
+			}
+			// Drain indistinguishable completions silently unless a later ID proves ownership.
+			if (candidates.length > 1) {
+				for (const match of candidates) match.ambiguous = true;
+			}
+			runs.splice(runs.indexOf(run), 1);
+			if (run.turn !== turn) return;
+			return { speak: (!run.ambiguous || !!exact) && !BACKGROUND_TRIGGERS.has(run.trigger ?? "") };
+		},
+	};
+}
+
 // Always-suppress tools — internal ops that shouldn't show on face
 const SUPPRESS_TOOLS = new Set([
 	"cron", "scheduled_task",
@@ -149,6 +207,7 @@ const plugin = {
 		let lastPushKey = "";
 		// Every new turn invalidates timers and replies left over from the previous one.
 		let turn = 0;
+		const runs = createRunTracker();
 		let userIsWaiting = false;
 		let idleTimer: ReturnType<typeof setTimeout> | null = null;
 		let refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -234,10 +293,11 @@ const plugin = {
 		});
 
 		// ── Agent starts processing → thinking ──
-		api.on("before_agent_run", async (_event: any, ctx: any) => {
+		api.on("before_agent_run", async (_event: any, ctx: RunContext = {}) => {
 			beginTurn();
-			if (BACKGROUND_TRIGGERS.has(ctx?.trigger)) userIsWaiting = false;
-			else if (ctx?.trigger === "user") userIsWaiting = true;
+			runs.start(turn, ctx);
+			if (BACKGROUND_TRIGGERS.has(ctx.trigger ?? "")) userIsWaiting = false;
+			else if (ctx.trigger === "user") userIsWaiting = true;
 			keepWorking();
 			pushState("thinking");
 		});
@@ -267,33 +327,17 @@ const plugin = {
 		});
 
 		// ── Agent done — single authority for speaking transition ──
-		api.on("agent_end", async (event: any, ctx: any) => {
+		api.on("agent_end", async (event: any, ctx: RunContext = {}) => {
+			const run = runs.finish(turn, ctx, event?.runId);
+			if (!run) return;
 			stopTimers();
 			const thisTurn = turn;
 			const current = () => turn === thisTurn;
-			const toPerson = userIsWaiting && !BACKGROUND_TRIGGERS.has(ctx?.trigger);
+			const toPerson = userIsWaiting;
 			userIsWaiting = false;
-			let rawContent = "";
-			try {
-				const messages = event?.messages || [];
-				for (let i = messages.length - 1; i >= 0; i--) {
-					const msg = messages[i];
-					if (msg.role !== "assistant") continue;
-					let text = "";
-					if (typeof msg.content === "string") text = msg.content;
-					else if (Array.isArray(msg.content)) {
-						text = msg.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
-					}
-					if (!text || /^\s*\{\s*"name"\s*:/.test(text.trim())) continue;
-					rawContent = text;
-					break;
-				}
-			} catch {}
+			const content = run.speak ? cleanForDisplay(finalReply(event)) : "";
 
-			if (!rawContent) rawContent = event?.response || event?.content || event?.output || "";
-			const content = cleanForDisplay(typeof rawContent === "string" ? rawContent : "");
-
-			if (isMachineText(content) || BACKGROUND_TRIGGERS.has(ctx?.trigger) || (!toPerson && isOperationalText(content))) {
+			if (isMachineText(content) || BACKGROUND_TRIGGERS.has(ctx.trigger ?? "") || (!toPerson && isOperationalText(content))) {
 				goIdle();
 				return;
 			}

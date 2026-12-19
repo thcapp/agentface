@@ -64,6 +64,131 @@ test("background turns and silent markers stay quiet and end idle", async () => 
 	expect(states().at(-1)).toBe("idle");
 });
 
+const earlier = { role: "assistant", content: "An earlier answer." };
+const question = { role: "user", content: "What about today?" };
+const tool = { role: "assistant", content: [{ type: "toolCall", name: "lookup" }] };
+
+for (const [label, event] of Object.entries({
+	failed: { success: false, messages: [earlier, question, tool], response: "Not a reply." },
+	error: { error: "Failed", ...reply("Partial answer.") },
+	cancelled: { messages: [{ ...earlier, stopReason: "aborted" }] },
+	unanswered: { success: true, messages: [earlier, question] },
+	"tool only": { success: true, messages: [earlier, question, tool] },
+	"tool result": { messages: [question, earlier, { role: "toolResult", content: "Result" }] },
+	"empty assistant": { messages: [question, earlier, { role: "assistant", content: [] }] },
+})) {
+	test(`no captions or voice for a non-reply: ${label}`, async () => {
+		const emit = start({ tts_enabled: true });
+		await emit("before_agent_run", {}, { trigger: "user" });
+		await Bun.sleep(15);
+		await emit("agent_end", event);
+		await Bun.sleep(15);
+		expect(spoken()).toEqual([]);
+		expect(calls.some(c => c.path === "/tts/speak")).toBe(false);
+		expect(states().at(-1)).toBe("idle");
+	});
+}
+
+test("a real final answer after tools is still spoken", async () => {
+	const emit = start();
+	await emit("before_agent_run", {}, { runId: "a", trigger: "user" });
+	await emit("agent_end", { runId: "a", success: true, messages: [
+		earlier, question, tool, { role: "toolResult", content: "Result" },
+		{ role: "assistant", content: [{ type: "text", text: "Done." }] },
+	] });
+	expect(spoken()).toEqual(["Done."]);
+});
+
+for (const [label, a, b] of [
+	["run ID", { sessionKey: "same", runId: "a" }, { sessionKey: "same", runId: "b" }],
+	["session key", { sessionKey: "a" }, { sessionKey: "b" }],
+	["session ID", { sessionId: "a" }, { sessionId: "b" }],
+] as const) {
+	test(`late completion cannot take over a newer turn by ${label}`, async () => {
+		const emit = start({ tts_enabled: true });
+		await emit("before_agent_run", {}, a);
+		await emit("before_agent_run", {}, { ...b, trigger: "user" });
+		await Bun.sleep(15);
+		await emit("agent_end", reply("Late answer."), a);
+		await Bun.sleep(15);
+		expect(states()).toEqual(["idle", "thinking"]);
+		await emit("agent_end", reply("Done."), b);
+		expect(spoken()).toEqual(["Done."]);
+		expect(calls.filter(c => c.path === "/tts/speak").map(c => c.body.text)).toEqual(["Done."]);
+	});
+}
+
+test("a late event.runId after the newer reply cannot replay or idle it", async () => {
+	const emit = start();
+	await emit("before_agent_run", {}, { runId: "a" });
+	await emit("before_agent_run", {}, { runId: "b" });
+	await emit("agent_end", { runId: "b", ...reply("Current answer.") });
+	await emit("agent_end", { runId: "a", ...reply("Stale answer.") });
+	await Bun.sleep(15);
+	expect(spoken()).toEqual(["Current answer."]);
+	expect(states().at(-1)).toBe("speak");
+});
+
+test("repeated starts for the same run still allow just one completion", async () => {
+	const emit = start();
+	const ctx = { runId: "same" };
+	await emit("before_agent_run", {}, ctx);
+	await emit("before_agent_run", {}, ctx);
+	await emit("agent_end", reply("Final answer."), ctx);
+	await emit("agent_end", reply("Duplicate."), ctx);
+	expect(spoken()).toEqual(["Final answer."]);
+});
+
+test("a missing end context does not turn a background run into a reply", async () => {
+	const emit = start();
+	await emit("before_agent_run", {}, { trigger: "heartbeat", runId: "timer" });
+	await emit("agent_end", { runId: "timer", ...reply("Background report.") });
+	expect(spoken()).toEqual([]);
+});
+
+test("an unidentifiable completion cannot consume a later, identified reply", async () => {
+	const emit = start();
+	await emit("before_agent_run", {}, { runId: "a" });
+	await emit("before_agent_run", {}, { runId: "b" });
+	await emit("agent_end", reply("Cannot confirm this one."));
+	await emit("agent_end", { runId: "b", ...reply("Confirmed.") });
+	expect(spoken()).toEqual(["Confirmed."]);
+});
+
+test("a new message invalidates the previous run even before processing starts", async () => {
+	const emit = start();
+	await emit("before_agent_run", {}, { runId: "old" });
+	await emit("message_received", { content: "Next question" });
+	await emit("agent_end", { runId: "old", ...reply("Too late.") });
+	await Bun.sleep(15);
+	expect(states().at(-1)).toBe("listening");
+	expect(spoken()).toEqual([]);
+});
+
+test("a duplicate identified end after the next message is not a standalone reply", async () => {
+	const emit = start();
+	const event = { runId: "past", ...reply("First reply.") };
+	await emit("before_agent_run", {}, { runId: "past" });
+	await emit("agent_end", event);
+	await emit("message_received", { content: "Next question" });
+	await emit("agent_end", event);
+	await Bun.sleep(15);
+	expect(spoken()).toEqual(["First reply."]);
+	expect(states().at(-1)).toBe("listening");
+});
+
+test("indistinguishable overlapping runs stay silent, then a single run works", async () => {
+	const emit = start({ tts_enabled: true });
+	await emit("before_agent_run");
+	await emit("before_agent_run");
+	await emit("agent_end", reply("Could be either."));
+	await emit("agent_end", reply("Still ambiguous."));
+	await emit("before_agent_run");
+	await emit("agent_end", reply("Fresh reply."));
+	expect(spoken()).toEqual(["Fresh reply."]);
+	expect(calls.filter(c => c.path === "/tts/speak").map(c => c.body.text)).toEqual(["Fresh reply."]);
+});
+
 test("the second turn shows thinking again and is not sent back to idle by the first", async () => {
 	const emit = start();
 	await emit("before_agent_run");

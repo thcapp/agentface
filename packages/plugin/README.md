@@ -79,6 +79,7 @@ The `message_sending` hook is intentionally not used — it caused duplicate spe
 - Updates are sent one at a time and in order. Only the newest waiting state is kept, so a retry never overwrites a later state.
 - State and speech requests can retry once after a network or response parsing error, HTTP 429 or HTTP 503. Timeouts are not retried.
 - Each turn cancels timers left by the previous one. During long work the state is refreshed every 20 seconds for up to 30 minutes.
+- Only a successful final assistant reply is eligible for speech. The plugin matches completions by run ID, then by available session identifiers. Overlapping runs it cannot distinguish stay silent. Without paired hooks or IDs it cannot reliably identify late or duplicate completions.
 - `agent_end` awaits `/api/speak` and uses the returned `seq`. If it fails, the face returns to idle.
 - With TTS on, the plugin sends `{text, seq, faceUrl, faceApiKey?}` to `/tts/speak`. The speech text is limited to 500 characters, and must contain a letter or digit outside code blocks. The TTS service must deliver matching WAV audio to the face; this plugin does not synthesize it.
 - `faceApiKey` is sent only to a TTS server on this machine or over HTTPS.
