@@ -259,6 +259,16 @@ try {
 	equal(await face.getAttribute("volume"), null);
 	equal((await pixels(page)).coverage, 1);
 	ok(await page.locator("#face-notice").isVisible());
+	const muted = await visit(`${old}milo?audio=0&tts=1&captions=off`);
+	equal(await face.getAttribute("tts"), null);
+	equal(await face.getAttribute("volume"), "0");
+	await checkVoice(page, muted, false);
+	await visit(`${old}milo?audio=false&captions=1&tts=on`, true);
+	equal(await face.getAttribute("tts"), null);
+	equal(await face.getAttribute("volume"), "0");
+	await visit(`${old}milo?captions=NO&tts=1`);
+	equal(await face.getAttribute("tts"), "");
+	equal(await face.getAttribute("volume"), null);
 	await visit(local, true);
 	equal((await pixels(page)).coverage, 1);
 	await page.evaluate(() => {

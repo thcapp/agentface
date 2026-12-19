@@ -62,8 +62,8 @@ ${opts.notice && !opts.overlay ? `<div id="face-notice" role="status">${escapeHt
     ${opts.overlay && opts.notice ? `console.warn("[open-face]", ${embedJson(opts.notice)});` : ""}
 
     // Configure the source before the deferred module upgrades the element.
-    const ttsParam = params.get("tts");
-    let enabled = ttsParam !== null && !["0", "false", "off", "no"].includes(ttsParam.toLowerCase());
+    const off = key => ["0", "false", "off", "no"].includes(params.get(key)?.toLowerCase());
+    let enabled = params.has("tts") && !off("tts") && !off("audio");
     if (${!!opts.overlay}) {
       const on = key => ["1", "true", "on", "yes"].includes(params.get(key)?.toLowerCase());
       const audio = params.has("audio") ? on("audio") : on("tts");
@@ -73,6 +73,9 @@ ${opts.notice && !opts.overlay ? `<div id="face-notice" role="status">${escapeHt
       const bg = params.get("bg");
       if (bg === "face") face.setAttribute("style-variant", "classic");
       if (bg === "chroma") document.documentElement.style.backgroundColor = "#00ff00";
+    } else {
+      if (off("audio")) face.setAttribute("volume", "0");
+      if (off("captions")) face.setAttribute("captions", "off");
     }
 
     // A gallery or custom appearance is delivered inline — the face attribute can

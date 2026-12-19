@@ -51,6 +51,8 @@ The owner controls what reaches **all viewers** of a hosted face. Both options a
 
 Combine options with `&`, e.g. `https://live.agentface.app/alice?bg=face&audio=1&captions=1`. A browser may require interaction before playback. These are **presentation choices, not permissions**: they cannot request withheld content, and muting a screen does not make shared data private. Never put credentials in a display link.
 
+Ordinary (non-overlay) viewer pages play shared audio and show shared captions by default. Use `?audio=0&captions=off` to turn both off, including browser speech, without stopping mouth movement. The transparent overlay keeps both off unless explicitly requested.
+
 On disconnect the face sleeps and retries automatically. A missing gallery or saved appearance falls back to Default with a console warning, not a banner on the stream. An unclaimed name still returns the availability page. Existing `oface.io` viewers keep their background, audio and text defaults.
 
 Run `bun run qa:overlay` from the repository root to test the viewer locally with Playwright, an in-memory registry and a simulated agent.
@@ -112,6 +114,8 @@ Public viewer copy in Workers KV (`FACE_REGISTRY` binding). Only the username's 
 | `GET` | `/health` | None | Health check |
 
 ### Account claims
+
+This storage layout expects new claims. Older unversioned records are not indexed or backfilled. Before switching a deployment that already has claims, decide how to handle them: they will not appear in the new account list. The server does not automatically reset existing names or keys.
 
 Signed-in owners use `GET /api/account/claims`. Both this and the admin claim list return arrays of at most 20 summaries, without keys or saved definitions. Pass the response's `X-Next-Cursor` as the URL-encoded `cursor` query parameter until that header is absent, even on an empty page. Admin discovery uses eventually consistent KV names, never KV ownership.
 
