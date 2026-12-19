@@ -140,6 +140,54 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 			});
 		}
 
+		test("voice release waits for both queued WAVs and fires just once", async () => {
+			const relay = open();
+			const { seq } = await (await relay.post("/api/speak", { expectAudio: true, releaseAfterMs: 5000 })).json() as { seq: number };
+			await relay.post("/api/audio", { seq, data: Buffer.from(wav(180)).toString("base64") });
+			await relay.post("/api/audio", wav(180), "audio/wav");
+			await relay.post("/api/audio-done", { seq });
+			await relay.wait(210);
+			expect((await relay.messages()).filter(m => m.type === "state").at(-1).state).toBe("speaking");
+			await relay.wait(210);
+			await relay.post("/api/audio-done", { seq });
+			expect((await relay.messages()).filter(m => m.type === "state").map(m => m.state)).toEqual(["speaking", "idle"]);
+		});
+
+		test("late voice completion releases now, but an older or missing sequence cannot", async () => {
+			const relay = open();
+			const voice = { expectAudio: true, releaseAfterMs: 5000 };
+			const first = await (await relay.post("/api/speak", voice)).json() as { seq: number };
+			const { seq } = await (await relay.post("/api/speak", voice)).json() as { seq: number };
+			await relay.post("/api/audio", wav(40), "audio/wav");
+			await relay.wait(80);
+			for (const body of [{ seq: first.seq }, {}, { seq: "invalid" }]) await relay.post("/api/audio-done", body);
+			await relay.wait(20);
+			expect((await relay.messages()).some(m => m.state === "idle")).toBe(false);
+			await relay.post("/api/audio-done", { seq });
+			expect((await relay.messages()).filter(m => m.type === "state").at(-1).state).toBe("idle");
+		});
+
+		for (const state of ["working", "speaking"]) {
+			test(`audio-done cannot release a newer ${state} command on the same sequence`, async () => {
+				const relay = open();
+				const { seq } = await (await relay.post("/api/speak", { expectAudio: true, releaseAfterMs: 5000 })).json() as { seq: number };
+				await relay.post("/api/audio", wav(60), "audio/wav");
+				await relay.post("/api/state", { state });
+				await relay.post("/api/audio-done", { seq });
+				await relay.wait(100);
+				expect((await relay.messages()).filter(m => m.type === "state").map(m => m.state)).toEqual(["speaking", state]);
+			});
+		}
+
+		test("ordinary audio-done never opts a line into release", async () => {
+			const relay = open();
+			const { seq } = await (await relay.post("/api/speak", { expectAudio: true })).json() as { seq: number };
+			await relay.post("/api/audio", wav(40), "audio/wav");
+			await relay.post("/api/audio-done", { seq });
+			await relay.wait(80);
+			expect((await relay.messages()).filter(m => m.type === "state").map(m => m.state)).toEqual(["speaking"]);
+		});
+
 		test("only a valid timed appearance reaches viewers", async () => {
 			const relay = open();
 			const change = { type: "appearance", pack: "axolotl", holdSeconds: 1 };

@@ -113,16 +113,75 @@ test("a socket superseding a timed line can leave and put the room to sleep", as
 	expect(await state()).toBe("sleeping");
 });
 
+/** Silent 8 kHz, 8-bit WAV, including Base64 padding for short chunks. */
+function clip(ms: number) {
+	const size = ms * 8;
+	const wav = Buffer.alloc(44 + size, 128);
+	wav.write("RIFF", 0); wav.writeUInt32LE(36 + size, 4); wav.write("WAVEfmt ", 8);
+	wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+	wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34);
+	wav.write("data", 36); wav.writeUInt32LE(size, 40);
+	return wav.toString("base64");
+}
+
+test("short voice clips and the draining deadline survive separate evictions", async () => {
+	const { fake, call, state } = open();
+	const { seq } = await call("/api/speak", { expectAudio: true, releaseAfterMs: 5000 });
+	await call("/api/audio", { data: clip(100), seq });
+	await fake.sleep();
+	at(50);
+	await call("/api/audio", { data: clip(100), seq });
+	await fake.sleep();
+	await call("/api/audio-done", { seq });
+	await fake.sleep();
+	at(199);
+	expect(await fake.ring()).toBe(false);
+	expect(await state()).toBe("speaking");
+	at(200);
+	expect(await fake.ring()).toBe(true);
+	expect(await state()).toBe("idle");
+	expect(fake.alarm).toBeNull();
+});
+
+test("missing audio and missing audio-done both have bounded fallbacks", async () => {
+	const { fake, call, state } = open();
+	await call("/api/speak", { expectAudio: true, releaseAfterMs: 5000 });
+	await fake.sleep();
+	at(5000);
+	await fake.ring();
+	expect(await state()).toBe("idle");
+	const { seq } = await call("/api/speak", { expectAudio: true, releaseAfterMs: 5000 });
+	await call("/api/audio", { data: clip(6000), seq });
+	await fake.sleep();
+	at(10_000);
+	await fake.ring();
+	expect(await state()).toBe("speaking");
+	at(11_000);
+	await fake.ring();
+	expect(await state()).toBe("speaking");
+	at(16_000);
+	await fake.ring();
+	expect(await state()).toBe("idle");
+});
+
+test("a draining voice cannot settle a replacement after sleep", async () => {
+	const { fake, call, push, state } = open();
+	const { seq } = await call("/api/speak", { expectAudio: true, releaseAfterMs: 5000 });
+	await call("/api/audio", { data: clip(100), seq });
+	await call("/api/audio-done", { seq });
+	at(20);
+	await push({ state: "speaking" });
+	await fake.sleep();
+	at(100);
+	await fake.ring();
+	await call("/api/audio-done", { seq });
+	expect(await state()).toBe("speaking");
+});
+
 test("speech keeps its time through a sleep", async () => {
 	const { fake, call, state } = open();
 	const { seq } = await call("/api/speak", { text: "A long line" });
-	// 40 s of silent 8 kHz, 8-bit WAV.
-	const wav = Buffer.alloc(44 + 320_000, 128);
-	wav.write("RIFF", 0); wav.writeUInt32LE(36 + 320_000, 4); wav.write("WAVEfmt ", 8);
-	wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
-	wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34);
-	wav.write("data", 36); wav.writeUInt32LE(320_000, 40);
-	await call("/api/audio", { data: wav.toString("base64"), seq });
+	await call("/api/audio", { data: clip(40_000), seq });
 	await fake.sleep();
 	at(35_000);
 	await call("/api/state", { amplitude: 0.5 });

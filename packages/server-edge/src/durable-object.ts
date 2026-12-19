@@ -182,7 +182,7 @@ export class FaceRoom implements DurableObject {
 
 				// Speech longer than the idle timeout must not be interrupted by it.
 				if (seq >= this.live.audioSeq) {
-					this.live.playback.add(durationMs);
+					this.live.playback.add(durationMs, Date.now(), seq);
 					this.resetIdleDeadline();
 					await this.live.save();
 				}
@@ -199,11 +199,19 @@ export class FaceRoom implements DurableObject {
 
 		// POST /api/audio-done
 		if (url.pathname === "/api/audio-done" && request.method === "POST") {
-			let seq = this.live.audioSeq;
+			const fallback = this.live.audioSeq;
+			let requested: unknown;
 			try {
-				seq = readAudioSeq((await request.json() as { seq?: number } | null)?.seq, seq);
+				requested = (await request.json() as { seq?: number } | null)?.seq;
 			} catch { /* Body is optional; default to the latest sequence. */ }
+			const seq = readAudioSeq(requested, fallback);
 			this.broadcastToViewers(JSON.stringify({ type: "audio-done", seq }));
+			const { playback, audioSeq, current } = this.live;
+			if (playback.finish(requested, audioSeq, current.state)) {
+				if (playback.remaining() === 0) this.settle("idle", true);
+				else this.resetIdleDeadline();
+				await this.live.save();
+			}
 			return Response.json({ ok: true, seq }, { headers: corsHeaders() });
 		}
 
@@ -215,7 +223,6 @@ export class FaceRoom implements DurableObject {
 				// does not promise any. Callers without an audio provider opt out so
 				// viewers fall back to speech synthesis without a dead wait.
 				const expectAudio = data.expectAudio !== false;
-				delete data.expectAudio;
 				const seq = nextAudioSeq(this.live.audioSeq);
 				this.live.audioSeq = seq;
 				data.state = data.state || "speaking";

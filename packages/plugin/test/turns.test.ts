@@ -256,9 +256,19 @@ test("audio is promised only when there are words to say", async () => {
 	expect(calls.find(c => c.path === "/api/speak")?.body.expectAudio).toBe(false);
 	expect(calls.some(c => c.path === "/tts/speak")).toBe(false);
 	await emit("agent_end", reply("Yes."));
+	expect(calls.filter(c => c.path === "/api/speak").at(-1)?.body).toMatchObject({ expectAudio: true, releaseAfterMs: 5000 });
 	expect(calls.find(c => c.path === "/tts/speak")?.body).toMatchObject({ text: "Yes.", seq: 7 });
 	await emit("session_end");
 });
+
+test("a TTS refusal cannot send delayed idle over another writer", async () => {
+	answer = call => call.path === "/tts/speak" ? new Response(null, { status: 400 }) : Response.json({ ok: true, seq: 7 });
+	const emit = start({ tts_enabled: true });
+	await emit("agent_end", reply("Voice unavailable."));
+	await Bun.sleep(5200);
+	expect(calls.map(c => c.path)).toEqual(["/api/state", "/api/speak", "/tts/speak"]);
+	expect(calls[1].body.releaseAfterMs).toBe(5000);
+}, 8000);
 
 test("the face key goes to local or encrypted TTS servers only", async () => {
 	for (const [tts_url, allowed] of [["http://127.0.0.1:9200", true], ["https://tts.example", true], ["http://tts.example", false]] as const) {

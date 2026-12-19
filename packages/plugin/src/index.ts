@@ -227,19 +227,16 @@ const plugin = {
 		let turn = 0;
 		const runs = createRunTracker();
 		let userIsWaiting = false;
-		let idleTimer: ReturnType<typeof setTimeout> | null = null;
 		let refreshTimer: ReturnType<typeof setInterval> | null = null;
 
-		function stopTimers() {
-			if (idleTimer) clearTimeout(idleTimer);
+		function stopRefresh() {
 			if (refreshTimer) clearInterval(refreshTimer);
-			idleTimer = null;
 			refreshTimer = null;
 		}
 
 		function beginTurn() {
 			turn++;
-			stopTimers();
+			stopRefresh();
 		}
 
 		/** Keep a long thinking or working stretch from timing out on the server. */
@@ -247,15 +244,15 @@ const plugin = {
 			if (refreshTimer) return;
 			const startedAt = Date.now();
 			refreshTimer = setInterval(() => {
-				if (Date.now() - startedAt > WORK_REFRESH_LIMIT_MS) return stopTimers();
+				if (Date.now() - startedAt > WORK_REFRESH_LIMIT_MS) return stopRefresh();
 				if (lastPushKey) push.state(JSON.parse(lastPushKey));
 			}, WORK_REFRESH_MS);
 			refreshTimer.unref?.();
 		}
 
-		function goIdle(emotion = "neutral") {
+		function goIdle() {
 			lastPushKey = "";
-			pushState("idle", { emotion }, true);
+			pushState("idle", { emotion: "neutral" }, true);
 		}
 
 		let pendingStatePayload: Record<string, unknown> | null = null;
@@ -339,7 +336,7 @@ const plugin = {
 		api.on("agent_end", async (event: any, ctx: RunContext = {}) => {
 			const run = runs.finish(turn, ctx, event?.runId);
 			if (!run) return;
-			stopTimers();
+			stopRefresh();
 			const thisTurn = turn;
 			const current = () => turn === thisTurn;
 			const toPerson = userIsWaiting;
@@ -367,7 +364,7 @@ const plugin = {
 			const speakRes = await push.speak({
 				...(shareCaptions && { text: content.replace(/```[\s\S]*?```/g, "[code]") }),
 				expectAudio,
-				...(!expectAudio && { releaseAfterMs: REPLY_DURATION_MS }),
+				releaseAfterMs: REPLY_DURATION_MS,
 				emotion: blended.emotion,
 				emotionSecondary: blended.emotionSecondary ?? "neutral",
 				emotionBlend: blended.emotionBlend ?? 0,
@@ -382,20 +379,13 @@ const plugin = {
 			}
 
 			if (expectAudio) {
-				// Audio chunks must carry the sequence this reply was given.
-				const tts = await postJson(`${ttsUrl}/tts/speak`, { "Content-Type": "application/json" }, {
+				// The relay owns the playback deadline, including missing or refused audio.
+				await postJson(`${ttsUrl}/tts/speak`, { "Content-Type": "application/json" }, {
 					text: speakable,
 					seq: speakRes.seq ?? null,
 					faceUrl,
 					...(apiKey && mayReceiveKey(ttsUrl) && { faceApiKey: apiKey }),
 				});
-				// A slow server may still be speaking. Only a clear refusal ends the turn here;
-				// otherwise the viewer leaves the speaking state when the audio is done.
-				if (typeof tts !== "string" || !current()) return;
-				idleTimer = setTimeout(() => {
-					if (current()) goIdle(blended.emotion);
-				}, REPLY_DURATION_MS);
-				idleTimer.unref?.();
 			}
 		});
 

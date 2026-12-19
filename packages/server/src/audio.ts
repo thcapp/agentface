@@ -35,7 +35,9 @@ export function binaryDurationMs(bytes: Uint8Array): number {
 
 export function base64DurationMs(data: string): number {
 	try {
-		return wavDurationMs(Uint8Array.from(atob(data.slice(0, 64)), c => c.charCodeAt(0)), data.length * 0.75);
+		const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+		const bytes = Math.floor(data.length * 0.75) - padding;
+		return wavDurationMs(Uint8Array.from(atob(data.slice(0, 64)), c => c.charCodeAt(0)), bytes);
 	} catch {
 		return 0;
 	}
@@ -109,6 +111,8 @@ export function encodeBase64(bytes: Uint8Array): string {
 export interface LineRelease {
 	seq: number;
 	at: number;
+	/** Extra wait after the queue drains, until the sender confirms the last clip. */
+	audioGraceMs?: number;
 }
 
 /** Tracks playback and, only for lines that request it, permission to release the pose. */
@@ -130,15 +134,28 @@ export class PlaybackClock {
 		this.restart();
 		const ms = update.releaseAfterMs;
 		if (update.state === "speaking" && update.type !== "reset" && typeof ms === "number" && ms >= 1 && ms <= 30_000) {
-			this.release = { seq, at: Date.now() + Math.ceil(ms) };
+			const delay = Math.ceil(ms);
+			this.release = { seq, at: Date.now() + delay };
+			if (update.expectAudio !== false) this.release.audioGraceMs = delay;
 		}
 	}
 
 	releaseAt(seq: number, state: string): number | null {
 		if (state !== "speaking" || this.release?.seq !== seq) return null;
-		return Math.max(this.release.at, Math.ceil(this.endsAt));
+		const grace = this.release.audioGraceMs ?? 0;
+		return Math.max(this.release.at, Math.ceil(this.endsAt) + grace);
 	}
 
-	add(durationMs: number, now = Date.now()): void { this.endsAt = Math.min(now + MAX_CLIP_MS, Math.max(this.endsAt, now) + durationMs); }
+	/** Legacy done messages may notify viewers, but only an explicit match can release a line. */
+	finish(requested: unknown, seq: number, state: string): boolean {
+		if (requested !== seq || !this.endsAt || !this.release?.audioGraceMs || this.releaseAt(seq, state) === null) return false;
+		this.release = { seq, at: Math.ceil(this.endsAt) };
+		return true;
+	}
+
+	add(durationMs: number, now = Date.now(), seq?: number): void {
+		if (!(durationMs > 0) || (this.release && seq !== undefined && seq !== this.release.seq)) return;
+		this.endsAt = Math.min(now + MAX_CLIP_MS, Math.max(this.endsAt, now) + durationMs);
+	}
 	remaining(now = Date.now()): number { return Math.max(0, this.endsAt - now); }
 }

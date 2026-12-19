@@ -214,6 +214,8 @@ Optional `releaseAfterMs` (1–30000 ms, rounded up) asks the relay to return **
 
 Only a speaking line started by `/api/speak` can arm a release. Another `/api/speak`, a reset, a valid explicit `state` (even another `"speaking"`) or a new text string over HTTP or the agent socket cancels it. Gaze and amplitude alone do not. Omitted or out-of-range durations keep the ordinary idle timeout. No follow-up idle write is needed.
 
+For an opted-in voice line (`expectAudio` true or omitted), send `{"seq":N}` to `/api/audio-done` after the last WAV. Only an explicit matching sequence with timed audio can shorten the deadline. The relay waits for the queued WAV durations, or releases immediately if they already elapsed. Without audio the original deadline applies; without a matching completion the relay waits `releaseAfterMs` after the queued playback ends. Playback timing is estimated from WAV headers, not acknowledgements from viewers.
+
 Returns `{"ok": true, "seq": <int>, "state": {...}}`.
 
 **POST /api/chat** proxies a user message to the OpenClaw gateway. Body: `{"message": "<string>"}`. Requires `OPENCLAW_GATEWAY_URL` env var. Returns the gateway response, or an `error` with status 502 when the gateway fails and 504 when it does not answer in time (`FACE_CHAT_TIMEOUT`, 60000 ms by default).
@@ -282,7 +284,7 @@ Audio delivery follows a strict ownership model to prevent race conditions:
 Agent                    Server                   Viewer
   │                        │                        │
   ├─ POST /api/speak ─────►│                        │
-  │  {state:"speaking"}    │── audio-seq {seq:N} ──►│ flush old queue
+  │  {releaseAfterMs:5000} │── audio-seq {seq:N} ──►│ flush old queue
   │                        │── state {speaking} ───►│
   │                        │                        │
 TTS ─ POST /api/audio ───►│                        │
@@ -290,10 +292,10 @@ TTS ─ POST /api/audio ───►│                        │
 TTS ─ POST /api/audio ───►│                        │
   │  (raw WAV chunk)       │── audio {b64,seq:N} ──►│ decode + play
   │                        │                        │
-TTS ─ POST /api/audio-done►│                       │
+TTS ─ POST /api/audio-done►│ {"seq":N}             │
   │                        │── audio-done {seq:N} ─►│ play remaining buffer
   │                        │                        │
-Agent ─ {state:"idle"} ──►│                        │
+  │                        │ queue drains, N still owns speech
   │                        │── state {idle} ───────►│
 ```
 

@@ -54,6 +54,27 @@ test("only /api/speak can grant a timed release, for that sequence and pose only
 	}
 });
 
+test("completion requires timed audio belonging to an opted-in voice line", () => {
+	const clock = new PlaybackClock();
+	const line = { state: "speaking", releaseAfterMs: 5000 };
+	clock.control({ ...line, expectAudio: false }, 7);
+	clock.add(100, Date.now(), 7);
+	expect(clock.finish(7, 7, "speaking")).toBe(false);
+
+	clock.control({ ...line, expectAudio: true }, 8);
+	const now = Date.now();
+	clock.add(0, now, 8);
+	clock.add(3000, now, 9);
+	expect(clock.finish(8, 8, "speaking")).toBe(false);
+	clock.add(100, now, 8);
+	expect(clock.releaseAt(8, "speaking")).toBe(now + 5100);
+	expect(clock.finish(8, 8, "working")).toBe(false);
+	expect(clock.finish(8, 9, "speaking")).toBe(false);
+	expect(clock.finish(8, 8, "speaking")).toBe(true);
+	expect(clock.finish(8, 8, "speaking")).toBe(false);
+	expect(clock.releaseAt(8, "speaking")).toBe(now + 100);
+});
+
 test("sequences keep rising when the clock moves backwards", () => {
 	expect(nextAudioSeq(0, 500)).toBe(500);
 	expect(nextAudioSeq(900, 500)).toBe(901);

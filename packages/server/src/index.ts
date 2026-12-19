@@ -349,7 +349,7 @@ export const server = Bun.serve<WsData>({
 
 				// A viewer joining mid-line hasn't seen the sequence that superseded old clips.
 				if (seq >= audioSeq) {
-					playback.add(durationMs);
+					playback.add(durationMs, Date.now(), seq);
 					resetIdleTimer();
 					const msg = viewerAudio(bytes, b64, seq, SHARING);
 					if (msg) for (const ws of viewers) ws.send(msg);
@@ -367,15 +367,21 @@ export const server = Bun.serve<WsData>({
 				errorCount++;
 				return Response.json({ error: "Rate limited" }, { status: 429, headers });
 			}
-			let seq = audioSeq;
+			const fallback = audioSeq;
+			let requested: unknown;
 			try {
 				const body = JSON.parse(await readLimited(req, MAX_SMALL_BODY_BYTES) ?? "") as { seq?: number };
-				seq = readAudioSeq(body?.seq, audioSeq);
+				requested = body?.seq;
 			} catch {
 				// Body is optional; default to latest seq
 			}
+			const seq = readAudioSeq(requested, fallback);
 			const msg = JSON.stringify({ type: "audio-done", seq });
 			for (const ws of viewers) ws.send(msg);
+			if (playback.finish(requested, audioSeq, currentState.state)) {
+				if (playback.remaining() === 0) settle("idle", true);
+				else resetIdleTimer();
+			}
 			log("AUDIO_DONE", `seq=${seq} → ${viewers.size} viewers`);
 			return Response.json({ ok: true, seq }, { headers });
 		}
@@ -395,7 +401,6 @@ export const server = Bun.serve<WsData>({
 				// playable audio will follow. Callers with no audio provider say so, and
 				// viewers then fall back to speech synthesis immediately instead of waiting.
 				const expectAudio = data.expectAudio !== false;
-				delete data.expectAudio;
 				audioSeq = nextAudioSeq(audioSeq);
 				data.state = data.state || "speaking";
 				// Release the previous line before viewers decide whether to speak this text.
