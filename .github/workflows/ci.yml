@@ -53,6 +53,9 @@ jobs:
       - name: Compare characters with references
         run: bun run qa:visual --out visual-report
 
+      - name: Exercise browser audio without a microphone or relay
+        run: bun run qa:lip-sync
+
       - name: Upload visual differences
         if: failure()
         uses: actions/upload-artifact@v4

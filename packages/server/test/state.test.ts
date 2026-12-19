@@ -22,7 +22,7 @@ test("the published schema covers WebSocket state snapshots and speech boundarie
 test("the reference tables match the pose fields, states and emotions actually accepted", async () => {
 	const spec = await Bun.file(new URL("../../../protocol/v1/spec.md", import.meta.url)).text();
 	function table(header: string): string[] {
-		const [_, section] = spec.split("### " + header + "\n");
+		const [_, section] = spec.split(`### ${header}\n`);
 		expect(section).toBeDefined();
 		return [...section.split("\n#")[0].matchAll(/^\| `(\w+)` \|/gm)].map(row => row[1]);
 	}

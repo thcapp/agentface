@@ -4,10 +4,10 @@ import { strict as assert } from "node:assert";
 import { chromium, type WebSocketRoute } from "playwright";
 import type { OpenFaceElement } from "../packages/element/src/element.js";
 
-const root = import.meta.dir + "/../";
-const build = await Bun.build({ entrypoints: [root + "packages/element/src/index.ts"], target: "browser", minify: true });
+const root = `${import.meta.dir}/../`;
+const build = await Bun.build({ entrypoints: [`${root}packages/element/src/index.ts`], target: "browser", minify: true });
 if (!build.success) throw new Error(build.logs.join("\n"));
-const pack = await Bun.file(root + "faces/community/classic.face.json").json();
+const pack = await Bun.file(`${root}faces/community/classic.face.json`).json();
 const browser = await chromium.launch();
 try {
 	const page = await browser.newPage();
@@ -75,15 +75,16 @@ try {
 		const bus = ctx.createMediaStreamDestination();
 		input.connect(bus);
 		const [track] = bus.stream.getAudioTracks();
+		if (!track) throw new Error("Missing synthetic audio track");
 		const detachStream = f.attachLipSync(bus.stream, ctx);
 		stop(); // a stale handle cannot detach the replacement
 		await until(() => f.amplitude > 0.2, "no MediaStream level");
 		const stream = f.amplitude;
 		detachStream();
-		if (track!.readyState !== "live" || f.amplitude || state() !== "running") throw new Error("took over caller resources");
+		if (track.readyState !== "live" || f.amplitude || state() !== "running") throw new Error("took over caller resources");
 		f.attachLipSync(bus.stream, ctx);
 		await until(() => f.amplitude > 0.2, "stream reattach failed");
-		track!.stop();
+		track.stop();
 		await until(() => f.amplitude === 0, "ended stream stuck");
 		f.attachLipSync(input);
 		await until(() => f.amplitude > 0.2, "node reattach failed");
@@ -108,7 +109,10 @@ try {
 	// Only the test page opts into a relay. Verify takeover and release through actual messages.
 	await face.evaluate(el => el.setAttribute("server", "ws://127.0.0.1/ws/viewer"));
 	await page.waitForFunction(() => (document.querySelector("agent-face") as OpenFaceElement).connected);
-	const send = (frame: object) => socket!.send(JSON.stringify(frame));
+	const send = (frame: object) => {
+		if (!socket) throw new Error("Missing simulated viewer socket");
+		socket.send(JSON.stringify(frame));
+	};
 	send({ type: "audio-seq", seq: 10, expectAudio: true });
 	send({ type: "state", state: "speaking", amplitude: 0 });
 	send({ type: "audio-level", seq: 10, levels: [0.9, 0.9, 0.9, 0.9], frameMs: 100 });
@@ -156,7 +160,7 @@ try {
 		player.pause();
 		f.remove();
 		await ctx.close();
-	}, "data:audio/wav;base64," + wav.toString("base64"));
+	}, `data:audio/wav;base64,${wav.toString("base64")}`);
 	console.log("PASS caller-owned HTML media, no implicit playback");
 	assert.deepEqual(errors, []);
 } finally {

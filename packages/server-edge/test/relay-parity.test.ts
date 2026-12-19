@@ -112,8 +112,8 @@ function wav(ms: number): Uint8Array {
 
 const spec = await Bun.file(new URL("../../../protocol/v1/spec.md", import.meta.url)).text();
 function example(heading: string) {
-	const block = spec.split("## " + heading + "\n")[1].match(/```json\n([\s\S]*?)\n```/);
-	if (!block) throw new Error("Missing protocol example: " + heading);
+	const block = spec.split(`## ${heading}\n`)[1].match(/```json\n([\s\S]*?)\n```/);
+	if (!block) throw new Error(`Missing protocol example: ${heading}`);
 	return JSON.parse(block[1]);
 }
 
@@ -297,7 +297,7 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 
 test("a timed HTTP line cannot release a Bun socket's speaking pose after it leaves", async () => {
 	const relay = selfHosted();
-	const agent = new WebSocket(base.replace("http:", "ws:") + "/ws/agent");
+	const agent = new WebSocket(`${base.replace("http:", "ws:")}/ws/agent`);
 	await new Promise<void>(resolve => { agent.onopen = () => resolve(); });
 	await relay.post("/api/speak", { expectAudio: false, releaseAfterMs: 80 });
 	agent.send(JSON.stringify({ state: "speaking", emotion: "happy" }));
@@ -326,11 +326,11 @@ test("the idle timeout waits for audio to finish, and never ends waiting", async
 });
 
 test("a joining Bun viewer receives the hold and returns to the saved character", async () => {
-	const saved = await fetch(base + "/api/config", { method: "PUT", body: JSON.stringify({ face: "classic" }) });
+	const saved = await fetch(`${base}/api/config`, { method: "PUT", body: JSON.stringify({ face: "classic" }) });
 	expect(saved.ok).toBe(true);
 	const change = { type: "appearance", pack: "owl", holdSeconds: 1 };
 	expect((await selfHosted().post("/api/state", change)).ok).toBe(true);
-	const viewer = new WebSocket(base.replace("http:", "ws:") + "/ws/viewer");
+	const viewer = new WebSocket(`${base.replace("http:", "ws:")}/ws/viewer`);
 	const seen: string[] = [];
 	try {
 		viewer.onmessage = event => {

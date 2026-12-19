@@ -72,7 +72,8 @@ test("an old detach handle cannot disconnect a replacement, and a failed attachm
 	const next = fixture();
 	const old = face.attachLipSync(node);
 	tick();
-	const stale = [...frames.values()][0]!;
+	const stale = [...frames.values()][0];
+	if (!stale) throw new Error("No frame scheduled by the first audio source");
 	const detach = face.attachLipSync(next.node);
 	expect([...routes]).toEqual(["original output"]);
 	old();

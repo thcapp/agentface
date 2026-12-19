@@ -450,7 +450,7 @@ function playback() {
 		startLevelLoop() {}, startAmplitudeLoop() {},
 		audioCtx: {
 			decodeAudioData(bytes: ArrayBuffer) {
-				const id = new Uint8Array(bytes)[0]!;
+				const id = new DataView(bytes).getUint8(0);
 				const job = Promise.withResolvers<{ id: number }>();
 				pending.set(id, job);
 				return job.promise;
@@ -470,7 +470,8 @@ function playback() {
 		chunk: (id: number, seq: number) => el.handleAudioMessage({ type: "audio", data: btoa(String.fromCharCode(id)), seq }),
 		done: (seq: number) => el.handleAudioMessage({ type: "audio-done", seq }),
 		async decode(id: number, fail = false) {
-			const job = pending.get(id)!;
+			const job = pending.get(id);
+			if (!job) throw new Error(`No pending WAV ${id}`);
 			if (fail) job.reject(new Error("unreadable WAV"));
 			else job.resolve({ id });
 			await Promise.resolve();

@@ -6,7 +6,7 @@ const record = {
 	createdAt: "2026-10-01", description: "", tags: ["organic"], downloads: 2, pack: PACK,
 };
 const path = "/api/gallery/paper";
-const count = path + "/download";
+const count = `${path}/download`;
 const site = { host: "my.agentface.app", origin: "https://agentface.app" };
 
 function fixture() {
@@ -80,14 +80,15 @@ test("owner totals survive reads, and stale KV cannot count or restore a deleted
 	const cookie = cloud.signIn("Artist", 41);
 	const published = await cloud.call("POST", "/api/gallery", { cookie, body: { name: record.name, tags: record.tags, pack: PACK } });
 	const id = published.body.id;
-	const detail = "/api/gallery/" + id;
-	expect((await cloud.call("POST", detail + "/download")).body.downloads).toBe(1);
+	const detail = `/api/gallery/${id}`;
+	expect((await cloud.call("POST", `${detail}/download`)).body.downloads).toBe(1);
 	expect((await cloud.call("GET", detail)).body.pack).toEqual(PACK);
 	expect((await cloud.call("GET", "/api/account/gallery", { cookie })).body[0].downloads).toBe(1);
-	const key = "gallery:" + id;
-	const stale = cloud.kv.get(key)!;
-	expect((await cloud.call("DELETE", "/api/account/gallery/" + id, { cookie })).status).toBe(200);
+	const key = `gallery:${id}`;
+	const stale = cloud.kv.get(key);
+	if (!stale) throw new Error("Expected the submitted pack in storage");
+	expect((await cloud.call("DELETE", `/api/account/gallery/${id}`, { cookie })).status).toBe(200);
 	cloud.control.staleReads.set(key, stale);
-	expect((await cloud.call("POST", detail + "/download")).status).toBe(404);
+	expect((await cloud.call("POST", `${detail}/download`)).status).toBe(404);
 	expect((await cloud.call("GET", "/api/gallery")).body).toEqual([]);
 });

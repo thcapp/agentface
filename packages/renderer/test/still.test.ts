@@ -92,7 +92,8 @@ describe("renderFaceStill", () => {
 			expect(def.geometry.mouth.opticalSizing).toBe(true);
 			def.meta.name = "Remix";
 			const normal = structuredClone(def);
-			delete normal.geometry.mouth.opticalSizing;
+			const { opticalSizing, ...mouth } = normal.geometry.mouth;
+			normal.geometry.mouth = mouth;
 			const disabled = structuredClone(def);
 			disabled.geometry.mouth.opticalSizing = false;
 			for (const [size, bars] of [[32, 3], [48, 5], [80, 7], [160, 9], [512, 9]]) {
