@@ -56,6 +56,9 @@ jobs:
       - name: Exercise browser audio without a microphone or relay
         run: bun run qa:lip-sync
 
+      - name: Check viewer recovery, first-tap audio and display scaling
+        run: bun run qa:viewers
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22.22.2'
