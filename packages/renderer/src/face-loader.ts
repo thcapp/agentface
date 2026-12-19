@@ -1,5 +1,6 @@
 import { ACCESSORY_NUMBERS, PHYSICS_NUMBERS } from "./accessory-physics.js";
 import { compileArt } from "./character-art.js";
+import { specularSizeErrors } from "./specular-size.js";
 import {
 	ACCESSORY_LAYERS,
 	BODY_ARM_STYLES,
@@ -443,6 +444,9 @@ export function applyFaceDefinition(
 	stateColors: Record<string, string>,
 	emotionColors: Record<string, string | null>,
 ): void {
+	const errors = specularSizeErrors(def.geometry.eyes);
+	if (errors.length) throw new Error(`[openface] ${errors.join("; ")}`);
+
 	// Reset to default baseline each load so pack switches cannot leak geometry/renderer config.
 	const defaults = createDefaultGeometry();
 	Object.assign(geom, defaults);

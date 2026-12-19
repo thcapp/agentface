@@ -18,6 +18,7 @@
 
 import { compileArt } from "./character-art.js";
 import { PUPIL_SHAPES } from "./options.js";
+import { specularSizeErrors } from "./specular-size.js";
 import { EMOTIONS, type FaceDefinition, STATES } from "./types.js";
 
 export type PackRef =
@@ -78,6 +79,7 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 			errors.push("geometry.eyes is required");
 		} else {
 			if (typeof eyes.style !== "string") errors.push("geometry.eyes.style must be a string");
+			errors.push(...specularSizeErrors(eyes));
 			for (const k of ["baseWidth", "baseHeight", "spacing"]) {
 				const v = eyes[k];
 				if (typeof v !== "number" || !Number.isFinite(v)) {

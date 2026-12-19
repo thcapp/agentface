@@ -69,7 +69,7 @@
               "properties": {
                 "enabled": { "type": "boolean" },
                 "shape": { "type": "string", "enum": ["circle", "star", "crescent", "dual", "line", "cross", "ring", "none"] },
-                "size": { "type": "number" },
+                "size": { "type": "number", "minimum": 0 },
                 "shiftX": { "type": "number" },
                 "shiftY": { "type": "number" },
                 "lookFollow": { "type": "number" },
@@ -146,7 +146,7 @@
                 "pupilShape": { "type": "string", "enum": ["circle", "slit", "star", "heart", "diamond", "cross", "ring", "flower", "spiral", "none"] },
                 "pupilColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
                 "specularShape": { "type": "string", "enum": ["circle", "star", "crescent", "dual", "line", "cross", "ring", "none"] },
-                "specularSize": { "type": "number" }
+                "specularSize": { "type": "number", "minimum": 0 }
               },
               "additionalProperties": false
             },
@@ -158,7 +158,7 @@
                 "pupilShape": { "type": "string", "enum": ["circle", "slit", "star", "heart", "diamond", "cross", "ring", "flower", "spiral", "none"] },
                 "pupilColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
                 "specularShape": { "type": "string", "enum": ["circle", "star", "crescent", "dual", "line", "cross", "ring", "none"] },
-                "specularSize": { "type": "number" }
+                "specularSize": { "type": "number", "minimum": 0 }
               },
               "additionalProperties": false
             }
