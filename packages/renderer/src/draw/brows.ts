@@ -36,7 +36,7 @@ export function drawBrow(
 	);
 	if (browRenderer === "none") return null;
 	const browFill = G.browColor || G.featureColor;
-	const browY = eyeY - eh * G.browVert - brow * unit * G.browRange;
+	const browY = eyeY - eh * G.browVert - brow * unit * G.browRange - eye.browLift;
 	const browThick = baseEyeW * (G.browThick + Math.max(0, -brow) * 0.1);
 	const browTilt = browRenderer === "flat"
 		? 0
@@ -86,6 +86,17 @@ export function drawBrow(
 		case "thick": {
 			const tw = browThick * 1.8;
 			ctx.ellipse(0, 0, ew * 0.6, tw, 0, 0, Math.PI * 2);
+			ctx.fillStyle = browFill;
+			ctx.fill();
+			break;
+		}
+		case "tapered": {
+			const end = ew * side;
+			const arch = browThick * 0.8 + brow * unit * G.browCurve;
+			ctx.moveTo(-end * 0.63, -browThick * 0.55);
+			ctx.quadraticCurveTo(end * 0.37, -arch - browThick, end, browThick * 0.2);
+			ctx.quadraticCurveTo(end * 0.25, -arch * 0.52, -end * 0.63, browThick * 0.65);
+			ctx.quadraticCurveTo(-end * 1.13, 0, -end * 0.63, -browThick * 0.55);
 			ctx.fillStyle = browFill;
 			ctx.fill();
 			break;

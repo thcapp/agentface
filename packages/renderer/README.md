@@ -46,7 +46,7 @@ FaceRenderer
 
 **Additional features**: Eyelashes, noses, layered face decorations and independent feature colors.
 
-### Eye Styles (13)
+### Eye Styles (16)
 
 Each face pack defines `geometry.eyes.style`:
 
@@ -65,8 +65,11 @@ Each face pack defines `geometry.eyes.style`:
 | `diamond` | Rhombus |
 | `semicircle` | Half-circle |
 | `ink` | Expressive oval with a curved wink, as in [Face](../../faces/community/classic.face.json) |
+| `pill` | Capsule with rounded ends. Pupils and glints tilt and close with the eye. |
+| `happy` | A pair of raised chevrons (`^ ^`) |
+| `squeeze` | A pair of inward chevrons (`> <`) |
 
-Face definition eye styles are strict: unsupported values throw at load time.
+Unsupported shared eye styles throw at load time. Happy and squeeze are closed marks: they flatten on a blink or wink. They hide pupils, glints, lid covers and lashes without discarding any settings. Each eye uses its own resolved style, so an open eye alongside a mark keeps its layers.
 
 ### Pupil Shapes (10)
 
@@ -76,9 +79,11 @@ Set via `geometry.eyes.pupil.shape`: circle, slit, star, heart, diamond, cross, 
 
 Set via `geometry.eyes.specular.shape`: circle, star, crescent, dual, line, cross, ring, none.
 
-### Mouth Shapes (12)
+### Mouth Shapes (13)
 
-Set via `geometry.mouth.style`: curve, cat, slit, zigzag, pixel, circle, fang, storybook, equalizer, smirk, wave, none.
+Set via `geometry.mouth.style`: curve, cat, slit, zigzag, pixel, circle, fang, storybook, equalizer, smirk, wave, none, grill.
+
+The grill opens with speech and cuts slots through the active line or fill color. Narrow renders use three slots instead of five.
 
 ### Authoring an expressive face
 
@@ -93,9 +98,11 @@ Set via `geometry.mouth.style`: curve, cat, slit, zigzag, pixel, circle, fang, s
 
 Set via `geometry.head.shape`: fullscreen, circle, rounded, oval, squircle, hexagon, diamond, egg, pill, shield, cloud, octagon.
 
-### Brow Styles (8)
+### Brow Styles (9)
 
-Set via `geometry.brows.style`: line, flat, block, none, arch, angled, thick, dot.
+Set via `geometry.brows.renderer`: line, flat, block, none, arch, angled, thick, dot, tapered. Tapered brows narrow toward the temples.
+
+For generated faces, set `style.eyeStyle`, `style.browRenderer` and optionally `style.mouthStyle` on the archetype passed to `generateFromArchetype`. Omitting the mouth style keeps the original curve.
 
 ### Eyelash Styles (7)
 
@@ -212,8 +219,8 @@ A pack can set `palette.emotionColorBlend` from 0 (state only) to 1 (full emotio
 
 ## Key Features
 
-- 13 eye styles, 10 pupil shapes, 8 specular shapes with per-style containment math
-- 12 mouth styles, including amplitude-driven Equalizer and timing-aware Storybook
+- 16 eye styles, 10 pupil shapes, 8 specular shapes with per-style containment math
+- 13 mouth styles, including amplitude-driven Equalizer and timing-aware Storybook
 - Saccade-aware gaze (large jumps snap, small adjustments drift)
 - Anticipation (50-120ms pre-movement before state transitions)
 - Two-tier micro-saccades (barely-visible jitter + deliberate glances)

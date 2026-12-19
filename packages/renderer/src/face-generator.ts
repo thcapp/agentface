@@ -17,6 +17,7 @@ import type {
 	MouthStyle,
 } from "./types.js";
 import { STATES, EMOTIONS } from "./types.js";
+import { isEyeMark } from "./options.js";
 import { hexToRGB, rgbToHex } from "./math.js";
 
 const FACE_SCHEMA = "https://agentface.app/protocol/v1/face.schema.json";
@@ -452,6 +453,7 @@ export interface Archetype {
 		colorLightness: number;
 		darkFeatures: boolean;
 		browRenderer: BrowRenderer;
+		mouthStyle?: MouthStyle;
 		mouthRenderer: "fill" | "line";
 	};
 }
@@ -933,7 +935,8 @@ export function generateFromArchetype(archetype: Archetype, variation: number = 
 
 	// Dependent calculations use resolved values (after personality override)
 	const browEnabled = resolvedBrowRenderer !== "none";
-	const mouthStyle: MouthStyle = "curve";
+	const mouthStyle = style.mouthStyle ?? "curve";
+	const shine = resolvedEyeStyle !== "dot" && !isEyeMark(resolvedEyeStyle);
 
 	// Blink interval — lower energy = slower blinks
 	const blinkMin = lerp(4.0, 2.0, personality.energy);
@@ -968,15 +971,15 @@ export function generateFromArchetype(archetype: Archetype, variation: number = 
 				spacing: props.eyeSpacing,
 				verticalPosition: props.eyeY,
 				specular: {
-					enabled: resolvedEyeStyle !== "dot",
+					enabled: shine,
 					size: lerp(0.15, 0.30, personality.warmth),
 					shiftX: 0.4,
 					shiftY: 0.35,
 					lookFollow: 0.16,
-					alpha: resolvedEyeStyle === "dot" ? 0 : 1,
+					alpha: shine ? 1 : 0,
 				},
 				pupil: {
-					enabled: resolvedEyeStyle === "oval" || resolvedEyeStyle === "round",
+					enabled: resolvedEyeStyle === "oval" || resolvedEyeStyle === "round" || resolvedEyeStyle === "pill",
 					size: lerp(0.18, 0.30, personality.warmth),
 					shiftX: 0.5,
 					shiftY: lerp(0.45, 0.38, personality.warmth),

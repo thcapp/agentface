@@ -1,4 +1,5 @@
 import type { EyeStyle } from "../types.js";
+import { pathRoundedRect } from "./shared.js";
 
 interface EyeSpecularBounds {
 	xRadius: number;
@@ -23,6 +24,10 @@ export function getEyeSpecularBounds(style: EyeStyle, ew: number, openH: number,
 	// Cubic bezier top/bottom arcs peak at 75% of control-point displacement.
 	const bezierPeak = 0.55 * 0.75;
 	switch (style) {
+		case "happy":
+		case "squeeze":
+			return { xRadius: 0, topRadius: 0, bottomRadius: 0 };
+		case "pill":
 		case "rectangle":
 			return { xRadius: ew, topRadius: openH, bottomRadius: bottomH };
 		case "dot": {
@@ -102,7 +107,7 @@ export function getEyeSpecularBounds(style: EyeStyle, ew: number, openH: number,
 /**
  * Draw an eye shape with optional slope (tilts top edge).
  * slope > 0: inner corner rises (angry V). slope < 0: inner corner drops (sad droop).
- * slopeDir: 1 for left eye (inner = right side), -1 for right eye (inner = left side).
+ * slopeDir: -1 for the left eye, 1 for the right.
  */
 export function drawEyeShape(
 	ctx: CanvasRenderingContext2D,
@@ -118,6 +123,24 @@ export function drawEyeShape(
 	const outerOff = slopeAmt * slopeDir;
 
 	switch (style) {
+		case "pill":
+			pathRoundedRect(ctx, ex - ew, eyeY - openH, ew * 2, openH + bottomH, ew);
+			break;
+		case "happy": {
+			const reach = Math.min(ew, openH);
+			const y = eyeY + Math.min(ew, bottomH) * 0.45;
+			ctx.moveTo(ex - ew * 0.8, y + outerOff);
+			ctx.lineTo(ex, eyeY - reach * 0.58);
+			ctx.lineTo(ex + ew * 0.8, y + innerOff);
+			break;
+		}
+		case "squeeze": {
+			const dx = ew * 0.68 * slopeDir;
+			ctx.moveTo(ex + dx, eyeY - Math.min(ew, openH) * 0.77);
+			ctx.lineTo(ex - dx, eyeY + slopeAmt);
+			ctx.lineTo(ex + dx, eyeY + Math.min(ew, bottomH) * 0.77);
+			break;
+		}
 		case "rectangle":
 			{
 				const r = Math.min(ew, openH) * 0.15;

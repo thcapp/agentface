@@ -204,6 +204,7 @@ try {
 
 	for (const size of SIZES)
 	for (const style of styles) {
+		const mark = style === "happy" || style === "squeeze";
 		for (const shape of shapes) {
 			const pupil = { enabled: true, shape, size: 0.3 };
 			const seen: Record<string, Eye[]> = {};
@@ -216,7 +217,9 @@ try {
 					const label = `${size}px/${style}/${shape}/${name}/${i ? "right" : "left"}`;
 					if (verbose) console.log(label, JSON.stringify(e));
 					if (e.leak > 0) fail(`${label}: ${e.leak} pupil pixels outside the eye`);
-					if (open) {
+					if (mark) {
+						if (!e.eye || e.full > 0 || e.shown > 0) fail(`${label}: expected a closed mark without a pupil`);
+					} else if (open) {
 						if (e.shown === 0) fail(`${label}: pupil not visible`);
 						else if (share(e) < MIN_OPEN_SHARE)
 							fail(`${label}: only ${Math.round(100 * share(e))}% of the pupil shows`);
@@ -252,7 +255,7 @@ try {
 		] as const) {
 			cases++;
 			const eyes = await measure(style, pupil, pose);
-			if (eyes.some(e => e.shown < 0.5)) fail(`${style}: pupil hidden although ${why}`);
+			if (mark ? eyes.some(e => e.shown > 0) : eyes.some(e => e.shown < 0.5)) fail(`${style}: wrong pupil visibility for ${why}`);
 		}
 	}
 	// Mixed eyes: each side keeps its own style and pupil, sized and placed for that style.

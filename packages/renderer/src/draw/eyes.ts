@@ -1,3 +1,4 @@
+import { isEyeMark } from "../options.js";
 import type { CurrentState, FaceGeometry } from "../types.js";
 import { drawEyeShape, getEyeSpecularBounds } from "./eye-shapes.js";
 import { drawInkLashes } from "./eyelashes.js";
@@ -11,6 +12,8 @@ export interface EyeFrame {
 	side: number;
 	unit: number;
 	ink: boolean;
+	mark: boolean;
+	browLift: number;
 	ex: number;
 	eyeY: number;
 	/** Half-width, and half-height before the lid closes it. */
@@ -37,7 +40,9 @@ export function computeEyeFrame(
 	geom: FaceGeometry,
 ): EyeFrame {
 	const override = side < 0 ? geom.eyeLeftOverride : geom.eyeRightOverride;
-	const ink = (override.style ?? geom.eyeStyle) === "ink";
+	const style = override.style ?? geom.eyeStyle;
+	const ink = style === "ink";
+	const mark = isEyeMark(style);
 	const ex = cx + eyeSpacing * side;
 	let eyeY = anchorY;
 	const eScale = side === -1 ? c.eyeScaleL : c.eyeScaleR;
@@ -57,11 +62,14 @@ export function computeEyeFrame(
 		effectiveLid *= clamp(1 + spread * 0.26, 0.56, 1.23);
 		if (framed) effectiveLid = Math.min(effectiveLid, 1.06);
 	}
-	const openH = eh * Math.max(0.02, effectiveLid);
+	// The capsule and stroked marks reach higher than the usual oval. Keep
+	// brows clear without moving them on every blink or changing authored offsets.
+	const browLift = mark || style === "pill" ? Math.min(ew * 0.55, eh * 0.36) : 0;
+	const openH = (mark ? Math.min(ew, eh) : eh) * Math.max(0.02, effectiveLid);
 	// Squint amount: compress bottom of eye for Duchenne smile
 	const squishFactor = 1 - c.squint * 0.7;
 	const bottomH = openH * squishFactor;
-	return { side, unit, ink, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH };
+	return { side, unit, ink, mark, browLift, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH };
 }
 
 /** Room beside an ink eye that state cues keep clear of. */
@@ -85,11 +93,12 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 	const eyeStroke = G.eyeStrokeColor || G.featureColor;
 
 	const slope = side < 0 ? c.eyeSlopeL : c.eyeSlopeR;
-	if (ink) {
+	const pill = eyeStyle === "pill" && effectiveLid > 0.08;
+	if (ink || pill) {
 		// Keep the highlight, pupil and closing lid in the same local frame.
 		ctx.save();
 		ctx.translate(ex, eyeY);
-		ctx.rotate(-side * slope * 1.04);
+		ctx.rotate(-side * slope * (ink ? 1.04 : 0.6));
 		ctx.translate(-ex, -eyeY);
 	}
 	if (ink || effectiveLid > 0.08) {
@@ -101,6 +110,14 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 		const bend = clamp(1 - c.squint * 3 - (side < 0 ? c.winkL : c.winkR) * 2, -1, 1);
 		const bow = Math.min(ew, eh * 0.5) * bend * 0.55 * closing;
 		drawEyeShape(ctx, eyeStyle, ex, eyeY, ew, openH, bottomH, slope, side, bow, closing);
+		if (eye.mark) {
+			ctx.lineJoin = ctx.lineCap = "round";
+			ctx.lineWidth = ew * (0.15 + 0.24 * Math.min(1, effectiveLid));
+			ctx.strokeStyle = eyeFill;
+			ctx.stroke();
+			ctx.restore();
+			return;
+		}
 		ctx.fillStyle = eyeFill;
 		ctx.fill();
 		if (closing > 0) {
@@ -205,8 +222,8 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 		ctx.strokeStyle = eyeStroke;
 		ctx.stroke();
 	}
-	if (ink) {
-		if (G.eyelashStyle !== "none" && effectiveLid > 0.25) {
+	if (ink || pill) {
+		if (ink && G.eyelashStyle !== "none" && effectiveLid > 0.25) {
 			drawInkLashes(ctx, G.eyelashStyle, eye, slope, eyeStroke);
 		}
 		ctx.restore();

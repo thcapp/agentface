@@ -161,7 +161,7 @@ export function drawFace(
 		drawBlush(ctx, eye, c, G);
 		const browY = drawBrow(ctx, eye, c, G, target, activeState);
 		if (debugOverlay && browY !== null) drawDebugOverlay(ctx, eye.ex, eye.eyeY, eye.ew, eye.openH, eye.bottomH, browY);
-		if (!eye.ink && G.eyelashStyle !== "none" && eye.effectiveLid > 0.08) {
+		if (!eye.ink && !eye.mark && G.eyelashStyle !== "none" && eye.effectiveLid > 0.08) {
 			drawEyelash(ctx, G.eyelashStyle, eye.ex, eye.eyeY, eye.ew, eye.openH, side, G.eyeStrokeColor || G.featureColor, unit);
 		}
 	}
@@ -173,7 +173,7 @@ export function drawFace(
 		drawNose(ctx, G.noseStyle, cx, noseY, G.noseSize, G.noseColor || G.featureColor, unit);
 	}
 	// Live layout is in CSS pixels; stills transform a fixed layout onto the output.
-	const mouthPixel = G.mouthOpticalSizing && Math.min(w, h) * outputScale < 160 ? 1 / outputScale : 0;
+	const mouthPixel = G.mouthStyle === "grill" || (G.mouthOpticalSizing && Math.min(w, h) * outputScale < 160) ? 1 / outputScale : 0;
 	drawMouth(ctx, c, G, target, activeState, unit, cx, mouthCY, mouthPixel);
 	drawDecorations(ctx, { unit, cx, eyeY, eyeSpacing, eyeW: baseEyeW, mouthCY }, G.decorations);
 	drawAccessoriesLayer("front", accessoryContext);

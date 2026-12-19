@@ -1,5 +1,6 @@
 import { drawExpressiveMouth } from "../expressive-mouth.js";
 import type { CurrentState, FaceEmotion, FaceGeometry, FaceState, MouthStyle, TargetState } from "../types.js";
+import { pathRoundedRect } from "./shared.js";
 
 /**
  * Draw the mouth path for a given style.
@@ -8,7 +9,7 @@ import type { CurrentState, FaceEmotion, FaceGeometry, FaceState, MouthStyle, Ta
  */
 function drawMouthShape(
 	ctx: CanvasRenderingContext2D,
-	style: Exclude<MouthStyle, "curve" | "none" | "storybook" | "equalizer">,
+	style: Exclude<MouthStyle, "curve" | "none" | "storybook" | "equalizer" | "grill">,
 	mx: number, my: number, mw: number, open: number,
 ): void {
 	switch (style) {
@@ -163,7 +164,26 @@ export function drawMouth(
 	const useLineMouth = mouthRenderer === "line";
 	const mStyle = G.mouthStyle;
 
-	if (mStyle === "storybook" || mStyle === "equalizer") {
+	if (mStyle === "grill") {
+		// Punch slots through one housing so the head paint shows through, even over artwork.
+		const w = mouthW * 0.85;
+		const h = Math.min(w * 0.32, unit * 0.034) + Math.min(w * 0.48, unit * 0.06) * openness;
+		const count = w < 6 * pixel ? 3 : 5;
+		const step = w * 1.64 / count;
+		ctx.save();
+		ctx.translate(cx, mouthCY + smileOffset * 0.48);
+		ctx.rotate(asym * 0.15);
+		ctx.beginPath();
+		pathRoundedRect(ctx, -w, -h, 2 * w, 2 * h, h * 0.86);
+		for (let i = 0; i < count; i++) {
+			const x = (i - (count - 1) / 2) * step;
+			const slot = h * 0.62;
+			pathRoundedRect(ctx, x - step * 0.28, -slot, step * 0.56, slot * 2, step * 0.28);
+		}
+		ctx.fillStyle = useLineMouth ? mouthStroke : mouthFill;
+		ctx.fill("evenodd");
+		ctx.restore();
+	} else if (mStyle === "storybook" || mStyle === "equalizer") {
 		let room = Number.POSITIVE_INFINITY;
 		if (mStyle === "storybook") {
 			for (const a of G.accessories) {

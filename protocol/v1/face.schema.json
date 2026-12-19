@@ -58,7 +58,7 @@
           "properties": {
             "style": {
               "type": "string",
-              "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle", "ink"]
+              "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle", "ink", "pill", "happy", "squeeze"]
             },
             "baseWidth": { "type": "number", "minimum": 0.01, "maximum": 0.3 },
             "baseHeight": { "type": "number", "minimum": 0.01, "maximum": 0.3 },
@@ -142,7 +142,7 @@
               "type": "object",
               "description": "Per-eye overrides for the left eye (heterochromia, mixed styles)",
               "properties": {
-                "style": { "type": "string", "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle", "ink"] },
+                "style": { "type": "string", "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle", "ink", "pill", "happy", "squeeze"] },
                 "pupilShape": { "type": "string", "enum": ["circle", "slit", "star", "heart", "diamond", "cross", "ring", "flower", "spiral", "none"] },
                 "pupilColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
                 "specularShape": { "type": "string", "enum": ["circle", "star", "crescent", "dual", "line", "cross", "ring", "none"] },
@@ -154,7 +154,7 @@
               "type": "object",
               "description": "Per-eye overrides for the right eye (heterochromia, mixed styles)",
               "properties": {
-                "style": { "type": "string", "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle", "ink"] },
+                "style": { "type": "string", "enum": ["oval", "round", "rectangle", "dot", "almond", "crescent", "star", "heart", "cat", "cross", "diamond", "semicircle", "ink", "pill", "happy", "squeeze"] },
                 "pupilShape": { "type": "string", "enum": ["circle", "slit", "star", "heart", "diamond", "cross", "ring", "flower", "spiral", "none"] },
                 "pupilColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
                 "specularShape": { "type": "string", "enum": ["circle", "star", "crescent", "dual", "line", "cross", "ring", "none"] },
@@ -173,7 +173,7 @@
             "verticalPosition": { "type": "number" },
             "style": {
               "type": "string",
-              "enum": ["curve", "cat", "slit", "zigzag", "pixel", "circle", "fang", "storybook", "equalizer", "smirk", "wave", "none"]
+              "enum": ["curve", "cat", "slit", "zigzag", "pixel", "circle", "fang", "storybook", "equalizer", "smirk", "wave", "none", "grill"]
             },
             "speakingBase": { "type": "number" },
             "opticalSizing": { "type": "boolean", "default": false, "description": "Strengthen curve strokes and simplify equalizer bars on small faces." },
@@ -213,20 +213,20 @@
             "range": { "type": "number" },
             "curveRange": { "type": "number" },
             "verticalOffset": { "type": "number" },
-            "renderer": { "type": "string", "enum": ["line", "flat", "block", "none", "arch", "angled", "thick", "dot"] },
+            "renderer": { "type": "string", "enum": ["line", "flat", "block", "none", "arch", "angled", "thick", "dot", "tapered"] },
             "rendererByState": {
               "type": "object",
               "propertyNames": {
                 "enum": ["idle", "thinking", "speaking", "listening", "reacting", "puzzled", "alert", "working", "sleeping", "waiting", "loading"]
               },
-              "additionalProperties": { "type": "string", "enum": ["line", "flat", "block", "none", "arch", "angled", "thick", "dot"] }
+              "additionalProperties": { "type": "string", "enum": ["line", "flat", "block", "none", "arch", "angled", "thick", "dot", "tapered"] }
             },
             "rendererByEmotion": {
               "type": "object",
               "propertyNames": {
                 "enum": ["neutral", "happy", "sad", "confused", "excited", "concerned", "surprised", "playful", "frustrated", "skeptical", "determined", "embarrassed", "proud"]
               },
-              "additionalProperties": { "type": "string", "enum": ["line", "flat", "block", "none", "arch", "angled", "thick", "dot"] }
+              "additionalProperties": { "type": "string", "enum": ["line", "flat", "block", "none", "arch", "angled", "thick", "dot", "tapered"] }
             },
             "constraints": {
               "type": "object",

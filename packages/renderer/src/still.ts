@@ -60,7 +60,7 @@ function eyeBox(geom: FaceGeometry, current: CurrentState, target: TargetState, 
 		include(eye.ex - eye.ew, eye.ex + eye.ew, eye.eyeY - eye.eh, eye.eyeY + eye.eh);
 		if (hasBrows) {
 			const raised = side === -1 ? current.browLeft : current.browRight;
-			const browY = eye.eyeY - eye.eh * geom.browVert - raised * unit * geom.browRange;
+			const browY = eye.eyeY - eye.eh * geom.browVert - raised * unit * geom.browRange - eye.browLift;
 			const reach = eye.baseEyeW * geom.browThick + unit * 0.02 + Math.max(0, raised) * unit * geom.browCurve;
 			include(eye.ex - eye.ew, eye.ex + eye.ew, browY - reach, browY + reach);
 		}
