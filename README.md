@@ -172,6 +172,12 @@ bun run readme:images  # redraw the pictures on this page
 
 `qa:visual` and `readme:images` need Chromium: `bunx playwright install chromium`. The animated banner also needs Python 3 with Pillow.
 
+## Help and privacy
+
+[Report a bug](https://github.com/thcapp/agentface/issues) or read
+[how to report a security, privacy or content concern](SECURITY.md).
+Never put a controller key, conversation or recording in a public issue.
+
 ## License
 
 [MIT](LICENSE)
