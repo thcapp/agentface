@@ -169,6 +169,8 @@ try {
 			const main = exported("index", pkg === "element" ? "agent-face" : "index");
 			const exports = {
 				".": main,
+				// Both package specifiers share a module. Direct static embeds still need both files.
+				...(pkg === "element" && { "./agent-face.js": main, "./open-face.js": main }),
 				...(pkg === "renderer" && { "./pack-resolver": exported("pack-resolver") }),
 			};
 			Object.assign(metadata, { main: main.import, types: main.types, exports });

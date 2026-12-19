@@ -65,8 +65,17 @@ if (!FaceRenderer || !STATES.length || !parsePackRef("classic")) throw Error("Re
 `,
 	element: `
 import type { AgentFaceElement, OpenFaceElement } from "@agentface/element";
+import type { AgentFaceElement as Named } from "@agentface/element/agent-face.js";
+import type { OpenFaceElement as Legacy } from "@agentface/element/open-face.js";
 const state: AgentFaceElement["state"] = "thinking";
 const original: OpenFaceElement["state"] = state;
+const named: Named["state"] = state;
+const legacy: Legacy["state"] = original;
+for (const path of ["agent-face.js", "open-face.js"]) {
+  if (import.meta.resolve("@agentface/element/" + path) !== import.meta.resolve("@agentface/element")) {
+    throw Error("Element aliases must share one registration: " + path);
+  }
+}
 `,
 	server: `
 import { createDefaultState } from "@agentface/server/state";
@@ -105,6 +114,7 @@ async function viewer(cwd: string) {
 	const base = `http://127.0.0.1:${server.port}`;
 	const element = installed(cwd, "element");
 	const metadata = json(join(element, "package.json"));
+	assert.deepEqual(readFileSync(join(element, "agent-face.js")), readFileSync(join(element, "open-face.js")));
 	const requests = new Set<string>();
 	const assets = Bun.serve({
 		hostname: "127.0.0.1",
