@@ -298,6 +298,38 @@ describe("interpolatePacks", () => {
 		}
 	});
 
+	test("blended parts and one-sided overrides can be edited without changing either parent", () => {
+		const a = community("lobster");
+		a.geometry.body = { shape: "capsule", neck: { width: 0.2 } };
+		a.palette.body = { fill: "#aaaaaa" };
+		const b = community("robot");
+		delete b.accessories;
+		delete b.states;
+		delete b.emotionDeltas;
+		const before = structuredClone([a, b]);
+		for (const t of [0.25, 0.75]) {
+			const child = interpolatePacks(a, b, t);
+			expect(child.accessories).toEqual(a.accessories);
+			child.accessories![0].anchor.x = 0.42;
+			child.geometry.body!.neck!.width = 0.3;
+			child.palette.body!.fill = "#bbbbbb";
+			(child.states!.thinking.autogaze as { x: number[] }).x[0] = 0.21;
+			(child.emotionDeltas!.happy.eyeScale as number[])[0] = 0.12;
+			expect([a, b]).toEqual(before);
+		}
+	});
+
+	test("each evolved child and survivor is independent, even with repeated parents", () => {
+		const parent = community("lobster");
+		const before = structuredClone(parent);
+		const next = evolve([parent, parent, faceB, faceB], [4, 3, 2, 1]);
+		for (const face of next) {
+			expect(face.accessories).toEqual(before.accessories);
+			face.accessories![0].anchor.x = 0.42;
+			expect(parent).toEqual(before);
+		}
+	});
+
 	test("takes artwork whole from the nearer parent", () => {
 		const axolotl = community("axolotl");
 		const robot = community("robot");

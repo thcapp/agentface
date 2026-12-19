@@ -1424,6 +1424,12 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 		return t < 0.5 ? av : bv;
 	};
 
+	// Whole parts and one-sided overrides belong to the editable child, not the parent.
+	const inherit = <T>(va: T, vb: T): T => {
+		const value = t < 0.5 ? (va ?? vb) : (vb ?? va);
+		return value !== null && typeof value === "object" ? structuredClone(value) : value;
+	};
+
 	// Interpolate state color maps
 	const stateColors: Partial<Record<FaceState, string>> = {};
 	for (const state of STATES) {
@@ -1468,10 +1474,10 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 				merged[field] = lerp(va, vb, t);
 			} else if (Array.isArray(va) && Array.isArray(vb) && va.length === vb.length) {
 				merged[field] = va.map((v: unknown, i: number) =>
-					typeof v === "number" && typeof vb[i] === "number" ? lerp(v, vb[i] as number, t) : t < 0.5 ? v : vb[i],
+					typeof v === "number" && typeof vb[i] === "number" ? lerp(v, vb[i] as number, t) : structuredClone(t < 0.5 ? v : vb[i]),
 				);
 			} else {
-				merged[field] = t < 0.5 ? (va ?? vb) : (vb ?? va);
+				merged[field] = inherit(va, vb);
 			}
 		}
 		mergedStates[key] = merged;
@@ -1495,10 +1501,10 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 				merged[field] = lerp(va, vb, t);
 			} else if (Array.isArray(va) && Array.isArray(vb) && va.length === vb.length) {
 				merged[field] = va.map((v: unknown, i: number) =>
-					typeof v === "number" && typeof vb[i] === "number" ? lerp(v, vb[i] as number, t) : t < 0.5 ? v : vb[i],
+					typeof v === "number" && typeof vb[i] === "number" ? lerp(v, vb[i] as number, t) : structuredClone(t < 0.5 ? v : vb[i]),
 				);
 			} else {
-				merged[field] = t < 0.5 ? (va ?? vb) : (vb ?? va);
+				merged[field] = inherit(va, vb);
 			}
 		}
 		mergedEmotionDeltas[key] = merged;
@@ -1615,12 +1621,12 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 			},
 			// Snap body at t=0.5 (complex nested structure)
 			...(a.geometry.body || b.geometry.body
-				? { body: t < 0.5 ? (a.geometry.body ?? b.geometry.body) : (b.geometry.body ?? a.geometry.body) }
+				? { body: inherit(a.geometry.body, b.geometry.body) }
 				: {}),
 		},
 		// Snap accessories at t=0.5
 		...(a.accessories || b.accessories
-			? { accessories: t < 0.5 ? (a.accessories ?? b.accessories) : (b.accessories ?? a.accessories) }
+			? { accessories: inherit(a.accessories, b.accessories) }
 			: {}),
 		palette: {
 			feature: lerpColor(a.palette.feature, b.palette.feature, "#111111"),
@@ -1632,7 +1638,7 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 			blush: lerpColor(a.palette.blush, b.palette.blush, "#FF8A80"),
 			// Snap palette.body at t=0.5 (complex nested structure)
 			...(a.palette.body || b.palette.body
-				? { body: t < 0.5 ? (a.palette.body ?? b.palette.body) : (b.palette.body ?? a.palette.body) }
+				? { body: inherit(a.palette.body, b.palette.body) }
 				: {}),
 			states: stateColors,
 			emotions: emotionColors,
@@ -1841,7 +1847,7 @@ export function evolve(population: FaceDefinition[], ratings: number[]): FaceDef
 
 	// Top 50% survive (elitism)
 	const survivorCount = Math.max(1, Math.ceil(population.length / 2));
-	const survivors = indexed.slice(0, survivorCount).map(e => e.face);
+	const survivors = indexed.slice(0, survivorCount).map(e => structuredClone(e.face));
 
 	const newPop: FaceDefinition[] = [...survivors];
 
