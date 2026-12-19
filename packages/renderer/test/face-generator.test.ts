@@ -150,6 +150,43 @@ describe("generateFromDescription", () => {
 	});
 });
 
+describe("generated metadata", () => {
+	const schema = JSON.parse(readFileSync(resolve(import.meta.dir, "../../../protocol/v1/face.schema.json"), "utf8"));
+	const limits = schema.properties.meta.properties;
+	const check = ({ meta }: FaceDefinition) => {
+		expect(meta.name.trim().length).toBeGreaterThan(0);
+		expect([...meta.name].length).toBeLessThanOrEqual(limits.name.maxLength);
+		expect([...(meta.description ?? "")].length).toBeLessThanOrEqual(limits.description.maxLength);
+	};
+
+	test("bounds custom names by code point in all generator entry points", () => {
+		const full = "a".repeat(limits.name.maxLength - 1) + "\u{1D49C}";
+		const name = full + "extra".repeat(50);
+		for (const face of [
+			generateFromArchetype({ ...ARCHETYPES[0], name }),
+			generateFromPersonality(name, ARCHETYPES[0].personality),
+			generateFromDescription(name, "warm"),
+		]) {
+			check(face);
+			expect(face.meta.name).toBe(full);
+		}
+		check(generateFromDescription("   ", "friendly"));
+	});
+
+	test("repeated evolution reserves room for one mutation suffix", () => {
+		const other = generateFromArchetype(ARCHETYPES[1]);
+		for (const name of ["Fixture", "a".repeat(limits.name.maxLength)]) {
+			let face = generateFromDescription(name, "warm");
+			for (let i = 0; i < 8; i++) {
+				face = evolve([face, other], [2, 1])[1];
+				check(face);
+				expect(face.meta.name.endsWith(" (mutant)")).toBe(true);
+				expect(face.meta.name).not.toContain("(mutant) (mutant)");
+			}
+		}
+	});
+});
+
 // ---------------------------------------------------------------------------
 // interpolatePacks
 // ---------------------------------------------------------------------------

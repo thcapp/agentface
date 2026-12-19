@@ -33,6 +33,12 @@ function clamp(val: number, min: number, max: number): number {
 	return Math.max(min, Math.min(max, val));
 }
 
+// JSON Schema counts Unicode code points, not UTF-16 code units.
+function generatedName(name: string, suffix = ""): string {
+	const base = name.trim() || "Face";
+	return [...base].slice(0, 50 - suffix.length).join("").trimEnd() + suffix;
+}
+
 // ---------------------------------------------------------------------------
 // 1. Color Utilities (HSL)
 // ---------------------------------------------------------------------------
@@ -856,6 +862,7 @@ export function generateFromArchetype(archetype: Archetype, variation: number = 
 	variation = clamp(variation, 0, 1);
 
 	const { personality, style } = archetype;
+	const name = generatedName(archetype.name);
 
 	// 1. Generate proportions
 	// When variation is exactly 0, use archetype values directly (no offsets)
@@ -940,10 +947,10 @@ export function generateFromArchetype(archetype: Archetype, variation: number = 
 		$type: "face",
 		$version: "1.0.0",
 		meta: {
-			name: archetype.name,
+			name,
 			author: "face-generator",
 			license: "MIT",
-			description: `Generated from ${archetype.name} archetype`,
+			description: `Generated from ${name} archetype`,
 		},
 		geometry: {
 			head: {
@@ -1168,7 +1175,6 @@ export function generateFromPersonality(
 		mti[1] = Math.max(mti[0] + 1, mti[1]);
 	}
 
-	face.meta.name = name;
 	face.meta.description = `Generated from personality traits (closest archetype: ${closest.name})`;
 	return face;
 }
@@ -1828,7 +1834,7 @@ function mutateFace(face: FaceDefinition, mutationRate: number = 0.1): FaceDefin
 	};
 
 	const child = interpolatePacks(face, generateFromPersonality(face.meta.name, mutated), mutationRate);
-	child.meta.name = `${face.meta.name} (mutant)`;
+	child.meta.name = generatedName(face.meta.name.replace(/ \(mutant\)$/, ""), " (mutant)");
 	child.meta.description = `Mutation of ${face.meta.name}`;
 	child.personality = mutated;
 	return child;
