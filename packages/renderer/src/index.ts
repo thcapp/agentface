@@ -464,7 +464,9 @@ export class FaceRenderer {
 
 	/** Update reduced-motion preference reactively. */
 	setReducedMotion(reduced: boolean): void {
+		if (this.interpCtx.reducedMotion === reduced) return;
 		this.interpCtx.reducedMotion = reduced;
+		this.pacer.invalidate();
 	}
 
 	setDebugOverlay(enabled: boolean): void {
@@ -513,8 +515,8 @@ export class FaceRenderer {
 		this.updateAccessoryPhysics(dt, rawDt);
 
 		const size = Math.max(this.width, this.height);
-		const { activeState, transitionElapsed } = this.interpCtx;
-		if (!this.pacer.shouldPaint(dt, size, activeState, transitionElapsed, this.current)) return;
+		const { activeState, transitionElapsed, reducedMotion } = this.interpCtx;
+		if (!this.pacer.shouldPaint(dt, size, activeState, transitionElapsed, this.current, reducedMotion)) return;
 
 		this.paint(this.pacer.elapsed);
 		this.pacer.painted();

@@ -37,6 +37,28 @@ describe("FramePacer", () => {
 		expect(paintedIn(new FramePacer(true), 800, "idle", (frame) => ({ lookX: frame / 60 }))).toBe(60);
 	});
 
+	test("only relaxes stationary reduced-motion cues after settling", () => {
+		for (const state of ["thinking", "working"] as const) {
+			const count = (save: boolean, reduced: boolean, elapsed = 2, change: (i: number) => Partial<typeof pose> = () => ({})) => {
+				const pacer = new FramePacer(save);
+				let paints = 0;
+				for (let i = 0; i < 120; i++) {
+					if (!pacer.shouldPaint(1 / 120, 480, state, elapsed, { ...pose, ...change(i) }, reduced)) continue;
+					paints++;
+					pacer.painted();
+				}
+				return paints;
+			};
+			expect(count(true, true)).toBe(30);
+			expect(count(true, false)).toBe(120);
+			expect(count(false, true)).toBe(120);
+			expect(count(true, true, 0.5)).toBe(120);
+			expect(count(true, true, 2, () => ({ amplitude: 0.3 }))).toBe(120);
+			expect(count(true, true, 2, i => ({ lidTop: 1 - (i % 8) / 8 }))).toBe(120);
+			expect(count(true, true, 2, i => ({ lookX: i / 60 - 1 }))).toBe(120);
+		}
+	});
+
 	test("keeps a large face smooth just after a state change", () => {
 		const pacer = new FramePacer(true);
 		for (let frame = 0; frame < 10; frame++) {
