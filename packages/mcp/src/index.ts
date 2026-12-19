@@ -11,6 +11,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { withEmotionDefaults } from "./emotion.js";
 
 const FACE_URL = process.env.FACE_URL || "http://127.0.0.1:9999";
 const FACE_API_KEY = process.env.FACE_API_KEY || "";
@@ -72,16 +73,8 @@ server.tool(
 		amplitude: z.number().min(0).max(1).optional().describe("Animation amplitude (0-1)"),
 		color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe("Face color as hex (#RRGGBB)"),
 	},
-	async ({ state, emotion, emotionSecondary, emotionBlend, intensity, amplitude, color }) => {
-		const body: Record<string, unknown> = { state };
-		if (emotion !== undefined) body.emotion = emotion;
-		if (emotionSecondary !== undefined) body.emotionSecondary = emotionSecondary;
-		if (emotionBlend !== undefined) body.emotionBlend = emotionBlend;
-		if (intensity !== undefined) body.intensity = intensity;
-		if (amplitude !== undefined) body.amplitude = amplitude;
-		if (color !== undefined) body.color = color;
-
-		const result = await facePost(body);
+	async (fields) => {
+		const result = await facePost(withEmotionDefaults(fields));
 		return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
 	},
 );
@@ -173,13 +166,8 @@ server.tool(
 		emotionSecondary: z.enum(EMOTIONS).optional().describe("Secondary emotion to blend"),
 		emotionBlend: z.number().min(0).max(1).optional().describe("Blend factor (0=primary, 1=secondary)"),
 	},
-	async ({ emotion, intensity, emotionSecondary, emotionBlend }) => {
-		const body: Record<string, unknown> = { emotion };
-		if (intensity !== undefined) body.intensity = intensity;
-		if (emotionSecondary !== undefined) body.emotionSecondary = emotionSecondary;
-		if (emotionBlend !== undefined) body.emotionBlend = emotionBlend;
-
-		const result = await facePost(body);
+	async (fields) => {
+		const result = await facePost(withEmotionDefaults(fields));
 		return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
 	},
 );

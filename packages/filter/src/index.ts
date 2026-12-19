@@ -113,14 +113,11 @@ export class FilterPipeline {
 		const stateUpdate: StateUpdate = {
 			state: faceState,
 			emotion: blended.emotion,
+			emotionSecondary: blended.emotionSecondary ?? "neutral",
+			emotionBlend: blended.emotionBlend ?? 0,
 			intensity: blended.intensity,
 			type: "state",
 		};
-
-		if (blended.emotionSecondary) {
-			stateUpdate.emotionSecondary = blended.emotionSecondary;
-			stateUpdate.emotionBlend = blended.emotionBlend;
-		}
 
 		if (displayText) {
 			stateUpdate.text = displayText;

@@ -863,6 +863,20 @@ describe("prepareForTTS", () => {
 // ─── Full Pipeline Tests ─────────────────────────────────────────────
 
 describe("FilterPipeline", () => {
+	test("fresh classifications replace the entire previous mood", () => {
+		const filter = createFilter();
+		const classify = (text: string) => filter.process({ content: [{ type: "text", text }] }).stateUpdate;
+		const mixed = classify("Error, but fixed.");
+		expect(mixed.emotionSecondary).toBe("happy");
+		expect(mixed.emotionBlend).toBeGreaterThan(0);
+		expect({ ...mixed, ...classify("Warning.") }).toMatchObject({
+			emotion: "concerned", emotionSecondary: "neutral", emotionBlend: 0,
+		});
+		expect({ ...mixed, ...classify("Here is the report.") }).toMatchObject({
+			emotion: "neutral", emotionSecondary: "neutral", emotionBlend: 0, intensity: 0,
+		});
+	});
+
 	test("processes Claude text response", () => {
 		const filter = createFilter({ provider: "claude" });
 		const result = filter.process({

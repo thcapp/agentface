@@ -34,6 +34,27 @@ test("gaze uses the protocol's direction: positive y looks down", async () => {
 	expect(calls[0]).toEqual({ path: "/api/state", body: { lookAt: { x: 0, y: 1 } } });
 });
 
+for (const name of ["face_emote", "set_face_state"]) {
+	test(`${name} replaces the entire previous mood when given a primary emotion`, async () => {
+		const base = name === "set_face_state" ? { state: "thinking" } : {};
+		const mixed = { ...base, emotion: "playful", emotionSecondary: "happy", emotionBlend: 1, intensity: 0 };
+		await call(name, mixed);
+		await call(name, { ...base, emotion: "concerned" });
+		expect(calls[0].body).toEqual(mixed);
+		expect(calls[1].body).toEqual({
+			...base, emotion: "concerned", emotionSecondary: "neutral", emotionBlend: 0, intensity: 1,
+		});
+	});
+}
+
+test("state changes without a new primary keep partial mood patches partial", async () => {
+	await call("set_face_state", { state: "thinking" });
+	await call("set_face_state", { state: "working", emotionBlend: 0.2, intensity: 0 });
+	expect(calls.map(c => c.body)).toEqual([
+		{ state: "thinking" }, { state: "working", emotionBlend: 0.2, intensity: 0 },
+	]);
+});
+
 test("face_speak starts a sequenced line and returns to idle afterwards", async () => {
 	await call("face_speak", { text: "Hello", duration: 500 });
 	expect(calls[0]).toEqual({ path: "/api/speak", body: { text: "Hello", textDuration: 500, expectAudio: false } });

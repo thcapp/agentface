@@ -254,7 +254,9 @@ const plugin = {
 		}
 
 		function pushState(state: string, data: Record<string, unknown> = {}, immediate = false) {
-			const payload = { state, ...data };
+			const payload = data.emotion
+				? { state, emotionSecondary: "neutral", emotionBlend: 0, intensity: 1, ...data }
+				: { state, ...data };
 			if (immediate) {
 				const pendingKey = pendingStatePayload ? JSON.stringify(pendingStatePayload) : "";
 				const nextKey = JSON.stringify(payload);
@@ -359,8 +361,9 @@ const plugin = {
 				...(shareCaptions && { text: content.replace(/```[\s\S]*?```/g, "[code]") }),
 				expectAudio,
 				emotion: blended.emotion,
+				emotionSecondary: blended.emotionSecondary ?? "neutral",
+				emotionBlend: blended.emotionBlend ?? 0,
 				intensity: blended.intensity,
-				...(blended.emotionSecondary && { emotionSecondary: blended.emotionSecondary, emotionBlend: blended.emotionBlend }),
 			}, current);
 
 			// A newer turn owns the face now.

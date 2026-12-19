@@ -224,6 +224,23 @@ test("a reply is not repeated when the server handled it but refused or answered
 	expect(states().at(-1)).toBe("idle");
 });
 
+test("fresh classifications replace the entire previous mood on the face", async () => {
+	const emit = start();
+	await emit("agent_end", reply("Error, but fixed."));
+	await emit("agent_end", reply("Warning."));
+	const [mixed, single] = calls.filter(c => c.path === "/api/speak").map(c => c.body);
+	expect(mixed.emotionSecondary).toBe("happy");
+	expect(mixed.emotionBlend).toBeGreaterThan(0);
+	expect({ ...mixed, ...single }).toMatchObject({
+		emotion: "concerned", emotionSecondary: "neutral", emotionBlend: 0,
+	});
+	await emit("session_end");
+	await Bun.sleep(15);
+	expect(calls.at(-1)?.body).toMatchObject({
+		state: "sleeping", emotion: "neutral", emotionSecondary: "neutral", emotionBlend: 0,
+	});
+});
+
 test("audio is promised only when there are words to say", async () => {
 	const emit = start({ tts_enabled: true });
 	await emit("agent_end", reply("👍"));

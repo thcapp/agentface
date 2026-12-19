@@ -1,4 +1,5 @@
 import { describe, test, expect } from "bun:test";
+import { withEmotionDefaults } from "../src/emotion.js";
 
 // The MCP server connects to stdio on import, so we test the
 // extractable logic: STATES, EMOTIONS constants, facePost/faceGet
@@ -54,32 +55,13 @@ describe("EMOTIONS constant", () => {
 // These mirror what the MCP tool handlers build before calling facePost
 
 describe("set_face_state body building", () => {
-	function buildSetStateBody(params: {
-		state: string;
-		emotion?: string;
-		emotionSecondary?: string;
-		emotionBlend?: number;
-		intensity?: number;
-		amplitude?: number;
-		color?: string;
-	}) {
-		const body: Record<string, unknown> = { state: params.state };
-		if (params.emotion !== undefined) body.emotion = params.emotion;
-		if (params.emotionSecondary !== undefined) body.emotionSecondary = params.emotionSecondary;
-		if (params.emotionBlend !== undefined) body.emotionBlend = params.emotionBlend;
-		if (params.intensity !== undefined) body.intensity = params.intensity;
-		if (params.amplitude !== undefined) body.amplitude = params.amplitude;
-		if (params.color !== undefined) body.color = params.color;
-		return body;
-	}
-
 	test("minimal: just state", () => {
-		const body = buildSetStateBody({ state: "thinking" });
+		const body = withEmotionDefaults({ state: "thinking" });
 		expect(body).toEqual({ state: "thinking" });
 	});
 
 	test("full parameters", () => {
-		const body = buildSetStateBody({
+		const body = withEmotionDefaults({
 			state: "speaking",
 			emotion: "happy",
 			emotionSecondary: "excited",
@@ -99,9 +81,9 @@ describe("set_face_state body building", () => {
 		});
 	});
 
-	test("omits undefined optional fields", () => {
-		const body = buildSetStateBody({ state: "idle", emotion: "neutral" });
-		expect(Object.keys(body)).toEqual(["state", "emotion"]);
+	test("selecting neutral clears a previous blend without setting unrelated fields", () => {
+		const body = withEmotionDefaults({ state: "idle", emotion: "neutral" });
+		expect(body).toEqual({ state: "idle", emotion: "neutral", intensity: 1, emotionSecondary: "neutral", emotionBlend: 0 });
 	});
 });
 
@@ -175,20 +157,13 @@ describe("set_face_progress body building", () => {
 });
 
 describe("face_emote body building", () => {
-	test("builds emotion-only body", () => {
-		const body: Record<string, unknown> = { emotion: "happy" };
-		expect(body).toEqual({ emotion: "happy" });
+	test("builds a single emotion at default intensity", () => {
+		const body = withEmotionDefaults({ emotion: "happy" });
+		expect(body).toEqual({ emotion: "happy", intensity: 1, emotionSecondary: "neutral", emotionBlend: 0 });
 	});
 
 	test("builds full emote body with blend", () => {
-		const emotion = "happy";
-		const intensity = 0.8;
-		const emotionSecondary = "excited";
-		const emotionBlend = 0.4;
-		const body: Record<string, unknown> = { emotion };
-		if (intensity !== undefined) body.intensity = intensity;
-		if (emotionSecondary !== undefined) body.emotionSecondary = emotionSecondary;
-		if (emotionBlend !== undefined) body.emotionBlend = emotionBlend;
+		const body = withEmotionDefaults({ emotion: "happy", intensity: 0.8, emotionSecondary: "excited", emotionBlend: 0.4 });
 		expect(body).toEqual({
 			emotion: "happy",
 			intensity: 0.8,
