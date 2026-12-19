@@ -16,7 +16,7 @@
  * recoverable; the wrong face presented as the right one is not.
  */
 
-import { compileArt } from "./character-art.js";
+import { prepareFaceParts } from "./face-loader.js";
 import { PUPIL_SHAPES } from "./options.js";
 import { specularSizeErrors } from "./specular-size.js";
 import { EMOTIONS, type FaceDefinition, STATES } from "./types.js";
@@ -64,6 +64,7 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 	if (!isRecord(palette)) errors.push("palette is required");
 	else {
 		if ("highlight" in palette) errors.push("palette.highlight has been removed; use palette.specular");
+		if (palette.emotions !== undefined && !isRecord(palette.emotions)) errors.push("palette.emotions must be an object");
 		if (!isRecord(palette.states)) errors.push("palette.states is required");
 		else for (const [state, color] of Object.entries(palette.states)) {
 			if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) errors.push(`palette.states.${state} must be a color like #4FC3F7`);
@@ -80,6 +81,8 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 		} else {
 			if (typeof eyes.style !== "string") errors.push("geometry.eyes.style must be a string");
 			errors.push(...specularSizeErrors(eyes));
+			if ("highlight" in eyes) errors.push("geometry.eyes.highlight has been removed; use geometry.eyes.specular");
+			if (eyes.stateScales !== undefined && !isRecord(eyes.stateScales)) errors.push("geometry.eyes.stateScales must be an object");
 			for (const k of ["baseWidth", "baseHeight", "spacing"]) {
 				const v = eyes[k];
 				if (typeof v !== "number" || !Number.isFinite(v)) {
@@ -100,17 +103,14 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 		if ("speakingFill" in mouth) errors.push("geometry.mouth.speakingFill has been removed; use geometry.mouth.rendererByState");
 	}
 
-	const head = isRecord(geometry) ? geometry.head : undefined;
-	if (isRecord(head) && head.artwork !== undefined && head.artwork !== "none") {
-		try {
-			compileArt(head.artwork);
-		} catch (err) {
-			errors.push((err as Error).message.replace("[openface] ", ""));
-		}
-	}
-
 	if (errors.length) return { ok: false, errors };
-	return { ok: true, pack: input as unknown as FaceDefinition };
+	const pack = input as unknown as FaceDefinition;
+	try {
+		prepareFaceParts(pack);
+	} catch (err) {
+		return { ok: false, errors: [(err as Error).message.replace("[openface] ", "")] };
+	}
+	return { ok: true, pack };
 }
 
 /** Checks geometry.eyes.pupil, naming each wrong field. */

@@ -158,6 +158,38 @@ describe("a valid face can be drawn", () => {
 		}
 		expect(() => load(validPack)).not.toThrow();
 	});
+
+	test("validation matches loader failures including normalized accessory limits", () => {
+		const antenna = {
+			id: "feelers", type: "antenna", anchor: { x: 0.1, y: 0 }, symmetry: "mirrorX",
+			segments: 8, segmentLength: 0.04, physics: { enabled: true },
+		};
+		const pairs = Array.from({ length: 4 }, (_, i) => ({ ...antenna, id: `pair-${i}` }));
+		const { geometry, palette } = validPack;
+		for (const patch of [
+			{ geometry: { ...geometry, shape: "unknown" } },
+			{ geometry: { ...geometry, head: { shape: "unknown" } } },
+			{ geometry: { ...geometry, eyes: { ...geometry.eyes, style: "unknown" } } },
+			{ geometry: { ...geometry, eyes: { ...geometry.eyes, highlight: {} } } },
+			{ geometry: { ...geometry, eyes: { ...geometry.eyes, stateScales: "invalid" } } },
+			{ palette: { ...palette, emotions: "invalid" } },
+			{ accessories: {} },
+			{ accessories: [{ ...antenna, type: "wearable", style: "crown", scale: 3 }] },
+			{ accessories: [antenna, { ...antenna, id: "feelers--mirror", symmetry: "none" }] },
+			{ accessories: [...pairs, antenna] },
+			{ accessories: pairs },
+		]) {
+			const pack = { ...validPack, ...patch };
+			expect(() => load(pack)).toThrow();
+			expect(validatePack(pack).ok).toBe(false);
+		}
+		// Four mirrored pairs of seven segments use exactly 8 slots and 64 points.
+		const pack = { ...validPack, accessories: pairs.map(pair => ({ ...pair, segments: 7 })) };
+		const before = structuredClone(pack);
+		expect(validatePack(pack)).toEqual({ ok: true, pack: before });
+		expect(pack).toEqual(before);
+		expect(() => load(pack)).not.toThrow();
+	});
 });
 
 test("state colors are required, as in the published schema", () => {

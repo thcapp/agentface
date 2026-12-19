@@ -196,7 +196,8 @@ function mirrorAccessoryX(accessory: AccessoryDefinition): AccessoryDefinition {
 }
 
 function normalizeAccessories(raw: unknown): AccessoryDefinition[] {
-	if (!Array.isArray(raw) || raw.length === 0) return [];
+	if (raw === undefined) return [];
+	if (!Array.isArray(raw)) throw new Error("[openface] accessories must be an array.");
 	const normalized: AccessoryDefinition[] = [];
 	const ids = new Set<string>();
 	let dynamicPoints = 0;
@@ -208,6 +209,9 @@ function normalizeAccessories(raw: unknown): AccessoryDefinition[] {
 			: [accessory];
 
 		for (const entry of toAdd) {
+			if (normalized.length >= MAX_ACCESSORIES) {
+				throw new Error(`[openface] accessories exceeds max count of ${MAX_ACCESSORIES}.`);
+			}
 			if (ids.has(entry.id)) {
 				throw new Error(`[openface] accessories has duplicate id "${entry.id}".`);
 			}
@@ -219,9 +223,6 @@ function normalizeAccessories(raw: unknown): AccessoryDefinition[] {
 		}
 	}
 
-	if (normalized.length > MAX_ACCESSORIES) {
-		throw new Error(`[openface] accessories exceeds max count of ${MAX_ACCESSORIES}.`);
-	}
 	if (dynamicPoints > MAX_DYNAMIC_ACCESSORY_POINTS) {
 		throw new Error(`[openface] accessories dynamic point budget exceeded (${dynamicPoints} > ${MAX_DYNAMIC_ACCESSORY_POINTS}).`);
 	}
@@ -257,6 +258,21 @@ function normalizeEyeStyle(style: string): FaceGeometry["eyeStyle"] {
 function normalizeHeadShape(shape: string): FaceGeometry["headShape"] {
 	if (isOption(HEAD_SHAPES, shape)) return shape;
 	throw new Error(`[openface] Unsupported geometry.head.shape "${shape}". Supported values: ${HEAD_SHAPES.join(", ")}.`);
+}
+
+// Share the fallible parts of loading with publication checks, without pulling
+// the rest of the renderer into the worker or writing defaults into the pack.
+export function prepareFaceParts(def: FaceDefinition) {
+	const { shape, head, eyes } = def.geometry;
+	const legacyShape = shape === undefined ? undefined : normalizeHeadShape(shape);
+	const headShape = head?.shape === undefined ? legacyShape : normalizeHeadShape(head.shape);
+	const art = head?.artwork;
+	return {
+		headShape,
+		headArt: art === undefined || art === "none" ? null : compileArt(art),
+		eyeStyle: normalizeEyeStyle(eyes.style),
+		accessories: normalizeAccessories(def.accessories),
+	};
 }
 
 function normalizeMouthStyle(style: string): FaceGeometry["mouthStyle"] {
@@ -488,11 +504,13 @@ export function applyFaceDefinition(
 	if (p.emotions) Object.assign(emotionColors, p.emotions);
 
 	// Head geometry (legacy geometry.shape + new geometry.head.*)
-	if (g.shape !== undefined) geom.headShape = normalizeHeadShape(String(g.shape));
+	const parts = prepareFaceParts(def);
+	if (parts.headShape !== undefined) geom.headShape = parts.headShape;
+	geom.headArt = parts.headArt;
+	geom.eyeStyle = parts.eyeStyle;
+	geom.accessories = parts.accessories;
 	if (headRecord && typeof headRecord === "object") {
 		const head = headRecord as Record<string, unknown>;
-		if (head.artwork && head.artwork !== "none") geom.headArt = compileArt(head.artwork);
-		if (head.shape !== undefined) geom.headShape = normalizeHeadShape(String(head.shape));
 		if (typeof head.width === "number") geom.headW = head.width;
 		if (typeof head.height === "number") geom.headH = head.height;
 		if (typeof head.verticalPosition === "number") geom.headY = head.verticalPosition;
@@ -501,7 +519,6 @@ export function applyFaceDefinition(
 	}
 
 	// Eye geometry
-	geom.eyeStyle = normalizeEyeStyle(String(e.style));
 	if (e.baseWidth) geom.eyeW = e.baseWidth;
 	if (e.baseHeight) geom.eyeH = e.baseHeight;
 	if (e.spacing) geom.eyeSpacing = e.spacing;
@@ -814,7 +831,6 @@ export function applyFaceDefinition(
 
 	geom.stateOverrides = def.states ? { ...def.states } : {};
 	geom.emotionOverrides = def.emotionDeltas ? { ...(def.emotionDeltas as Record<string, Record<string, unknown>>) } : {};
-	geom.accessories = normalizeAccessories(def.accessories);
 	geom.decorations = normalizeDecorations(def.decorations);
 }
 
