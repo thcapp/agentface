@@ -396,7 +396,12 @@ export class FaceRoom implements DurableObject {
 	}
 
 	async viewerAppearance() {
-		return remaining(this.live.hold) ?? savedAppearance(await loadRecord(this.ctx), this.env.FACE_REGISTRY);
+		const active = remaining(this.live.hold);
+		if (active) return active;
+		// A reconnect may have missed the return alarm. Never leave that screen
+		// wearing an expired hold just because the saved Gallery pack is gone.
+		const saved = await savedAppearance(await loadRecord(this.ctx), this.env.FACE_REGISTRY);
+		return saved ?? { type: "appearance" as const, pack: "default" };
 	}
 
 	private async hold(data: Record<string, unknown>) {
@@ -418,7 +423,7 @@ export class FaceRoom implements DurableObject {
 				const saved = await this.viewerAppearance();
 				if (this.live.hold !== hold) return;
 				this.live.hold = null;
-				this.broadcastToViewers(JSON.stringify(saved ?? { type: "appearance", pack: "default" }));
+				this.broadcastToViewers(JSON.stringify(saved));
 			});
 		}
 		if (this.live.sleepAt !== null && this.live.sleepAt <= now) {
