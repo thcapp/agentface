@@ -25,8 +25,9 @@ test("explicit archetype styles survive JSON, validation, loading and mixing", (
 		expect(face.geometry.eyes.specular?.enabled).toBe(style === "pill");
 		face.geometry.eyes.leftOverride = { style: "happy", specularShape: "star" };
 		face.geometry.eyes.rightOverride = { style: "squeeze", pupilShape: "star" };
-		face.geometry.brows!.rendererByState = { alert: "tapered" };
-		face.geometry.brows!.rendererByEmotion = { happy: "tapered" };
+		if (!face.geometry.brows) throw new Error("Generator omitted the requested brows");
+		face.geometry.brows.rendererByState = { alert: "tapered" };
+		face.geometry.brows.rendererByEmotion = { happy: "tapered" };
 		const result = validatePack(JSON.parse(JSON.stringify(face)));
 		if (!result.ok) throw Error(result.errors.join(", "));
 		const g = createDefaultGeometry();
@@ -46,8 +47,8 @@ test("explicit archetype styles survive JSON, validation, loading and mixing", (
 function recorder() {
 	const ops: string[] = [];
 	const ctx = new Proxy({} as CanvasRenderingContext2D, {
-		get: (_, key) => (...args: number[]) => ops.push(String(key) + ":" + args.join()),
-		set: (_, key, value) => { ops.push(String(key) + "=" + value); return true; },
+		get: (_, key) => (...args: number[]) => ops.push(`${String(key)}:${args.join()}`),
+		set: (_, key, value) => { ops.push(`${String(key)}=${value}`); return true; },
 	});
 	return { ctx, ops };
 }
@@ -96,7 +97,8 @@ test("lowered tapered brows leave room above pill and squeeze eyes", () => {
 	for (const [style, w, h] of [["pill", 4, 7.6], ["squeeze", 7.1, 7.2]] as const) {
 		g.eyeStyle = style;
 		const eye = computeEyeFrame(-1, c, 100, 0, 0, 16, w, h, g);
-		const y = drawBrow(recorder().ctx, eye, c, g, createTargetState(), "idle")!;
+		const y = drawBrow(recorder().ctx, eye, c, g, createTargetState(), "idle");
+		if (y === null) throw new Error(`Missing tapered brow above ${style}`);
 		const top = style === "pill" ? -eye.openH : -eye.openH * 0.77 - w * 0.19;
 		expect(y + w * 0.21).toBeLessThan(top - 0.5);
 	}
