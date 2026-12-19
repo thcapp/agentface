@@ -31,7 +31,9 @@ function mockFetch() {
 	return fn;
 }
 
-function createMockApi(config: Record<string, unknown> = {}) {
+// These tests cover what is sent once the owner shares captions and activity; privacy.test.ts covers the default.
+function createMockApi(overrides: Record<string, unknown> = {}) {
+	const config = { share_captions: true, share_activity: true, ...overrides };
 	const handlers: Record<string, Function[]> = {};
 	return {
 		config: { plugins: { entries: { openface: { config } } } },

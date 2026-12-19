@@ -13,6 +13,8 @@
       "face_url": { "type": "string", "default": "http://127.0.0.1:9999", "description": "Face base URL, without /api" },
       "face_api_key": { "type": "string", "default": "", "description": "API key for authenticated pushes" },
       "tts_enabled": { "type": "boolean", "default": false, "description": "Send spoken replies to an external TTS server" },
+      "share_captions": { "type": "boolean", "default": false, "description": "Show the agent's replies as text on the face. Anyone who can open the face can read them" },
+      "share_activity": { "type": "boolean", "default": false, "description": "Show the start of each incoming message and which tools are running. Anyone who can open the face can read them" },
       "tts_url": { "type": "string", "default": "http://127.0.0.1:9200", "description": "TTS server base URL, without /tts/speak" }
     }
   },

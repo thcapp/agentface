@@ -26,7 +26,8 @@ beforeEach(() => {
 afterEach(() => { globalThis.fetch = realFetch; });
 
 function start(config: Record<string, unknown> = {}, target = plugin) {
-	config = { face_url: `http://${++host}.face`, ...config };
+	// Turn logic is easiest to read from the captions; privacy.test.ts covers the default.
+	config = { face_url: `http://${++host}.face`, share_captions: true, ...config };
 	const handlers: Record<string, (event: unknown, ctx?: unknown) => Promise<void>> = {};
 	target.register({ pluginConfig: config, on: (name: string, fn: never) => { handlers[name] = fn; } });
 	return (name: string, event: unknown = {}, ctx?: unknown) => handlers[name](event, ctx);

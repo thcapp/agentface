@@ -140,6 +140,9 @@ const plugin = {
 		const apiKey = cfg.face_api_key || "";
 		const ttsUrl = (cfg.tts_url || DEFAULT_TTS_URL).replace(/\/+$/, "");
 		const ttsEnabled = cfg.tts_enabled === true;
+		// Faces are often public (OBS, hosted addresses): send the pose unless the owner opts in.
+		const shareCaptions = cfg.share_captions === true;
+		const shareActivity = cfg.share_activity === true;
 
 		const push = createPusher(faceUrl, apiKey);
 		let suppressedToolActive = false;
@@ -227,7 +230,7 @@ const plugin = {
 						: "";
 				userText = cleanForDisplay(userText);
 			} catch {}
-			pushState("listening", { detail: userText ? `User: ${userText.slice(0, 200)}` : "Listening..." });
+			pushState("listening", shareActivity && userText ? { detail: `User: ${userText.slice(0, 200)}` } : {});
 		});
 
 		// ── Agent starts processing → thinking ──
@@ -236,7 +239,7 @@ const plugin = {
 			if (BACKGROUND_TRIGGERS.has(ctx?.trigger)) userIsWaiting = false;
 			else if (ctx?.trigger === "user") userIsWaiting = true;
 			keepWorking();
-			pushState("thinking", { detail: "Processing request..." });
+			pushState("thinking");
 		});
 
 		// ── Tool execution → working (skip internal tools) ──
@@ -249,7 +252,7 @@ const plugin = {
 			}
 			suppressedToolActive = false;
 			const toolInput = typeof input === "object" && input ? input as Record<string, unknown> : {};
-			pushState("working", { detail: summarizeToolCall({ name, input: toolInput }) });
+			pushState("working", shareActivity ? { detail: summarizeToolCall({ name, input: toolInput }) } : {});
 			return { block: false };
 		});
 
@@ -309,7 +312,7 @@ const plugin = {
 			pendingStatePayload = null;
 			lastPushKey = "";
 			const speakRes = await push.speak({
-				text: content.replace(/```[\s\S]*?```/g, "[code]"),
+				...(shareCaptions && { text: content.replace(/```[\s\S]*?```/g, "[code]") }),
 				expectAudio,
 				emotion: blended.emotion,
 				intensity: blended.intensity,

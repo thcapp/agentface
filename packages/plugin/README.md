@@ -32,7 +32,9 @@ Merge these defaults into `~/.openclaw/openclaw.json`. Keep the installer's exis
           "face_url": "http://127.0.0.1:9999",
           "face_api_key": "",
           "tts_enabled": false,
-          "tts_url": "http://127.0.0.1:9200"
+          "tts_url": "http://127.0.0.1:9200",
+          "share_captions": false,
+          "share_activity": false
         }
       }
     }
@@ -42,7 +44,12 @@ Merge these defaults into `~/.openclaw/openclaw.json`. Keep the installer's exis
 
 For a hosted face set `face_url` to `https://live.agentface.app/<name>` and provide `face_api_key` privately. Use the base URL, not a dashboard link, query string or `/api` route. Never put the key in a viewer link.
 
-**Choose a trusted destination.** A face can receive up to 200 characters of an incoming message in `detail`, tool summaries and cleaned assistant replies. Hosted face state and audio are public even if captions or sound are off. Use a private server for private conversations. Only enable TTS for a service you trust with reply text and the face key.
+**By default the face gets the pose only**: listening, thinking, working, speaking and the mood of the reply. What the person typed, which tools ran and what the agent said stay off the face, so a public OBS link or hosted address shows nothing private.
+
+- `share_captions: true` sends the cleaned reply text, so the face can show captions or read it aloud with the browser's voice.
+- `share_activity: true` sends the first 200 characters of each incoming message and a summary of each tool call.
+
+Anyone who can open the face can read whatever you share. With `tts_enabled`, the reply text goes straight to your TTS server, not through the face, and the audio it produces is sent to every viewer. Only enable TTS for a service you trust with reply text and the face key.
 
 ## How It Works
 
