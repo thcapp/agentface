@@ -12,12 +12,12 @@ import { handleAuthCallback, handleAuthLogin, handleAuthLogout, handleAuthMe } f
 import { handleGalleryGet, handleGalleryList, handleGallerySubmit } from "./gallery-routes.js";
 import { callGallery } from "./rooms.js";
 import {
-	handleAccountClaimDelete,
+	releaseClaim,
+	revealClaimKey,
 	handleAccountClaims,
 	handleAccountGallery,
 	handleAccountGalleryDelete,
 	handleAccountRegenerateKey,
-	handleAdminClaimDelete,
 	handleAdminClaimsList,
 	handleAdminBan,
 	handleAdminBansList,
@@ -94,6 +94,7 @@ function isPrivate(pathname: string): boolean {
 const ADMIN_BAN = /^\/api\/admin\/bans\/([^/]+)$/;
 const ACCOUNT_CLAIM = /^\/api\/account\/claims\/([^/]+)$/;
 const ACCOUNT_KEY = /^\/api\/account\/claims\/([^/]+)\/regenerate-key$/;
+const ACCOUNT_REVEAL = /^\/api\/account\/claims\/([^/]+)\/reveal-key$/;
 const ACCOUNT_GALLERY = /^\/api\/account\/gallery\/([^/]+)$/;
 const GALLERY_DOWNLOAD = /^\/api\/gallery\/([^/]+)\/download$/;
 
@@ -104,7 +105,7 @@ function corsHeaders(request: Request, addresses: Addresses): Record<string, str
 	return {
 		"Access-Control-Allow-Origin": allowed ? origin : "*",
 		"Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-		"Access-Control-Allow-Headers": "Content-Type, Authorization",
+		"Access-Control-Allow-Headers": "Content-Type, Authorization, X-Claim-ID, Prefer",
 		...(allowed ? { "Access-Control-Allow-Credentials": "true" } : {}),
 	};
 }
@@ -123,6 +124,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 	const url = new URL(request.url);
 	const addresses = addressesFor(url);
 	const cors = corsHeaders(request, addresses);
+	const claimId = request.headers.get("X-Claim-ID") || undefined;
 
 	if (request.method === "OPTIONS") {
 		return new Response(null, { status: 204, headers: cors });
@@ -223,11 +225,11 @@ async function route(request: Request, env: Env): Promise<Response> {
 			return handleAdminGalleryUpdate(request, id, env, cors);
 		}
 		if (url.pathname === "/api/admin/claims" && request.method === "GET") {
-			return handleAdminClaimsList(env, cors);
+			return handleAdminClaimsList(env, cors, url.searchParams.get("cursor") || undefined);
 		}
 		if (url.pathname.startsWith("/api/admin/claims/") && request.method === "DELETE") {
 			const username = url.pathname.slice("/api/admin/claims/".length);
-			return handleAdminClaimDelete(username, env, cors);
+			return releaseClaim({ kind: "admin" }, username, env, cors, claimId);
 		}
 		if (url.pathname === "/api/admin/bans" && request.method === "GET") {
 			return handleAdminBansList(env, cors);
@@ -247,22 +249,26 @@ async function route(request: Request, env: Env): Promise<Response> {
 		}
 		const owner: Owner = { githubUser: session.githubUser, githubId: session.githubId };
 		if (url.pathname === "/api/account/claims" && request.method === "GET") {
-			return handleAccountClaims(owner, env, cors);
+			return handleAccountClaims(owner, env, cors, url.searchParams.get("cursor") || undefined);
 		}
 		if (url.pathname === "/api/account/gallery" && request.method === "GET") {
 			return handleAccountGallery(owner, env, cors);
 		}
 		const claim = url.pathname.match(ACCOUNT_CLAIM);
 		if (claim && request.method === "DELETE") {
-			return handleAccountClaimDelete(owner, claim[1], env, cors);
+			return releaseClaim({ kind: "owner", owner }, claim[1], env, cors, claimId);
 		}
 		const gallery = url.pathname.match(ACCOUNT_GALLERY);
 		if (gallery && request.method === "DELETE") {
 			return handleAccountGalleryDelete(owner, gallery[1], env, cors);
 		}
+		const reveal = url.pathname.match(ACCOUNT_REVEAL);
+		if (reveal && request.method === "POST") {
+			return revealClaimKey(owner, reveal[1], env, cors, claimId);
+		}
 		const rotate = url.pathname.match(ACCOUNT_KEY);
 		if (rotate && request.method === "POST") {
-			return handleAccountRegenerateKey(owner, rotate[1], env, cors);
+			return handleAccountRegenerateKey(owner, rotate[1], env, cors, claimId, request.headers.get("Prefer") === "return=minimal");
 		}
 		return Response.json({ error: "Not found" }, { status: 404, headers: cors });
 	}

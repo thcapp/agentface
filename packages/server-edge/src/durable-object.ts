@@ -12,7 +12,7 @@ import { relayChat } from "@agentface/server/gateway";
 import { clearEphemeral, holdsWithoutTimeout, mergeState, publicState } from "@agentface/server/state";
 import { parseHold, remaining } from "@agentface/server/appearance";
 import { characters, savedAppearance } from "./appearance.js";
-import { loadRecord, changeRecord, checkKey, claimHandler, needsKey, providedKey, type RecordChange } from "./face-record.js";
+import { loadRecord, changeRecord, checkKey, claimHandler, needsKey, providedKey, readClaim, type ClaimRead, type RecordChange } from "./face-record.js";
 import { RateLimiter } from "@agentface/server/rate-limit";
 import { type Sharing, decodeBase64, readSharing, viewerAudio, viewerState } from "@agentface/server/sharing";
 import { type AccountRequest, accountHandler } from "./account-limits.js";
@@ -20,6 +20,7 @@ import { galleryHandler, type GalleryRequest } from "./gallery-index.js";
 import { LiveState } from "./live-state.js";
 
 export interface FaceRoomEnv {
+	FACE_ROOM?: DurableObjectNamespace;
 	OPENCLAW_GATEWAY_URL?: string;
 	OPENCLAW_GATEWAY_TOKEN?: string;
 	OPENCLAW_SESSION_KEY?: string;
@@ -71,16 +72,15 @@ export class FaceRoom implements DurableObject {
 			return new Response(null, { status: 204, headers: corsHeaders() });
 		}
 
-		// The key is checked here, against this room's own record. KV's copy can be a
-		// minute behind, which would let a replaced or released key keep working.
+		// Only the room has the current key.
 		const username = request.headers.get("X-Face-Username");
 		if (needsKey(url.pathname, request.method)) {
-			if (!username || !(await checkKey(this.ctx, this.env, username, providedKey(request)))) {
+			if (!username || !(await checkKey(this.ctx, this.env, providedKey(request)))) {
 				return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders() });
 			}
 		}
 
-		if (username && !url.pathname.startsWith("/internal/")) await this.learnSharing(username);
+		if (username && !url.pathname.startsWith("/internal/")) await this.learnSharing();
 
 		if (request.method === "POST" && AGENT_UPDATES.has(url.pathname) && !this.updates.checkIp("room")) {
 			return Response.json({ error: `Too many updates. A face accepts ${UPDATES_PER_SECOND} a second.` }, { status: 429, headers: corsHeaders() });
@@ -108,7 +108,7 @@ export class FaceRoom implements DurableObject {
 			if (role === "viewer") {
 				server.send(JSON.stringify(viewerState(this.live.current, this.shared)));
 				await this.ctx.blockConcurrencyWhile(async () => {
-					const appearance = await this.viewerAppearance(username ?? "").catch(() => null);
+					const appearance = await this.viewerAppearance().catch(() => null);
 					if (appearance) server.send(JSON.stringify(appearance));
 				});
 			} else {
@@ -272,6 +272,7 @@ export class FaceRoom implements DurableObject {
 
 	private async internal(path: string, request: Request): Promise<Response> {
 		if (path === "/internal/claim") return claimHandler(this.ctx, this.env, request);
+		if (path === "/internal/read-claim") return readClaim(this.ctx, await request.json() as ClaimRead);
 		if (path === "/internal/account") return accountHandler(this.ctx, this.env, await request.json() as AccountRequest);
 		if (path === "/internal/gallery") return galleryHandler(this.ctx, this.env, await request.json() as GalleryRequest);
 		if (path !== "/internal/record") return new Response("Not found", { status: 404 });
@@ -283,7 +284,7 @@ export class FaceRoom implements DurableObject {
 		// Viewers that are already watching follow a new choice at once.
 		this.sharing = null;
 		this.sharingVersion++;
-		if (result.ok && change.action !== "release") await this.learnSharing(change.username);
+		if (result.ok && change.action !== "release") await this.learnSharing();
 		if (result.ok && change.action !== "configure") {
 			// The old key stops working now, including for agents that are already connected.
 			for (const agent of this.getAgents()) agent.close(4001, "Access key changed");
@@ -313,7 +314,7 @@ export class FaceRoom implements DurableObject {
 			if (role === "viewer") return; // viewers can only ping
 			if (!this.updates.checkIp("room")) return;
 			const username = ws.deserializeAttachment?.();
-			if (typeof username === "string") await this.learnSharing(username);
+			if (typeof username === "string") await this.learnSharing();
 
 			if (data.type === "appearance") {
 				if (!await this.hold(data, ws.deserializeAttachment?.() ?? "")) {
@@ -341,8 +342,8 @@ export class FaceRoom implements DurableObject {
 		await this.agentLeft(ws);
 	}
 
-	async viewerAppearance(username: string) {
-		return remaining(this.live.hold) ?? savedAppearance(await loadRecord(this.ctx, this.env, username), this.env.FACE_REGISTRY);
+	async viewerAppearance() {
+		return remaining(this.live.hold) ?? savedAppearance(await loadRecord(this.ctx), this.env.FACE_REGISTRY);
 	}
 
 	private async hold(data: Record<string, unknown>, username: string) {
@@ -361,7 +362,7 @@ export class FaceRoom implements DurableObject {
 		const hold = this.live.hold;
 		if (hold && hold.until <= now) {
 			await this.ctx.blockConcurrencyWhile(async () => {
-				const saved = await this.viewerAppearance(hold.username);
+				const saved = await this.viewerAppearance();
 				if (this.live.hold !== hold) return;
 				this.live.hold = null;
 				this.broadcastToViewers(JSON.stringify(saved ?? { type: "appearance", pack: "default" }));
@@ -387,11 +388,11 @@ export class FaceRoom implements DurableObject {
 		return this.sharing ?? { captions: false, voice: false };
 	}
 
-	private async learnSharing(username: string): Promise<void> {
+	private async learnSharing(): Promise<void> {
 		if (this.sharing) return;
 		const version = this.sharingVersion;
 		try {
-			const sharing = readSharing((await loadRecord(this.ctx, this.env, username))?.config);
+			const sharing = readSharing((await loadRecord(this.ctx))?.config);
 			if (version === this.sharingVersion) this.sharing = sharing;
 		} catch { /* Unreadable for now: share nothing and ask again next time. */ }
 	}

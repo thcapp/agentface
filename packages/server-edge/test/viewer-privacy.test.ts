@@ -4,7 +4,12 @@ import worker from "../src/worker.js";
 import { fakeCloudflare, PACK } from "./fake-cloudflare.js";
 
 const OWNER = "alice-gh";
-const claimed = () => fakeCloudflare({ "face:alice": { username: "alice", apiKey: "k", face: "default", config: {}, githubUser: OWNER } });
+async function claimed() {
+	const cloud = fakeCloudflare();
+	const result = await cloud.call("POST", "/api/claim", { cookie: cloud.signIn(OWNER), body: { username: "alice" } });
+	expect(result.status).toBe(200);
+	return { ...cloud, key: result.body.apiKey as string };
+}
 
 /** A tenth of a second of 16-bit tone. */
 function clip(): Uint8Array {
@@ -22,13 +27,14 @@ function clip(): Uint8Array {
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
 /** A tool call, a spoken line and its audio, both as a WAV file and as JSON. */
-async function speakSecret(cloud: ReturnType<typeof fakeCloudflare>) {
-	await cloud.call("POST", "/alice/api/state", { key: "k", body: { state: "working", detail: "Calling: read_file ~/diary.txt" } });
-	await cloud.call("POST", "/alice/api/speak", { key: "k", body: { text: "Your PIN is 4321", emotion: "happy" } });
+async function speakSecret(cloud: Awaited<ReturnType<typeof claimed>>) {
+	const { key } = cloud;
+	await cloud.call("POST", "/alice/api/state", { key, body: { state: "working", detail: "Calling: read_file ~/diary.txt" } });
+	await cloud.call("POST", "/alice/api/speak", { key, body: { text: "Your PIN is 4321", emotion: "happy" } });
 	await worker.fetch(new Request("https://oface.io/alice/api/audio", {
-		method: "POST", headers: { "Content-Type": "audio/wav", Authorization: "Bearer k" }, body: clip(),
+		method: "POST", headers: { "Content-Type": "audio/wav", Authorization: "Bearer " + key }, body: clip(),
 	}), cloud.env as never);
-	await cloud.call("POST", "/alice/api/audio", { key: "k", body: { data: base64(clip()) } });
+	await cloud.call("POST", "/alice/api/audio", { key, body: { data: base64(clip()) } });
 }
 
 function share(cloud: ReturnType<typeof fakeCloudflare>, config: Record<string, unknown>) {
@@ -36,7 +42,7 @@ function share(cloud: ReturnType<typeof fakeCloudflare>, config: Record<string, 
 }
 
 test("viewers of a new face see the pose and a moving mouth, but no words and no voice", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	const seen = cloud.watch("alice");
 	await speakSecret(cloud);
 
@@ -57,7 +63,7 @@ test("viewers of a new face see the pose and a moving mouth, but no words and no
 });
 
 test("the owner can share captions and voice, and take them back at once", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	const seen = cloud.watch("alice");
 	expect((await share(cloud, { captions: true, voice: true })).status).toBe(200);
 	expect(seen).toEqual([]);
@@ -100,7 +106,7 @@ test("a removed Gallery pack cannot block revocation or turn a sharing edit into
 });
 
 test("the choice survives the room sleeping", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	await share(cloud, { captions: true });
 	await cloud.sleep("alice");
 	const seen = cloud.watch("alice");
@@ -129,7 +135,7 @@ test("a late private recording cannot animate the next line after a room sleep",
 });
 
 test("only true or false are accepted", async () => {
-	const cloud = claimed();
+	const cloud = await claimed();
 	expect((await share(cloud, { captions: "yes" })).status).toBe(400);
 	expect((await share(cloud, { voice: 1 })).status).toBe(400);
 	expect((await cloud.call("GET", "/alice/api/config")).body.config.captions).toBeUndefined();

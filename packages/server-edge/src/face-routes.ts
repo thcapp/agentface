@@ -2,7 +2,7 @@ import { parsePackRef, resolvePack } from "@agentface/renderer/pack-resolver";
 import { type Addresses, viewerSocket } from "./addresses.js";
 import { getSession, getSessionToken, isAdmin, oauthEnabled, type Owner } from "./auth-session.js";
 import type { Actor } from "./face-record.js";
-import { callAccount, callFaceRecord } from "./rooms.js";
+import { callAccount, callFaceRecord, callRoom } from "./rooms.js";
 import { validateClaimUsername } from "./username-policy.js";
 import { renderUnclaimedHtml, renderViewerHtml } from "./viewer-pages.js";
 
@@ -147,31 +147,23 @@ export async function handleClaim(request: Request, env: FaceRoutesEnv, cors: Re
 		return Response.json({ error: "Registry not configured" }, { status: 503, headers: cors });
 	}
 
-	// The account's place is held first, so claims made together cannot pass the limit.
-	const accountId = limited ? owner?.githubId : undefined;
-	if (accountId !== undefined && owner) {
-		const place = await callAccount(env, accountId, { action: "reserve", owner, username }, cors);
-		if (!place.ok) return place;
-	}
-
-	const stub = env.FACE_ROOM.get(env.FACE_ROOM.idFromName(username));
-	const claimRes = await stub.fetch("https://face.internal/internal/claim", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ username, face: body.face, owner }),
-	});
+	// A private claim without an account cannot reveal its key later.
+	const omitKey = request.headers.get("Prefer") === "return=minimal";
+	const claimRes = owner?.githubId !== undefined
+		? await callAccount(env, owner.githubId, { action: "claim", owner, username, face: body.face, limited, omitKey }, cors)
+		: await callRoom(env, username, "/internal/claim", { username, face: body.face }, cors);
 
 	if (!claimRes.ok) {
-		if (accountId !== undefined) await callAccount(env, accountId, { action: "release", username });
 		const err = await claimRes.json().catch(() => ({ error: "Claim failed" })) as { error?: string };
 		return Response.json({ error: err.error || "Claim failed" }, { status: claimRes.status, headers: cors });
 	}
 
-	const { record } = await claimRes.json() as { record: { apiKey: string } };
+	const { record } = await claimRes.json() as { record: { apiKey?: string; claimId: string } };
 
 	return Response.json({
 		ok: true,
 		username,
+		claimId: record.claimId,
 		apiKey: record.apiKey,
 		url: `${addresses.live}/${username}`,
 		wsUrl: viewerSocket(addresses.live, username),
@@ -230,6 +222,7 @@ export async function handleUpdateConfig(
 	if (!updates || typeof updates !== "object") {
 		return Response.json({ error: "Invalid request" }, { status: 400, headers: cors });
 	}
-	return callFaceRecord(env, { action: "configure", username, actor, updates }, cors);
+	const claimId = request.headers.get("X-Claim-ID") || undefined;
+	return callFaceRecord(env, { action: "configure", username, actor, updates, claimId }, cors);
 }
 

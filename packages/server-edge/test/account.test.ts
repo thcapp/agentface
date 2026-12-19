@@ -51,7 +51,9 @@ test("a new key replaces the old one and survives later settings changes", async
 	expect(agent.closed).toBe(4001);
 	expect((await cloud.call("PUT", "/alice/api/config", { key, body: {} })).status).toBe(401);
 	expect((await cloud.call("PUT", "/alice/api/config", { key: rotated.body.apiKey, body: { face: "kawaii" } })).status).toBe(200);
-	expect(cloud.json("face:alice")).toMatchObject({ face: "kawaii", apiKey: rotated.body.apiKey, githubUser: "alice-gh" });
+	expect(cloud.json("face:alice").face).toBe("kawaii");
+	expect("apiKey" in cloud.json("face:alice")).toBe(false);
+	expect("githubUser" in cloud.json("face:alice")).toBe(false);
 });
 
 test("settings saved at the same time are all kept", async () => {
@@ -60,10 +62,11 @@ test("settings saved at the same time are all kept", async () => {
 	expect(cloud.json("face:alice").config).toEqual({ a: 1, b: 1, c: 1 });
 });
 
-test("records written before rooms owned them keep their newer key and settings", async () => {
+test("a stale KV record cannot grant access or block a fresh claim", async () => {
 	const cloud = fakeCloudflare({ "face:alice": { username: "alice", apiKey: "k", face: "zen", config: { outfit: "snow" }, githubUser: "alice-gh" } });
-	expect((await cloud.call("POST", "/api/claim", { cookie: cloud.signIn("b"), body: { username: "alice" } })).status).toBe(409);
-	expect((await cloud.call("PUT", "/alice/api/config", { key: "k", body: { config: { head: "on" } } })).body).toMatchObject({ face: "zen", config: { outfit: "snow", head: "on" } });
+	expect((await cloud.call("PUT", "/alice/api/config", { key: "k", body: { config: { head: "on" } } })).status).toBe(401);
+	expect((await cloud.call("POST", "/api/claim", { cookie: cloud.signIn("b"), body: { username: "alice" } })).status).toBe(200);
+	expect(cloud.json("face:alice").config).toEqual({});
 });
 
 test("the newest appearance choice is the one shown", async () => {
@@ -140,7 +143,16 @@ test("account lists cover every page", async () => {
 	const { cloud, owner } = await claimed("face-0");
 	for (let i = 1; i < 5; i++) await cloud.call("POST", "/api/claim", { cookie: owner, body: { username: `face-${i}` } });
 	expect((await cloud.call("GET", "/api/account/claims", { cookie: owner })).body).toHaveLength(5);
-	expect((await cloud.call("GET", "/api/admin/claims", { cookie: signInAdmin(cloud) })).body).toHaveLength(5);
+	const seen = [];
+	const cookie = signInAdmin(cloud);
+	let cursor: string | null = null;
+	do {
+		const page = await cloud.call("GET", "/api/admin/claims" + (cursor ? "?cursor=" + cursor : ""), { cookie });
+		expect(page.body.length).toBeLessThanOrEqual(2);
+		seen.push(...page.body.map((r: { username: string }) => r.username));
+		cursor = page.headers.get("X-Next-Cursor");
+	} while (cursor && seen.length < 5);
+	expect(seen).toEqual(["face-0", "face-1", "face-2", "face-3", "face-4"]);
 });
 
 test("a storage failure is reported and leaves the claim as it was", async () => {

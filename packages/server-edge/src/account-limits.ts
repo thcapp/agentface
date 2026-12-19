@@ -7,55 +7,36 @@
  * not do that: its reads can be a minute behind its writes.
  */
 
-import { type Owner, ownsRecord } from "./auth-session.js";
-import type { ClaimRecord } from "./face-record.js";
-import { listKeys } from "./gallery-index.js";
+import type { Owner } from "./auth-session.js";
+import { callRoom, type RoomsEnv } from "./rooms.js";
 
 export const NAMES_PER_ACCOUNT = 5;
 export const PUBLISHES_PER_HOUR = 10;
 const HOUR_MS = 60 * 60_000;
-/** A new name is written to KV moments after it is reserved; trust it until then. */
-const SETTLE_MS = 2 * 60_000;
+export const CLAIM_PAGE_SIZE = 20;
+const PREFIX = "name:";
 
 export type AccountRequest =
-	/** Hold a place for a name about to be claimed. */
-	| { action: "reserve"; owner: Owner; username: string }
-	/** The claim failed, or the owner gave the name up. */
-	| { action: "release"; username: string }
+	| { action: "claim"; owner: Owner; username: string; face?: string; limited: boolean; omitKey: boolean }
+	| { action: "list"; githubId: number; after?: string }
+	| { action: "release"; username: string; claimId: string }
 	/** Count one Gallery publication. */
 	| { action: "publish" };
 
-/** Contains a colon, which no username can, so it never collides with a face. */
-export const accountRoom = (githubId: number) => `account:${githubId}`;
-
-interface AccountEnv {
+interface AccountEnv extends RoomsEnv {
 	FACE_REGISTRY?: KVNamespace;
 }
 
 const reply = (body: unknown, status = 200) => Response.json(body, { status });
 
-type Names = Record<string, number>;
-
-/** The names this account holds, read from KV the first time and kept here after. */
-async function names(ctx: DurableObjectState, kv: KVNamespace, owner: Owner): Promise<Names> {
-	const stored = await ctx.storage.get("names") as Names | undefined;
-	if (stored) return stored;
-	const found: Names = {};
-	for (const key of await listKeys(kv, "face:")) {
-		const record = await kv.get(key, "json") as ClaimRecord | null;
-		if (record?.username && ownsRecord(record, owner)) found[record.username] = 0;
-	}
-	return found;
-}
-
-/** Forget names that were released elsewhere, for example by an admin. */
-async function prune(held: Names, kv: KVNamespace, owner: Owner): Promise<void> {
-	const settled = Date.now() - SETTLE_MS;
-	for (const [username, at] of Object.entries(held)) {
-		if (at > settled) continue;
-		const record = await kv.get(`face:${username}`, "json") as ClaimRecord | null;
-		if (!record || !ownsRecord(record, owner)) delete held[username];
-	}
+// The index is a set of candidates, never proof of ownership. A transport
+// failure must not look like a free slot or an empty account.
+async function verify(ctx: DurableObjectState, env: AccountEnv, githubId: number, key: string, claimId: string) {
+	const response = await callRoom(env, key.slice(PREFIX.length), "/internal/read-claim", { kind: "owner", githubId, claimId });
+	if (response.ok) return response.json();
+	if (![403, 404, 409].includes(response.status)) throw new Error("Cannot verify claim");
+	await ctx.storage.delete(key);
+	return null;
 }
 
 export async function accountHandler(ctx: DurableObjectState, env: AccountEnv, request: AccountRequest): Promise<Response> {
@@ -72,24 +53,45 @@ export async function accountHandler(ctx: DurableObjectState, env: AccountEnv, r
 			return reply({ ok: true });
 		}
 
+		if (request.action === "list") {
+			const page = await ctx.storage.list<string>({
+				prefix: PREFIX, limit: CLAIM_PAGE_SIZE + 1, ...(request.after && { startAfter: PREFIX + request.after }),
+			});
+			const candidates = [...page].slice(0, CLAIM_PAGE_SIZE);
+			const items = await Promise.all(candidates.map(([key, id]) => verify(ctx, env, request.githubId, key, id)));
+			const next = page.size > CLAIM_PAGE_SIZE ? candidates[CLAIM_PAGE_SIZE - 1][0].slice(PREFIX.length) : null;
+			return reply({ items: items.filter(Boolean), next });
+		}
+
+		const key = PREFIX + request.username;
+		const held = await ctx.storage.get<string>(key);
 		if (request.action === "release") {
-			const held = await ctx.storage.get("names") as Names | undefined;
-			if (held && request.username in held) {
-				delete held[request.username];
-				await ctx.storage.put("names", held);
-			}
+			if (held === request.claimId) await ctx.storage.delete(key);
 			return reply({ ok: true });
 		}
 
-		const held = await names(ctx, kv, request.owner);
-		if (!(request.username in held) && Object.keys(held).length >= NAMES_PER_ACCOUNT) await prune(held, kv, request.owner);
-		if (!(request.username in held) && Object.keys(held).length >= NAMES_PER_ACCOUNT) {
-			await ctx.storage.put("names", held);
-			return reply({ error: `An account can hold ${NAMES_PER_ACCOUNT} names. Give one up to claim another.` }, 429);
+		const { owner, username, face, omitKey } = request;
+		if (owner.githubId === undefined) return reply({ error: "Login required" }, 401);
+		const githubId = owner.githubId;
+		if (held && await verify(ctx, env, githubId, key, held)) return reply({ error: "Username is taken" }, 409);
+		if (request.limited) {
+			const slots = () => ctx.storage.list<string>({ prefix: PREFIX, limit: NAMES_PER_ACCOUNT });
+			const current = await slots();
+			if (current.size >= NAMES_PER_ACCOUNT) {
+				await Promise.all([...current].map(([name, id]) => verify(ctx, env, githubId, name, id)));
+				if ((await slots()).size >= NAMES_PER_ACCOUNT) {
+					return reply({ error: `An account can hold ${NAMES_PER_ACCOUNT} names. Give one up to claim another.` }, 429);
+				}
+			}
 		}
-		held[request.username] = Date.now();
-		await ctx.storage.put("names", held);
-		return reply({ ok: true });
+
+		// Serialized by this account room. Reserve before the face write so a lost
+		// reply cannot orphan a successful claim. Recheck uncertain outcomes later.
+		const claimId = crypto.randomUUID();
+		await ctx.storage.put(key, claimId);
+		const result = await callRoom(env, username, "/internal/claim", { username, face, owner, claimId, omitKey });
+		if (result.status === 409) await ctx.storage.delete(key);
+		return result;
 	} catch {
 		return reply({ error: "Registry unavailable" }, 503);
 	}

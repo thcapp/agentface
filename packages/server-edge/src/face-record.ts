@@ -1,18 +1,18 @@
 /**
  * The stored record behind a username: who owns it, its key and its settings.
  *
- * The username's Durable Object is the only writer. KV holds a copy for viewers,
- * auth and account lists, but it has no transactions and can serve old values, so
- * it can decide nothing. FaceRoom runs these handlers inside blockConcurrencyWhile,
+ * The username's Durable Object is authoritative. KV holds viewer data, never
+ * the key or owner. FaceRoom runs these handlers inside blockConcurrencyWhile,
  * because Durable Object requests may otherwise interleave while waiting on KV.
  */
 
 import { savedAppearance } from "./appearance.js";
-import { parsePackRef } from "@agentface/renderer/pack-resolver";
-import { type Owner, ownsRecord } from "./auth-session.js";
+import { parsePackRef, serializePackRef } from "@agentface/renderer/pack-resolver";
+import type { Owner } from "./auth-session.js";
 
 export interface ClaimRecord {
 	username: string;
+	claimId: string;
 	face: string;
 	apiKey: string;
 	createdAt: string;
@@ -39,31 +39,25 @@ function newApiKey(): string {
 	return "oface_ak_" + Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/**
- * Before this object became the only writer, settings and new keys went to KV alone.
- * Trust KV until the first write here; after that, never let an old KV copy win.
- */
-export async function loadRecord(ctx: DurableObjectState, env: RecordEnv, username: string): Promise<ClaimRecord | null> {
-	const claim = await ctx.storage.get("claim") as ClaimRecord | undefined;
-	if (await ctx.storage.get("recordOwned")) return claim ?? null;
-	const copy = await env.FACE_REGISTRY?.get(`face:${username}`, "json") as ClaimRecord | null | undefined;
-	return copy ?? claim ?? null;
+export async function loadRecord(ctx: DurableObjectState): Promise<ClaimRecord | null> {
+	return await ctx.storage.get<ClaimRecord>("claim") ?? null;
 }
 
-/** Save to both stores, or leave both as they were. */
+/** Publish the viewer copy before committing a new appearance. */
 async function saveRecord(ctx: DurableObjectState, env: RecordEnv, record: ClaimRecord): Promise<void> {
-	await env.FACE_REGISTRY?.put(`face:${record.username}`, JSON.stringify(record));
+	const { username, face, config } = record;
+	await env.FACE_REGISTRY?.put(`face:${username}`, JSON.stringify({ username, face, config }));
 	await ctx.storage.put("claim", record);
-	await ctx.storage.put("recordOwned", true);
 }
 
 export async function claimHandler(ctx: DurableObjectState, env: RecordEnv, request: Request): Promise<Response> {
-	const body = await request.json().catch(() => null) as { username?: string; face?: string; owner?: Owner } | null;
+	const body = await request.json().catch(() => null) as { username?: string; face?: string; owner?: Owner; claimId?: string; omitKey?: boolean } | null;
 	if (!body?.username) return reply({ error: "Invalid request" }, 400);
 	try {
-		if (await loadRecord(ctx, env, body.username)) return reply({ error: "Username is taken" }, 409);
+		if (await loadRecord(ctx)) return reply({ error: "Username is taken" }, 409);
 		const record: ClaimRecord = {
 			username: body.username,
+			claimId: body.claimId ?? crypto.randomUUID(),
 			face: body.face || "default",
 			apiKey: newApiKey(),
 			createdAt: new Date().toISOString(),
@@ -72,7 +66,8 @@ export async function claimHandler(ctx: DurableObjectState, env: RecordEnv, requ
 			...(body.owner?.githubId !== undefined && { githubId: body.owner.githubId }),
 		};
 		await saveRecord(ctx, env, record);
-		return reply({ ok: true, record });
+		const { username, claimId, apiKey } = record;
+		return reply({ ok: true, record: { username, claimId, ...(!body.omitKey && { apiKey }) } });
 	} catch {
 		return reply({ error: "Registry unavailable" }, 503);
 	}
@@ -88,7 +83,36 @@ export interface RecordChange {
 	action: "release" | "rotate-key" | "configure";
 	username: string;
 	actor: Actor;
+	claimId?: string;
+	omitKey?: boolean;
 	updates?: unknown;
+}
+
+export type ClaimRead =
+	| { kind: "admin" }
+	| { kind: "owner"; githubId: number; claimId?: string; reveal?: boolean };
+
+/** Only the live record can authorize a key. A list never carries keys or arbitrary configuration. */
+export async function readClaim(ctx: DurableObjectState, read: ClaimRead): Promise<Response> {
+	const record = await loadRecord(ctx);
+	if (!record) return reply({ error: "Not found" }, 404);
+	const { username, claimId, createdAt, face, githubId, githubUser, config } = record;
+	if (read.kind === "owner") {
+		if (githubId === undefined || githubId !== read.githubId) return reply({ error: "Not yours" }, 403);
+		if (read.claimId && claimId !== read.claimId) return reply({ error: "Claim changed" }, 409);
+		if (read.reveal) return reply({ ok: true, username, apiKey: record.apiKey });
+	}
+	const ref = parsePackRef(face);
+	const summary = {
+		username, claimId, createdAt,
+		face: ref && ref.kind !== "snapshot" ? serializePackRef(ref) : null,
+		custom: ref?.kind === "snapshot" || config.pack != null || config.look != null,
+	};
+	if (read.kind === "admin") return reply({ ...summary, githubId, githubUser });
+	return reply({
+		...summary,
+		config: { captions: config.captions === true, voice: config.voice === true },
+	});
 }
 
 /** The routes an agent reaches with the face's key. */
@@ -123,8 +147,8 @@ function keyMatches(env: RecordEnv, record: ClaimRecord | null, key: string | nu
 }
 
 /** Is this the face's current key? Read from this object, so a new or released key counts at once. */
-export async function checkKey(ctx: DurableObjectState, env: RecordEnv, username: string, key: string | null): Promise<boolean> {
-	return keyMatches(env, await loadRecord(ctx, env, username), key);
+export async function checkKey(ctx: DurableObjectState, env: RecordEnv, key: string | null): Promise<boolean> {
+	return keyMatches(env, await loadRecord(ctx), key);
 }
 
 /** Returns an error message, or null once the updates are applied. */
@@ -156,26 +180,22 @@ function applySettings(record: ClaimRecord, updates: unknown): string | null {
 
 export async function changeRecord(ctx: DurableObjectState, env: RecordEnv, change: RecordChange, publish: (message: object) => void): Promise<Response> {
 	try {
-		const record = await loadRecord(ctx, env, change.username);
 		const { actor } = change;
+		const record = await loadRecord(ctx);
 		if (actor.kind === "key" && !keyMatches(env, record, actor.key)) return reply({ error: "Unauthorized" }, 401);
 		if (!record) return reply({ error: "Not found" }, 404);
-		if (actor.kind === "owner") {
-			if (!ownsRecord(record, actor.owner)) return reply({ error: "Not yours" }, 403);
-			// A name claimed before account numbers were kept now belongs to this account number.
-			if (record.githubId === undefined && actor.owner.githubId !== undefined) record.githubId = actor.owner.githubId;
-		}
+		if (actor.kind === "owner" && (record.githubId === undefined || record.githubId !== actor.owner.githubId)) return reply({ error: "Not yours" }, 403);
+		if (change.claimId && record.claimId !== change.claimId) return reply({ error: "Claim changed" }, 409);
 
 		if (change.action === "release") {
 			await env.FACE_REGISTRY?.delete(`face:${change.username}`);
-			await ctx.storage.put("recordOwned", true);
 			await ctx.storage.delete("claim");
-			return reply({ ok: true, deleted: change.username });
+			return reply({ ok: true, deleted: change.username, githubId: record.githubId, claimId: record.claimId });
 		}
 		if (change.action === "rotate-key") {
 			record.apiKey = newApiKey();
-			await saveRecord(ctx, env, record);
-			return reply({ ok: true, username: record.username, apiKey: record.apiKey });
+			await ctx.storage.put("claim", record);
+			return reply({ ok: true, username: record.username, ...(!change.omitKey && { apiKey: record.apiKey }) });
 		}
 		const updated = structuredClone(record);
 		const error = applySettings(updated, change.updates);

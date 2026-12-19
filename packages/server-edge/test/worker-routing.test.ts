@@ -104,9 +104,10 @@ describe("per-face auth", () => {
 
 	test("POST /api/state with a wrong key is 401", async () => {
 		// The face's room checks the key against its own record; the gate only forwards it.
-		const cloud = fakeCloudflare({ "face:alice": { username: "alice", apiKey: KEY, face: "default", config: {} } });
+		const cloud = fakeCloudflare();
+		const { body } = await cloud.call("POST", "/api/claim", { cookie: cloud.signIn("alice"), body: { username: "alice" } });
 		expect((await cloud.call("POST", "/alice/api/state", { key: "nope", body: {} })).status).toBe(401);
-		expect((await cloud.call("POST", "/alice/api/state", { key: KEY, body: {} })).status).toBe(200);
+		expect((await cloud.call("POST", "/alice/api/state", { key: body.apiKey, body: {} })).status).toBe(200);
 	});
 
 	// /api/chat proxies to the OpenClaw gateway and previously had no gate at all.
@@ -177,13 +178,15 @@ describe("CORS credentialed origins", () => {
 });
 
 describe("owner session auth is scoped to configuration", () => {
-	const owned = () => {
-		const cloud = fakeCloudflare({ "face:alice": { username: "alice", apiKey: KEY, face: "default", config: {}, githubUser: "alice-gh", githubId: 1 } });
-		return { cloud, cookie: cloud.signIn("alice-gh", 1) };
+	const owned = async () => {
+		const cloud = fakeCloudflare();
+		const cookie = cloud.signIn("alice-gh", 1);
+		expect((await cloud.call("POST", "/api/claim", { cookie, body: { username: "alice" } })).status).toBe(200);
+		return { cloud, cookie };
 	};
 
 	test("the owner may configure their own face with only a session", async () => {
-		const { cloud, cookie } = owned();
+		const { cloud, cookie } = await owned();
 		expect((await cloud.call("PUT", "/alice/api/config", { cookie, body: { face: "kawaii" } })).status).toBe(200);
 	});
 
@@ -196,14 +199,14 @@ describe("owner session auth is scoped to configuration", () => {
 		["/alice/ws/agent", "GET"],
 	] as const) {
 		test(`a session alone cannot reach ${method} ${path}`, async () => {
-			const { cloud, cookie } = owned();
+			const { cloud, cookie } = await owned();
 			const res = await cloud.call(method, path, { cookie, upgrade: method === "GET", ...(method === "POST" && { body: {} }) });
 			expect(res.status).toBe(401);
 		});
 	}
 
 	test("a session belonging to someone else is refused", async () => {
-		const { cloud } = owned();
+		const { cloud } = await owned();
 		const res = await cloud.call("PUT", "/alice/api/config", { cookie: cloud.signIn("alice-gh", 2), body: { face: "kawaii" } });
 		expect(res.status).toBe(403);
 		expect(cloud.json("face:alice").face).toBe("default");

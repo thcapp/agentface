@@ -75,18 +75,17 @@ describe("claim ownership", () => {
 
 		const stored = ctx._store.get("claim") as { apiKey: string };
 		const cached = JSON.parse(kv._kv.get("face:alice") as string) as { apiKey: string };
-		expect(cached.apiKey).toBe(stored.apiKey);
+		expect(stored.apiKey === (await ok[0].json() as { record: { apiKey: string } }).record.apiKey).toBe(true);
+		expect("apiKey" in cached).toBe(false);
 	});
 
-	test("a pre-existing KV claim is adopted, not displaced", async () => {
+	test("only room state can reserve a name", async () => {
 		const ctx = makeCtx();
 		const kv = makeKv({ "face:alice": { username: "alice", apiKey: "oface_ak_original", face: "default" } });
 		const res = await run(ctx, { FACE_REGISTRY: kv }, { username: "alice" });
 
-		expect(res.status).toBe(409);
-		// the original owner's key survives untouched
-		const cached = JSON.parse(kv._kv.get("face:alice") as string) as { apiKey: string };
-		expect(cached.apiKey).toBe("oface_ak_original");
+		expect(res.status).toBe(200);
+		expect("apiKey" in JSON.parse(kv._kv.get("face:alice") as string)).toBe(false);
 	});
 
 	test("a failed cache write releases the lock instead of stranding an owner", async () => {

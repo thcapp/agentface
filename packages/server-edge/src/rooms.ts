@@ -1,6 +1,6 @@
 /** Calls from the worker to the Durable Objects that own stored data. */
 
-import { type AccountRequest, accountRoom } from "./account-limits.js";
+import type { AccountRequest } from "./account-limits.js";
 import type { RecordChange } from "./face-record.js";
 import { GALLERY_ROOM, type GalleryRequest } from "./gallery-index.js";
 
@@ -8,7 +8,7 @@ export interface RoomsEnv {
 	FACE_ROOM?: DurableObjectNamespace;
 }
 
-async function callRoom(env: RoomsEnv, room: string, path: string, body: unknown, cors: Record<string, string>): Promise<Response> {
+export async function callRoom(env: RoomsEnv, room: string, path: string, body: unknown, cors: Record<string, string> = {}): Promise<Response> {
 	if (!env.FACE_ROOM) return Response.json({ error: "Registry not configured" }, { status: 503, headers: cors });
 	try {
 		const res = await env.FACE_ROOM.get(env.FACE_ROOM.idFromName(room)).fetch(new Request(`https://face.internal${path}`, {
@@ -31,5 +31,5 @@ export function callGallery(env: RoomsEnv, request: GalleryRequest, cors: Record
 }
 
 export function callAccount(env: RoomsEnv, githubId: number, request: AccountRequest, cors: Record<string, string> = {}): Promise<Response> {
-	return callRoom(env, accountRoom(githubId), "/internal/account", request, cors);
+	return callRoom(env, `account:${githubId}`, "/internal/account", request, cors);
 }

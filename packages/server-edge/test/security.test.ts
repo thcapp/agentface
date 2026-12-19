@@ -101,11 +101,13 @@ test("a renamed GitHub account keeps its names, and a newcomer with the old name
 	expect((await cloud.call("PUT", "/alice/api/config", { cookie: renamed, body: { face: "zen" } })).status).toBe(200);
 });
 
-test("a name claimed before account numbers were kept is adopted by its owner's first change", async () => {
+test("a login match cannot adopt a KV record or reveal its key", async () => {
 	const cloud = fakeCloudflare({ "face:alice": { username: "alice", apiKey: "k", face: "default", config: {}, githubUser: "alice-gh" } });
-	expect((await cloud.call("GET", "/api/account/claims", { cookie: cloud.signIn("alice-gh", 1) })).body).toHaveLength(1);
-	expect((await cloud.call("PUT", "/alice/api/config", { cookie: cloud.signIn("alice-gh", 1), body: { face: "zen" } })).status).toBe(200);
-	expect(cloud.json("face:alice").githubId).toBe(1);
+	const cookie = cloud.signIn("alice-gh", 1);
+	expect((await cloud.call("GET", "/api/account/claims", { cookie })).body).toHaveLength(0);
+	expect((await cloud.call("POST", "/api/account/claims/alice/reveal-key", { cookie })).status).toBe(404);
+	expect((await cloud.call("PUT", "/alice/api/config", { cookie, body: { face: "zen" } })).status).not.toBe(200);
+	expect(cloud.json("face:alice").githubId).toBeUndefined();
 	expect((await cloud.call("PUT", "/alice/api/config", { cookie: cloud.signIn("alice-gh", 2), body: { face: "kawaii" } })).status).not.toBe(200);
 });
 

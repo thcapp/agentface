@@ -17,7 +17,7 @@ npx wrangler deploy        # set your own routes, KV namespace and secrets first
 - **Worker** (`worker.ts`): username routing, claim API, availability check, static assets, auth gate
 - **FaceRoom** (`durable-object.ts`): per-face state, WS fanout (Hibernation API), audio relay, chat proxy
 - **Stored data** (`face-record.ts`, `gallery-index.ts`): each username's Durable Object is the only writer of its claim, key and settings; one further object owns the gallery listing
-- **KV Registry** (`FACE_REGISTRY`): a copy of each claim for viewers, auth and account lists, plus published faces and sessions
+- **KV Registry** (`FACE_REGISTRY`): viewer settings and admin name discovery, plus published faces and sessions
 
 ### Addresses
 
@@ -81,14 +81,12 @@ Durable Objects use Cloudflare's Hibernation API. When no messages are being exc
 
 ### KV Registry
 
-Username registry stored in Workers KV (`FACE_REGISTRY` binding):
+Public viewer copy in Workers KV (`FACE_REGISTRY` binding). Only the username's Durable Object stores its owner and key:
 
 ```json
 {
   "username": "alice",
   "face": "zen",
-  "apiKey": "oface_ak_a1b2c3d4e5f6",
-  "createdAt": "2026-03-31T12:00:00Z",
   "config": { "head": { "enabled": true } }
 }
 ```
@@ -99,7 +97,7 @@ Username registry stored in Workers KV (`FACE_REGISTRY` binding):
 
 **Profanity filtering**: 12 blocked words, matched anywhere in the name, ignoring case and punctuation. The same list applies to Gallery names and descriptions.
 
-**Names per account**: a GitHub account can hold 5 names. Admins have no limit. Giving a name up frees its place at once; a name an admin removes is noticed at the account's next claim. Each account's count is kept in its own Durable Object, so claims made at the same moment cannot pass the limit.
+**Names per account**: a GitHub account can hold 5 names. Admins have no limit. The account's Durable Object serializes claims and reserves a name and claim ID before the face write. Listings and quota checks verify candidates against live face rooms. Release and admin removal clear only the matching reservation. Lost replies can be checked again without guessing ownership from KV.
 
 **Format rules**: 2-32 chars, lowercase alphanumeric + hyphens. No leading/trailing hyphens, no double hyphens (`--`).
 
@@ -112,6 +110,12 @@ Username registry stored in Workers KV (`FACE_REGISTRY` binding):
 | `POST` | `/api/claim` | Session (when OAuth enabled) | Claim a username, get API key |
 | `GET` | `/api/check/:username` | None | Check username availability |
 | `GET` | `/health` | None | Health check |
+
+### Account claims
+
+Signed-in owners use `GET /api/account/claims`. Both this and the admin claim list return arrays of at most 20 summaries, without keys or saved definitions. Pass the response's `X-Next-Cursor` as the URL-encoded `cursor` query parameter until that header is absent, even on an empty page. Admin discovery uses eventually consistent KV names, never KV ownership.
+
+Use `POST /api/account/claims/:username/reveal-key` to read one key without disconnecting agents, `POST /api/account/claims/:username/regenerate-key` to replace it, and `DELETE /api/account/claims/:username` to release the name. Send the listed `claimId` in `X-Claim-ID` on these actions, admin deletion and configuration changes to reject a stale card after reclaim. Signed-in claim and rotation return a key by default; the website sends `Prefer: return=minimal` to omit it until an explicit reveal.
 
 ### GitHub OAuth
 
@@ -149,7 +153,7 @@ Admin endpoints need a session whose GitHub account number is listed in the `ADM
 | `GET` | `/api/admin/gallery` | Admin session | List all gallery submissions |
 | `DELETE` | `/api/admin/gallery/:id` | Admin session | Remove a gallery submission |
 | `PUT` | `/api/admin/gallery/:id` | Admin session | Update submission (featured, name, description, tags) |
-| `GET` | `/api/admin/claims` | Admin session | List all claimed faces |
+| `GET` | `/api/admin/claims` | Admin session | Page through verified claim summaries |
 | `DELETE` | `/api/admin/claims/:username` | Admin session | Release a claimed face |
 | `GET` | `/api/admin/bans` | Admin session | List banned accounts |
 | `PUT` | `/api/admin/bans/:githubId` | Admin session | Ban a GitHub account number. Optional body: `reason`, `githubUser` |
@@ -199,7 +203,7 @@ Public endpoints (viewer, `GET /api/state`, `GET /api/config`, `/ws/viewer`) req
 
 Changing a key or releasing a name disconnects agents that are already connected, and the old key stops working. A released name can be claimed again.
 
-Keys are checked by the face's own Durable Object, not by KV, so a new key works and an old one stops at once everywhere. A signed-in owner may change settings (`PUT /api/config`) without the key, but nothing else. Ownership follows the GitHub account number, so renaming a GitHub account keeps its names. Sign-ins from before account numbers were kept count as signed out. A name claimed before then is tied to its owner's account number the next time they change it.
+Keys are checked by the face's own Durable Object, not by KV, so a new key works and an old one stops at once everywhere. A signed-in owner may change settings without an agent key. Ownership follows the GitHub account number, not the login spelling. KV-only records are not adopted.
 
 Anything done with a sign-in that changes data must come from the server's own address or one of its trusted sites, checked by `Origin`. This blocks another site from using a visitor's sign-in through a hidden form. Account, claim and key responses are sent with `Cache-Control: private, no-store`.
 

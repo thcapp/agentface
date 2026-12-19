@@ -41,10 +41,12 @@ test("a claim that fails does not use up a place", async () => {
 	for (let i = 1; i <= 5; i++) expect((await claim(cloud, alice, `alice-${i}`)).status).toBe(200);
 });
 
-test("names claimed before the limit existed count toward it", async () => {
+test("unverified KV rows are not imported as account reservations", async () => {
 	const old = (username: string) => ({ username, githubUser: "alice", githubId: 1, apiKey: `k-${username}`, createdAt: "then" });
 	const cloud = fakeCloudflare(Object.fromEntries(["a", "b", "c", "d", "e"].map((n) => [`face:old-${n}`, old(`old-${n}`)])));
-	expect((await claim(cloud, cloud.signIn("alice", 1), "one-more")).status).toBe(429);
+	const cookie = cloud.signIn("alice", 1);
+	expect((await claim(cloud, cookie, "one-more")).status).toBe(200);
+	expect((await cloud.call("GET", "/api/account/claims", { cookie })).body.map((row: { username: string }) => row.username)).toEqual(["one-more"]);
 });
 
 test("admins are not limited", async () => {
