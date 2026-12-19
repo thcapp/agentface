@@ -117,6 +117,10 @@ Public copy in Workers KV (`FACE_REGISTRY` binding), used to find names for admi
 
 ### Account claims
 
+The hosted site checks `GET /auth/me` before enabling address controls. A signed-in response includes `"claimsVersion": 2`; a signed-out response has no version. For requests from `https://agentface.app` to `https://my.agentface.app`, send `X-Agentface-Claims: 2` on `POST /api/claim`, account and admin claim lists and actions, and `PUT /:username/api/config`. A missing or different version returns JSON 409 before any change. Reload the page rather than retrying a stale action.
+
+This is a browser compatibility check, not authentication or a replacement for `X-Claim-ID`. It does not apply to the same-origin dashboard, agent clients without the site origin, local servers or other hosts. Availability checks and public configuration reads do not require it.
+
 This storage layout expects new claims. Older unversioned records are not indexed or backfilled. Before switching a deployment that already has claims, decide how to handle them: they will not appear in the new account list. The server does not automatically reset existing names or keys.
 
 Signed-in owners use `GET /api/account/claims`. Both this and the admin claim list return arrays of at most 20 summaries, without keys or saved definitions. Pass the response's `X-Next-Cursor` as the URL-encoded `cursor` query parameter until that header is absent, even on an empty page. Admin discovery uses eventually consistent KV names, never KV ownership.

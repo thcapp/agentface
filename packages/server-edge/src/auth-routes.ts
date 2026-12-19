@@ -179,6 +179,8 @@ export async function handleAuthCallback(request: Request, url: URL, env: AuthEn
 	return new Response(null, { status: 302, headers });
 }
 
+export const CLAIMS_VERSION = 2;
+
 /** GET /auth/me — check session, return user info */
 export async function handleAuthMe(request: Request, env: AuthEnv, cors: Record<string, string>): Promise<Response> {
 	const token = getSessionToken(request);
@@ -193,6 +195,7 @@ export async function handleAuthMe(request: Request, env: AuthEnv, cors: Record<
 
 	return Response.json({
 		authenticated: true,
+		claimsVersion: CLAIMS_VERSION,
 		user: session.githubUser,
 		avatar: session.githubAvatar,
 		admin: isAdmin(session, env),

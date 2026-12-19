@@ -8,7 +8,7 @@ import { addressesFor, isTrustedOrigin, liveFace, type Addresses } from "./addre
 import { getSession, getSessionToken, isAdmin, type Owner } from "./auth-session.js";
 import { type Actor, needsKey, providedKey } from "./face-record.js";
 import { isReservedPathSegment } from "./username-policy.js";
-import { handleAuthCallback, handleAuthLogin, handleAuthLogout, handleAuthMe } from "./auth-routes.js";
+import { CLAIMS_VERSION, handleAuthCallback, handleAuthLogin, handleAuthLogout, handleAuthMe } from "./auth-routes.js";
 import { handleGalleryGet, handleGalleryList, handleGallerySubmit } from "./gallery-routes.js";
 import { callGallery } from "./rooms.js";
 import {
@@ -107,7 +107,7 @@ function corsHeaders(request: Request, addresses: Addresses): Record<string, str
 	return {
 		"Access-Control-Allow-Origin": allowed ? origin : "*",
 		"Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-		"Access-Control-Allow-Headers": "Content-Type, Authorization, X-Claim-ID, Prefer",
+		"Access-Control-Allow-Headers": "Content-Type, Authorization, X-Claim-ID, Prefer, X-Agentface-Claims",
 		...(allowed ? { "Access-Control-Allow-Credentials": "true" } : {}),
 	};
 }
@@ -134,6 +134,15 @@ async function route(request: Request, env: Env): Promise<Response> {
 	if (!sessionWriteAllowed(request, url, addresses)) {
 		return Response.json({ error: "Forbidden" }, { status: 403, headers: cors });
 	}
+
+	// Older site tabs expect keys in the claims list. This is a version check for
+	// that one cross-origin UI, not a credential or a change to trusted origins.
+	const origin = request.headers.get("Origin");
+	const staleSite = addresses.role === "my" && url.origin === addresses.my &&
+		origin === addresses.claim && isTrustedOrigin(addresses, origin) &&
+		request.headers.get("X-Agentface-Claims") !== String(CLAIMS_VERSION);
+	const reloadSite = () => Response.json({ error: "This page is out of date. Reload Agentface to manage addresses." }, { status: 409, headers: cors });
+	if (staleSite && /^\/api\/(account|admin)\/claims(\/|$)/.test(url.pathname)) return reloadSite();
 
 	// ── System endpoints ──
 	if (url.pathname === "/health") {
@@ -166,6 +175,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 
 	// ── Claim API (Phase 3 — requires KV) ──
 	if (url.pathname === "/api/claim" && request.method === "POST") {
+		if (staleSite) return reloadSite();
 		return handleClaim(request, env, cors, addresses);
 	}
 	if (url.pathname.startsWith("/api/check/")) {
@@ -303,6 +313,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 		return handleGetConfig(username, env, cors);
 	}
 	if (rest === "/api/config" && request.method === "PUT") {
+		if (staleSite) return reloadSite();
 		// The face's room decides whether the key or account is current. Configuration
 		// is the one route a signed-in owner may reach with their session.
 		const key = providedKey(request);

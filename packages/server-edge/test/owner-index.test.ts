@@ -59,7 +59,7 @@ test("website claim and rotation can omit credentials without losing access to a
 		const response = await worker.fetch(new Request(`https://my.agentface.app/api/${path}`, {
 			method: "POST",
 			headers: {
-				Cookie: owner, Origin: "https://agentface.app", Prefer: "return=minimal",
+				Cookie: owner, Origin: "https://agentface.app", Prefer: "return=minimal", "X-Agentface-Claims": "2",
 				"Content-Type": "application/json", ...(claimId && { "X-Claim-ID": claimId }),
 			},
 			body: claimId ? undefined : JSON.stringify({ username: "lantern" }),
@@ -226,7 +226,7 @@ test("delayed cleanup cannot unindex a same-account reclaim, and stale cards can
 		[owner, "PUT", "lantern/api/config"],
 	]) {
 		const req = new Request(`https://my.agentface.app/${path}`, {
-			method, headers: { Cookie: cookie, Origin: "https://agentface.app", "X-Claim-ID": first.claimId },
+			method, headers: { Cookie: cookie, Origin: "https://agentface.app", "X-Agentface-Claims": "2", "X-Claim-ID": first.claimId },
 			body: method === "PUT" ? JSON.stringify({ face: "classic" }) : undefined,
 		});
 		expect((await worker.fetch(req, env as never)).status).toBe(409);
