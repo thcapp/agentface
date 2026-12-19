@@ -97,6 +97,7 @@ export class OpenFaceElement extends HTMLElement {
 	private wsRetryDelay = 1000;
 	private wsRetryTimer: ReturnType<typeof setTimeout> | null = null;
 	private wsPingTimer: ReturnType<typeof setInterval> | null = null;
+	private wsPong: { deadline: number; timer: ReturnType<typeof setTimeout> } | null = null;
 	private reducedMotionMql: MediaQueryList | null = null;
 	private faceLoadRequestId = 0;
 	private baseDefinition: FaceDefinition | null = null;
@@ -659,32 +660,36 @@ export class OpenFaceElement extends HTMLElement {
 	// --- WebSocket ---
 
 	private wsConnect(): void {
-		if (!this.serverUrl) return;
-		if (this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) return;
+		if (!this.serverUrl || !this.isConnected || this.ws) return;
+		if (this.wsRetryTimer) clearTimeout(this.wsRetryTimer);
+		this.wsRetryTimer = null;
 
+		let socket: WebSocket;
 		try {
-			this.ws = new WebSocket(this.serverUrl);
+			socket = new WebSocket(this.serverUrl);
 		} catch {
 			this.wsScheduleRetry();
 			return;
 		}
+		this.ws = socket;
 
-		this.ws.onopen = () => {
+		socket.onopen = () => {
+			if (socket !== this.ws) return;
 			this.wsRetryDelay = 1000;
 			this.renderer?.setDisconnected(false);
-			if (this.wsPingTimer) clearInterval(this.wsPingTimer);
-			this.wsPingTimer = setInterval(() => {
-				if (this.ws?.readyState === WebSocket.OPEN) {
-					this.ws.send(JSON.stringify({ type: "ping" }));
-				}
-			}, 30000);
+			this.wsPingTimer = setInterval(() => this.wsPing(socket), 30_000);
 			this.dispatchEvent(new CustomEvent("face-connected", { bubbles: true, composed: true }));
 		};
 
-		this.ws.onmessage = (event) => {
+		socket.onmessage = (event) => {
+			if (socket !== this.ws) return;
 			try {
 				const data = JSON.parse(event.data as string);
-				if (data.type === "pong") return;
+				if (data.type === "pong") {
+					if (this.wsPong) clearTimeout(this.wsPong.timer);
+					this.wsPong = null;
+					return;
+				}
 				if (data.type === "appearance") return this.applyAppearance(data);
 				if (data.type === "state") {
 					this.renderer?.setState(data as StateUpdate);
@@ -705,15 +710,34 @@ export class OpenFaceElement extends HTMLElement {
 			} catch { /* ignore */ }
 		};
 
-		this.ws.onclose = () => {
-			this.wsDisconnect();
-			this.renderer?.setState({ state: "sleeping", emotion: "neutral" });
-			this.renderer?.setDisconnected(true);
-			this.dispatchEvent(new CustomEvent("face-disconnected", { bubbles: true, composed: true }));
-			this.wsScheduleRetry();
-		};
+		socket.onclose = () => this.wsLost(socket);
+	}
 
-		this.ws.onerror = () => {};
+	private wsPing(socket: WebSocket): void {
+		if (socket !== this.ws || socket.readyState === WebSocket.CONNECTING) return;
+		// Timers may have been frozen during sleep. Never extend a pending probe on wake.
+		if (socket.readyState !== WebSocket.OPEN || (this.wsPong && Date.now() >= this.wsPong.deadline)) {
+			this.wsLost(socket);
+			return;
+		}
+		if (this.wsPong) return;
+		const wait = 15_000;
+		this.wsPong = {
+			deadline: Date.now() + wait,
+			timer: setTimeout(() => this.wsLost(socket), wait),
+		};
+		// The hosted relay matches these exact bytes without waking the room.
+		socket.send('{"type":"ping"}');
+	}
+
+	private wsLost(socket: WebSocket): void {
+		if (socket !== this.ws) return;
+		this.wsDisconnect();
+		this.renderer?.setState({ state: "sleeping", emotion: "neutral" });
+		this.renderer?.setDisconnected(true);
+		this.updateAriaLabel();
+		this.wsScheduleRetry();
+		this.dispatchEvent(new CustomEvent("face-disconnected", { bubbles: true, composed: true }));
 	}
 
 	private wsScheduleRetry(): void {
@@ -732,6 +756,10 @@ export class OpenFaceElement extends HTMLElement {
 	private wsDisconnect(): void {
 		if (this.wsRetryTimer) clearTimeout(this.wsRetryTimer);
 		if (this.wsPingTimer) clearInterval(this.wsPingTimer);
+		if (this.wsPong) clearTimeout(this.wsPong.timer);
+		this.wsRetryTimer = null;
+		this.wsPingTimer = null;
+		this.wsPong = null;
 		if (this.ws) {
 			this.ws.onclose = null;
 			this.ws.onerror = null;
@@ -745,6 +773,7 @@ export class OpenFaceElement extends HTMLElement {
 		// A dropped socket may never send audio-done. Don't take its voice, captions
 		// or sequence numbers into the next connection.
 		this.showText(null);
+		if (this.textOverlay) this.textOverlay.textContent = "";
 		this.resetSpeech(0);
 	}
 
@@ -769,9 +798,9 @@ export class OpenFaceElement extends HTMLElement {
 	}
 
 	private onVisibilityChange = (): void => {
-		if (!document.hidden && this.serverUrl && (!this.ws || this.ws.readyState !== WebSocket.OPEN)) {
-			this.wsConnect();
-		}
+		if (document.hidden || !this.serverUrl) return;
+		if (this.ws) this.wsPing(this.ws);
+		else this.wsConnect();
 	};
 
 	// --- Audio Playback ---
