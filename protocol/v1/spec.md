@@ -340,7 +340,11 @@ receive the remaining seconds rounded up, not a restarted countdown.
 
 For a permanent change, PUT `{"face":"classic"}` to `/api/config`. Viewers
 receive `{"type":"appearance","pack":"classic"}` immediately, or when the
-current hold ends. With no saved choice the relay returns to `default`.
+current hold ends. A Bun relay with no saved choice sends
+`{"type":"appearance","pack":null}` on connection and on return. This
+viewer-only signal restores the character and outfit the screen had before
+the first hold (normally `default`, or the viewer's own `?face=` choice).
+Ignore it if no hold is active. An explicitly saved `"default"` still wins.
 The hosted service also resolves a saved gallery or custom look to an inline
 face definition in `pack` and may include an `outfit` ID. Never send a hold
 to the config endpoint. Holds do not change saved settings. Edge rooms keep
@@ -354,7 +358,9 @@ Bun stores the saved character ID in `~/.agentface.sqlite`; set
 If no state update for 30s, auto-transitions to `idle` + `neutral`. The wait is extended by the playing time of WAV audio already sent. The `sleeping` and `waiting` states are exempt.
 
 ### Auto-Sleep
-When last agent disconnects → `sleeping` after 5s. When first agent connects → `idle`.
+When the last agent socket disconnects, a socket-controlled face sleeps after
+5s. HTTP state or speech takes over and cancels that deadline, even if the
+old socket closes later. Connecting an agent wakes a sleeping face to `idle`.
 
 ### Rate Limiting
 60 messages/second per agent (token bucket), per IP for HTTP.

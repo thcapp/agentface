@@ -21,6 +21,7 @@
 		"test": "bun test packages/renderer/test/ packages/server/test/ packages/server-edge/test/ packages/filter/test/ packages/client/test/ packages/mcp/test/ && bun test packages/element/test/ && bun test packages/plugin/test/",
 		"test:faces": "bun test packages/renderer/test/face-manifest.test.ts",
 		"qa:embed": "bun scripts/qa-embed.ts",
+		"qa:local": "bun run build:element && bun run build:server && bun --no-env-file scripts/qa-local.ts",
 		"qa:overlay": "bun scripts/qa-overlay.ts",
 		"qa:dashboard": "bun scripts/qa-dashboard.ts",
 		"qa:characters": "bun scripts/qa-character-contracts.mjs",

@@ -78,7 +78,8 @@ let savedFace = (await Bun.file(settingsPath).exists()
 let hold: Hold | null = null;
 let returnTimer: ReturnType<typeof setTimeout> | undefined;
 function appearance() {
-	return remaining(hold) ?? { type: "appearance", pack: savedFace ?? "default" };
+	// No saved choice means restore the viewer's own look, not a forced Default.
+	return remaining(hold) ?? { type: "appearance", pack: savedFace ?? null };
 }
 
 function publishAppearance() {
@@ -124,35 +125,39 @@ function log(event: string, detail = "") {
 // --- Idle / Sleep ---
 
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
+let sleepTimer: ReturnType<typeof setTimeout> | null = null;
+let socketLed = false;
+
+function ledBy(source: "http" | "socket") {
+	socketLed = source === "socket";
+	if (sleepTimer) clearTimeout(sleepTimer);
+	sleepTimer = null;
+}
+
+function settle(state: "idle" | "sleeping") {
+	if (idleTimer) clearTimeout(idleTimer);
+	idleTimer = null;
+	Object.assign(currentState, { state, emotion: "neutral", amplitude: 0, text: null, _ts: Date.now() });
+	broadcastState();
+}
+
 function resetIdleTimer() {
 	if (idleTimer) clearTimeout(idleTimer);
 	if (holdsWithoutTimeout(currentState.state)) return;
 	idleTimer = setTimeout(() => {
-		currentState.state = "idle";
-		currentState.emotion = "neutral";
-		currentState.amplitude = 0;
-		currentState.text = null;
-		currentState._ts = Date.now();
-		broadcastState();
+		settle("idle");
 		log("IDLE_TIMEOUT", "Auto-returned to idle");
 	}, IDLE_TIMEOUT_MS + playback.remaining());
 }
 
-let sleepTimer: ReturnType<typeof setTimeout> | null = null;
 function checkAgentPresence() {
-	if (sleepTimer) clearTimeout(sleepTimer);
-	if (agents.size === 0) {
-		sleepTimer = setTimeout(() => {
-			if (agents.size === 0 && currentState.state !== "sleeping") {
-				currentState.state = "sleeping";
-				currentState.emotion = "neutral";
-				currentState.amplitude = 0;
-				currentState._ts = Date.now();
-				broadcastState();
-				log("AUTO_SLEEP", "No agents connected");
-			}
-		}, 5000);
-	}
+	if (!socketLed || agents.size > 0) return;
+	sleepTimer = setTimeout(() => {
+		sleepTimer = null;
+		if (!socketLed || agents.size > 0 || currentState.state === "sleeping") return;
+		settle("sleeping");
+		log("AUTO_SLEEP", "No agents connected");
+	}, 5000);
 }
 
 // --- Broadcast ---
@@ -162,9 +167,10 @@ function broadcastState() {
 	for (const ws of viewers) ws.send(msg);
 }
 
-function handleStateUpdate(partial: Record<string, unknown>) {
+function handleStateUpdate(partial: Record<string, unknown>, source: "http" | "socket" = "http") {
 	const prevState = currentState.state;
 	mergeState(currentState, partial);
+	ledBy(source);
 	resetIdleTimer();
 
 	// Record to history
@@ -469,7 +475,7 @@ export const server = Bun.serve<WsData>({
 				viewers.add(ws as unknown as WebSocket);
 				// Send current state + history for late-joining viewers
 				ws.send(JSON.stringify(viewerState(currentState, SHARING)));
-				if (savedFace || hold) ws.send(JSON.stringify(appearance()));
+				ws.send(JSON.stringify(appearance()));
 				const history = viewerHistory(stateHistory, SHARING);
 				if (history.length > 0) {
 					ws.send(JSON.stringify({ type: "history", entries: history }));
@@ -477,6 +483,7 @@ export const server = Bun.serve<WsData>({
 				log("VIEWER_CONNECT", `total=${viewers.size} history=${stateHistory.length}`);
 			} else if (role === "agent") {
 				agents.add(ws as unknown as WebSocket);
+				ledBy("socket");
 				if (currentState.state === "sleeping" && agents.size === 1) {
 					currentState.state = "idle";
 					currentState._ts = Date.now();
@@ -514,7 +521,7 @@ export const server = Bun.serve<WsData>({
 						if (!showTemporarily(data)) ws.send(JSON.stringify({ type: "error", message: "Invalid appearance" }));
 						return;
 					}
-					handleStateUpdate(data);
+					handleStateUpdate(data, "socket");
 				} catch {
 					errorCount++;
 				}

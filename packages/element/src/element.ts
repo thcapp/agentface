@@ -57,6 +57,7 @@ export class OpenFaceElement extends HTMLElement {
 	private reducedMotionMql: MediaQueryList | null = null;
 	private faceLoadRequestId = 0;
 	private baseDefinition: FaceDefinition | null = null;
+	private beforeHold: { pack: string | FaceDefinition; outfit: string | null } | null = null;
 	private faceDefCache = new Map<string, FaceDefinition>();
 	private static sharedFaceCache = new Map<string, FaceDefinition>();
 	private static manifests = new Map<string, Promise<Map<string, string>>>();
@@ -363,8 +364,20 @@ export class OpenFaceElement extends HTMLElement {
 	}
 
 	private applyAppearance(data: Record<string, unknown>): void {
+		// An unconfigured local relay has no way of knowing this screen's URL,
+		// outfit or inline character. A second hold must not replace the first origin.
+		if (data.pack === null) {
+			if (!this.beforeHold) return;
+			data = this.beforeHold;
+		}
 		const ref = parsePackRef(data.pack);
 		if (!ref || ref.kind === "gallery") return;
+		if (typeof data.holdSeconds === "number") {
+			this.beforeHold ??= {
+				pack: this.getAttribute("face") || this.baseDefinition || "default",
+				outfit: this.getAttribute("outfit"),
+			};
+		} else this.beforeHold = null;
 		if (typeof data.outfit === "string") this.setAttribute("outfit", data.outfit);
 		else this.removeAttribute("outfit");
 		if (ref.kind === "builtin") {

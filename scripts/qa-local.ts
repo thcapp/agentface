@@ -1,0 +1,82 @@
+// Exercise the README's two screens against the built viewer and a disposable
+// in-process Bun relay. Never pick up an operator's saved look or credentials.
+import { equal, ok, deepEqual } from "node:assert/strict";
+import { chromium, type Page } from "playwright";
+
+for (const key of Object.keys(process.env)) {
+	if (key.startsWith("FACE_") || key.startsWith("OPENCLAW_")) delete process.env[key];
+}
+Object.assign(process.env, { FACE_PORT: "0", FACE_HOST: "127.0.0.1", FACE_SETTINGS_DB: ":memory:" });
+const { server } = await import("../packages/server/src/index.js");
+const base = `http://127.0.0.1:${server.port}`;
+const socket = `ws://127.0.0.1:${server.port}/ws/viewer`;
+const browser = await chromium.launch();
+const errors: string[] = [];
+const post = async (data: object, save = false) => {
+	const result = await fetch(base + (save ? "/api/config" : "/api/state"), {
+		method: save ? "PUT" : "POST", body: JSON.stringify(data),
+	});
+	equal(result.status, 200);
+};
+const hold = (pack: string, holdSeconds = 1) => post({ type: "appearance", pack, holdSeconds });
+const look = (tab: Page, name: string) => tab.waitForFunction(
+	name => document.querySelector("open-face")?.getAttribute("loaded-face") === name,
+	name, { timeout: 5000 },
+);
+const toggle = async (tab: Page, connect: boolean) => {
+	await tab.locator("open-face").evaluate((face, address) => {
+		if (address) face.setAttribute("server", address);
+		else face.removeAttribute("server");
+	}, connect ? socket : null);
+	await tab.waitForFunction(connected => (document.querySelector("open-face") as any).connected === connected, connect);
+};
+
+try {
+	const launch = async (query: string) => {
+		const tab = await browser.newPage({ viewport: { width: 480, height: 320 } });
+		tab.on("pageerror", error => errors.push(error.message));
+		await tab.route("**/*", route => route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+		await tab.goto(base + "/?face=classic" + query);
+		await look(tab, "classic");
+		await tab.waitForFunction(() => (document.querySelector("open-face") as any).connected);
+		return tab;
+	};
+	const [screen, obs] = await Promise.all([launch(""), launch("&bg=transparent&audio=0&captions=0")]);
+	equal(await obs.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), "rgba(0, 0, 0, 0)");
+	await post({ state: "thinking", emotion: "skeptical" });
+	for (const tab of [screen, obs]) {
+		await tab.waitForFunction(() => {
+			const face = document.querySelector("open-face") as any;
+			return face.state === "thinking" && face.emotion === "skeptical";
+		});
+		await look(tab, "classic");
+	}
+	await obs.locator("open-face").evaluate(face => face.setAttribute("outfit", "snow"));
+	await hold("owl", 10);
+	await Promise.all([look(screen, "owl"), look(obs, "owl")]);
+	await toggle(obs, false);
+	await toggle(obs, true);
+	await hold("frog");
+	await Promise.all([look(screen, "frog"), look(obs, "frog")]);
+	await toggle(obs, false);
+	await look(screen, "classic");
+	await look(obs, "frog");
+	await toggle(obs, true);
+	await look(obs, "classic");
+	equal(await obs.locator("open-face").getAttribute("outfit"), "snow");
+	await hold("owl");
+	await look(obs, "owl");
+	await post({ face: "robot" }, true);
+	await Promise.all([look(screen, "robot"), look(obs, "robot")]);
+	await toggle(obs, false);
+	await toggle(obs, true);
+	await post({ state: "waiting" });
+	await obs.waitForFunction(() => (document.querySelector("open-face") as any).state === "waiting");
+	await look(obs, "robot");
+	ok(!await obs.locator("open-face").getAttribute("outfit"));
+	deepEqual(errors, []);
+	console.log("PASS two local screens, transparent OBS, overlapping holds, reconnect and permanent choice");
+} finally {
+	await browser.close();
+	server.stop(true);
+}

@@ -175,6 +175,81 @@ async function viewer(relay: Relay): Promise<{ messages: any[]; close(): void }>
 	return { messages, close: () => socket.close() };
 }
 
+describe("who controls the sleep deadline", () => {
+	async function agent(relay: Relay) {
+		const socket = new WebSocket(`ws://127.0.0.1:${relay.port}/ws/agent`);
+		await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+		return socket;
+	}
+
+	async function close(socket: WebSocket) {
+		const closed = new Promise(resolve => { socket.onclose = resolve; });
+		socket.close();
+		await closed;
+	}
+
+	const pose = async (relay: Relay) => (await (await fetch(relay.url + "/api/state")).json()).state;
+
+	test("HTTP takes over before or after disconnect; only a socket-led face sleeps and stays asleep", async () => {
+		const [before, after, sleep, multiple, replacement] = await Promise.all(
+			Array.from({ length: 5 }, () => start({ FACE_IDLE_TIMEOUT: "5400" })),
+		);
+		const drive = async (relay: Relay) => {
+			const socket = await agent(relay);
+			socket.send(JSON.stringify({ state: "thinking" }));
+			for (let i = 0; i < 50 && await pose(relay) !== "thinking"; i++) await Bun.sleep(10);
+			expect(await pose(relay)).toBe("thinking");
+			return socket;
+		};
+		const first = await drive(before);
+		await fetch(before.url + "/api/state", json({ state: "waiting" }));
+		await close(first);
+		await close(await drive(after));
+		await fetch(after.url + "/api/state", json({ state: "waiting" }));
+		await close(await drive(sleep));
+		const other = await agent(multiple);
+		await close(await drive(multiple));
+		await close(await drive(replacement));
+		const back = await agent(replacement);
+
+		await Bun.sleep(5750);
+		expect(await Promise.all([before, after, sleep, multiple, replacement].map(pose)))
+			.toEqual(["waiting", "waiting", "sleeping", "idle", "idle"]);
+		const wake = await agent(sleep);
+		expect(await pose(sleep)).toBe("idle");
+		other.close();
+		back.close();
+		wake.close();
+	});
+});
+
+test("an unconfigured relay explicitly returns viewers to their local appearance", async () => {
+	const relay = await start();
+	const initial = await viewer(relay);
+	const hold = async (pack: string) => {
+		const res = await fetch(relay.url + "/api/state", json({ type: "appearance", pack, holdSeconds: 1 }));
+		expect(res.ok).toBe(true);
+	};
+	const looks = (v: typeof initial) => v.messages.filter(m => m.type === "appearance").map(m => m.pack);
+	await hold("owl");
+	await hold("frog");
+	const joining = await viewer(relay);
+	expect(looks(joining)).toEqual(["frog"]);
+	joining.close();
+	for (let i = 0; i < 60 && looks(initial).at(-1) !== null; i++) await Bun.sleep(30);
+	const rejoined = await viewer(relay);
+	expect(looks(initial)).toEqual([null, "owl", "frog", null]);
+	expect(looks(rejoined)).toEqual([null]);
+	const save = await fetch(relay.url + "/api/config", { ...json({ face: "default" }), method: "PUT" });
+	expect(save.ok).toBe(true);
+	const configured = await viewer(relay);
+	expect(looks(configured)).toEqual(["default"]);
+	expect(looks(rejoined)).toEqual([null, "default"]);
+	initial.close();
+	rejoined.close();
+	configured.close();
+});
+
 /** A tenth of a second of 16-bit tone, with a marker no loudness track could contain. */
 function clip(): Uint8Array {
 	const samples = 1600;
