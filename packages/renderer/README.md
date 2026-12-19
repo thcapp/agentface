@@ -82,7 +82,7 @@ Set via `geometry.mouth.style`: curve, cat, slit, zigzag, pixel, circle, fang, s
 
 ### Authoring an expressive face
 
-- Set `geometry.eyes.style` to `ink` for a glancing eye. When the pupil is disabled the whole eye moves; with a pupil the body of the eye travels less. Mixed eye styles use their own contours. Use the main Ink style for its action-specific glances, nods and alert spring.
+- Set `geometry.eyes.style` to `ink` for an expressive, curved lid. Gaze never slides the ink eye itself. Enable a contrasting pupil for visible gaze. Mixed eye styles use their own contours.
 - Under `states.<state>`, set `mouth` (opening), `mouthWidth`, `mouthAsym`, `happiness`, `confusion`, `squint`, `slopeL` and `slopeR` to shape the resting expression. Under `emotionDeltas.<emotion>`, add adjustments, including `winkLeft` and `winkRight` (0 open, 1 closed). A direct wink can still close an eye.
 - With `storybook`, `mouthRound` pulls the corners in for an O and `mouthTeeth` sets the visible bite. Use 0-1 in states, signed offsets in emotion deltas. The mouth blends completed resting poses, including the effects of `mouthMin`, `mouthMax` and `mouthMult`. Set `geometry.mouth.rendererByState.speaking` to `fill` for a talking mouth.
 - To speak, drive `amplitude` in Speaking or call `renderer.setArticulation(true)` over another awake action. Listening and sleeping do not articulate. Storybook replaces the resting jaw with the speech gesture, not the emotion. Physical mouth constraints still apply. Supply optional local timing with `renderer.setViseme(shape)`; see the [element example](../element/README.md#timed-speech). No recording or phoneme model is bundled in the renderer.
@@ -110,17 +110,19 @@ Set via `geometry.decorations[]`: freckles, tears, sweat, scar, stripes, sparkle
 
 ### Per-Eye Overrides
 
-Heterochromia support via `geometry.eyes.left` and `geometry.eyes.right` — each can override style, pupil shape, and color independently.
+Set `geometry.eyes.leftOverride` and `geometry.eyes.rightOverride` to change each eye's style, pupil shape, pupil color, specular shape or specular size independently.
 
 ### Dual-Color System
 
-Per-feature fill and stroke colors via `palette.eyes.fill`/`palette.eyes.stroke`, `palette.mouth.fill`/`palette.mouth.stroke`, etc.
+Per-feature fill and stroke colors use `palette.eyeFill`/`palette.eyeStroke` and `palette.mouthFill`/`palette.mouthStroke`.
 
 ### Pupil + Specular Separation
 
 Pupil and specular reflections are independent systems:
-- pupil: anatomical, usually darker, higher gaze follow (`eyes.pupil.lookFollow`)
-- specular: lighting cue, usually bright, lower gaze follow (`eyes.specular.lookFollow`)
+- pupil: anatomical, usually darker, higher gaze follow (`geometry.eyes.pupil.lookFollow`)
+- specular: lighting cue, usually bright, lower gaze follow (`geometry.eyes.specular.lookFollow`)
+
+The master switch is `geometry.eyes.pupil.enabled`. On an enabled pupil, `visibleByState` wins over `visibleByEmotion` (primary emotion); an unlisted combination shows the pupil. For example, `"visibleByEmotion": {"happy": false}` plus `"visibleByState": {"speaking": true}` hides a happy pupil except while speaking. Leave both maps out for ordinary eyes. Neither map changes the shine.
 
 Specular position is driven by pack-configured base shift plus bounded gaze displacement:
 - base: `specular.shiftX/shiftY` (normalized 0-1 within eye bounds)

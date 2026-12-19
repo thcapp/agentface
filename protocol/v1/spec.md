@@ -422,8 +422,10 @@ Physics runs at a fixed 120Hz timestep with substep cap and long-frame reset for
 
 ### Eye Submodules
 
-- `geometry.eyes.pupil` — `color`, `size`, `gazeStrength` (pupil follows gaze)
-- `geometry.eyes.eyelid` — `cover`, `color` (lid overlay)
+- `geometry.eyes.pupil`: `enabled`, `shape`, `color`, `size`, `shiftX`, `shiftY`, `lookFollow`. Position starts at (0.5, 0.5); 0 disables gaze travel and 1 gives full travel.
+- `pupil.visibleByState` and `pupil.visibleByEmotion`: optional boolean maps keyed by state and primary emotion. For an enabled pupil the first defined value wins, in that order. Otherwise the pupil is visible. A disabled pupil is always hidden.
+- `geometry.eyes.specular`: independent reflection with its own shape, size, shift, alpha and gaze settings. The shared color is `palette.specular`.
+- `geometry.eyes.eyelid`: `renderer`, `strength`, `color` (lid overlay).
 - `geometry.eyes.style`: one of the [supported eye styles](../../packages/renderer/src/options.ts).
 
 ### Brow Configuration
