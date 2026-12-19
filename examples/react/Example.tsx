@@ -1,13 +1,13 @@
 "use client";
 
-import type { FaceEmotion, FaceState, OpenFaceElement } from "@agentface/element";
+import type { FaceEmotion, FaceState, AgentFaceElement } from "@agentface/element";
 import { type HTMLAttributes, type RefAttributes, useEffect, useRef, useState } from "react";
 
 declare module "react" {
 	namespace JSX {
 		interface IntrinsicElements {
-			"agent-face": HTMLAttributes<OpenFaceElement> &
-				RefAttributes<OpenFaceElement> & {
+			"agent-face": HTMLAttributes<AgentFaceElement> &
+				RefAttributes<AgentFaceElement> & {
 					face?: string;
 					state?: FaceState;
 					emotion?: FaceEmotion;
@@ -17,7 +17,7 @@ declare module "react" {
 }
 
 export default function Example() {
-	const ref = useRef<OpenFaceElement>(null);
+	const ref = useRef<AgentFaceElement>(null);
 	const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
 	const [thinking, setThinking] = useState(false);
 	const [active, setActive] = useState<FaceState>("idle");
