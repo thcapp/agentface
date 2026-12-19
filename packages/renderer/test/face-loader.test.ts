@@ -431,6 +431,28 @@ describe("applyFaceDefinition", () => {
 		expect(geom.mouthRenderer).toBe("fill");
 	});
 
+	test("keeps zeroes, ignores wrong types and filters renderer overrides by feature", () => {
+		const geom = createDefaultGeometry();
+		const def = {
+			meta: { name: "Mixed overrides" },
+			geometry: {
+				eyes: { style: "oval", baseWidth: 0.06, baseHeight: 0.08, spacing: 0.16 },
+				mouth: { width: 0.16, style: "curve", rendererByState: { idle: "line", thinking: "block", happy: "fill" } },
+				brows: { rendererByEmotion: { happy: "block", sad: "fill", idle: "line" } },
+				body: { motion: { tiltFollow: 0, idleSway: "0" } },
+			},
+			palette: { states: {} },
+			accessories: [{ id: "frames", type: "glasses", shape: "rect", anchor: { x: 0, y: 0 }, lensAlpha: 0, frameWidth: "1" }],
+		} as unknown as FaceDefinition;
+		geom.bodyMotionIdleSway = 9;
+		applyFaceDefinition(def, geom, createStateColors(), createEmotionColors());
+		expect(geom.bodyMotionTiltFollow).toBe(0);
+		expect(geom.bodyMotionIdleSway).toBe(createDefaultGeometry().bodyMotionIdleSway);
+		expect(geom.mouthRendererByState).toEqual({ idle: "line" });
+		expect(geom.browRendererByEmotion).toEqual({ happy: "block" });
+		expect(geom.accessories[0]).toMatchObject({ lensAlpha: 0, frameWidth: undefined });
+	});
+
 	test("resets renderer maps correctly when switching between real face packs", () => {
 		const root = resolve(import.meta.dir, "../../..");
 		const classicDef = JSON.parse(readFileSync(resolve(root, "faces/community/classic.face.json"), "utf8")) as FaceDefinition;

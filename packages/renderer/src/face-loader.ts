@@ -40,7 +40,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function readNumber(value: unknown, fallback: number): number {
+function readNumber(value: unknown): number | undefined;
+function readNumber(value: unknown, fallback: number): number;
+function readNumber(value: unknown, fallback?: number) {
 	return typeof value === "number" ? value : fallback;
 }
 
@@ -157,12 +159,12 @@ function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 			type: "antenna",
 			segments,
 			segmentLength: raw.segmentLength,
-			restAngle: typeof raw.restAngle === "number" ? raw.restAngle : undefined,
-			restCurve: typeof raw.restCurve === "number" ? raw.restCurve : undefined,
-			tipCurl: typeof raw.tipCurl === "number" ? raw.tipCurl : undefined,
+			restAngle: raw.restAngle,
+			restCurve: raw.restCurve,
+			tipCurl: raw.tipCurl,
 			thickness,
 			tipShape: raw.tipShape === "circle" || raw.tipShape === "diamond" ? raw.tipShape : "circle",
-			tipSize: typeof raw.tipSize === "number" ? raw.tipSize : 0.012,
+			tipSize: readNumber(raw.tipSize, 0.012),
 			tipColor: typeof raw.tipColor === "string" ? raw.tipColor : undefined,
 			symmetry: raw.symmetry === "mirrorX" ? "mirrorX" : "none",
 			physics,
@@ -176,12 +178,12 @@ function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 		...common,
 		type: "glasses",
 		shape: raw.shape,
-		frameWidth: typeof raw.frameWidth === "number" ? raw.frameWidth : undefined,
-		frameHeight: typeof raw.frameHeight === "number" ? raw.frameHeight : undefined,
-		bridgeWidth: typeof raw.bridgeWidth === "number" ? raw.bridgeWidth : undefined,
-		lineWidth: typeof raw.lineWidth === "number" ? raw.lineWidth : undefined,
-		followEyes: typeof raw.followEyes === "number" ? raw.followEyes : undefined,
-		lensAlpha: typeof raw.lensAlpha === "number" ? raw.lensAlpha : undefined,
+		frameWidth: readNumber(raw.frameWidth),
+		frameHeight: readNumber(raw.frameHeight),
+		bridgeWidth: readNumber(raw.bridgeWidth),
+		lineWidth: readNumber(raw.lineWidth),
+		followEyes: readNumber(raw.followEyes),
+		lensAlpha: readNumber(raw.lensAlpha),
 	};
 }
 
@@ -284,6 +286,20 @@ function normalizeMouthStyle(style: string): FaceGeometry["mouthStyle"] {
 
 function normalizeSpecularShape(shape: string): FaceGeometry["specularShape"] {
 	return isOption(SPECULAR_SHAPES, shape) ? shape : "circle";
+}
+
+function rendererMap<K extends string, T extends string>(
+	raw: unknown,
+	keys: readonly K[],
+	options: readonly T[],
+): Partial<Record<K, T>> {
+	const result: Partial<Record<K, T>> = {};
+	if (!raw || typeof raw !== "object") return result;
+	for (const key of keys) {
+		const value = (raw as Record<string, unknown>)[key];
+		if (isOption(options, value)) result[key] = value;
+	}
+	return result;
 }
 
 /** Keeps only the listed keys whose value is true or false. */
@@ -474,6 +490,14 @@ export function applyFaceDefinition(
 	Object.assign(stateColors, DEFAULT_STATE_COLORS);
 	Object.assign(emotionColors, DEFAULT_EMOTION_COLORS);
 
+	type NumericField = {
+		[K in keyof FaceGeometry]-?: FaceGeometry[K] extends number ? K : never;
+	}[keyof FaceGeometry];
+	// Only for fields that accept zero and ignore non-numeric input.
+	function setNumber(key: NumericField, value: unknown) {
+		if (typeof value === "number") geom[key] = value;
+	}
+
 	const g = def.geometry;
 	const e = g.eyes;
 	const m = g.mouth;
@@ -514,11 +538,11 @@ export function applyFaceDefinition(
 	geom.accessories = parts.accessories;
 	if (headRecord && typeof headRecord === "object") {
 		const head = headRecord as Record<string, unknown>;
-		if (typeof head.width === "number") geom.headW = head.width;
-		if (typeof head.height === "number") geom.headH = head.height;
-		if (typeof head.verticalPosition === "number") geom.headY = head.verticalPosition;
-		if (typeof head.radius === "number") geom.headRadius = head.radius;
-		if (typeof head.strokeWidth === "number") geom.headStrokeW = head.strokeWidth;
+		setNumber("headW", head.width);
+		setNumber("headH", head.height);
+		setNumber("headY", head.verticalPosition);
+		setNumber("headRadius", head.radius);
+		setNumber("headStrokeW", head.strokeWidth);
 	}
 
 	// Eye geometry
@@ -537,20 +561,20 @@ export function applyFaceDefinition(
 		const specular = eyesRecord.specular as Record<string, unknown>;
 		if (typeof specular.enabled === "boolean") geom.specularEnabled = specular.enabled;
 		if (typeof specular.shape === "string") geom.specularShape = normalizeSpecularShape(specular.shape as string);
-		if (typeof specular.size === "number") geom.specularSize = specular.size;
-		if (typeof specular.shiftX === "number") geom.specularShiftX = specular.shiftX;
-		if (typeof specular.shiftY === "number") geom.specularShiftY = specular.shiftY;
-		if (typeof specular.lookFollow === "number") geom.specularLookFollow = specular.lookFollow;
-		if (typeof specular.alpha === "number") geom.specularAlpha = specular.alpha;
+		setNumber("specularSize", specular.size);
+		setNumber("specularShiftX", specular.shiftX);
+		setNumber("specularShiftY", specular.shiftY);
+		setNumber("specularLookFollow", specular.lookFollow);
+		setNumber("specularAlpha", specular.alpha);
 	}
 	if (eyesRecord.pupil && typeof eyesRecord.pupil === "object") {
 		const pupil = eyesRecord.pupil as Record<string, unknown>;
 		if (typeof pupil.enabled === "boolean") geom.pupilEnabled = pupil.enabled;
 		if (typeof pupil.shape === "string") geom.pupilShape = pupil.shape as FaceGeometry["pupilShape"];
-		if (typeof pupil.size === "number") geom.pupilSize = pupil.size;
-		if (typeof pupil.shiftX === "number") geom.pupilShiftX = pupil.shiftX;
-		if (typeof pupil.shiftY === "number") geom.pupilShiftY = pupil.shiftY;
-		if (typeof pupil.lookFollow === "number") geom.pupilLookFollow = pupil.lookFollow;
+		setNumber("pupilSize", pupil.size);
+		setNumber("pupilShiftX", pupil.shiftX);
+		setNumber("pupilShiftY", pupil.shiftY);
+		setNumber("pupilLookFollow", pupil.lookFollow);
 		if (typeof pupil.color === "string") geom.pupilColor = pupil.color;
 		geom.pupilVisibleByState = booleanMap(pupil.visibleByState, STATES);
 		geom.pupilVisibleByEmotion = booleanMap(pupil.visibleByEmotion, EMOTIONS);
@@ -558,7 +582,7 @@ export function applyFaceDefinition(
 	if (eyesRecord.eyelid && typeof eyesRecord.eyelid === "object") {
 		const eyelid = eyesRecord.eyelid as Record<string, unknown>;
 		if (isOption(EYELID_RENDERERS, eyelid.renderer)) geom.eyelidRenderer = eyelid.renderer;
-		if (typeof eyelid.strength === "number") geom.eyelidStrength = eyelid.strength;
+		setNumber("eyelidStrength", eyelid.strength);
 		if (typeof eyelid.color === "string") geom.eyelidColor = eyelid.color;
 	}
 	if (eyesRecord.eyelash && typeof eyesRecord.eyelash === "object") {
@@ -567,8 +591,8 @@ export function applyFaceDefinition(
 	}
 	if (eyesRecord.constraints && typeof eyesRecord.constraints === "object") {
 		const c = eyesRecord.constraints as Record<string, unknown>;
-		if (typeof c.scaleMin === "number") geom.eyeScaleMin = c.scaleMin;
-		if (typeof c.scaleMax === "number") geom.eyeScaleMax = c.scaleMax;
+		setNumber("eyeScaleMin", c.scaleMin);
+		setNumber("eyeScaleMax", c.scaleMax);
 	}
 	// Per-eye overrides (heterochromia, mixed styles)
 	geom.eyeLeftOverride = normalizePerEyeOverride(eyesRecord.leftOverride);
@@ -578,31 +602,17 @@ export function applyFaceDefinition(
 	if (typeof m.style === "string") geom.mouthStyle = normalizeMouthStyle(m.style);
 	geom.mouthOpticalSizing = m.opticalSizing ?? false;
 	if (isOption(MOUTH_RENDERERS, mouthRecord.renderer)) geom.mouthRenderer = mouthRecord.renderer;
-	geom.mouthRendererByState = {};
-	geom.mouthRendererByEmotion = {};
-	const byState = mouthRecord.rendererByState;
-	if (byState && typeof byState === "object") {
-		for (const s of STATES) {
-			const v = (byState as Record<string, unknown>)[s];
-			if (isOption(MOUTH_RENDERERS, v)) geom.mouthRendererByState[s] = v;
-		}
-	}
-	const byEmotion = mouthRecord.rendererByEmotion;
-	if (byEmotion && typeof byEmotion === "object") {
-		for (const eKey of EMOTIONS) {
-			const v = (byEmotion as Record<string, unknown>)[eKey];
-			if (isOption(MOUTH_RENDERERS, v)) geom.mouthRendererByEmotion[eKey] = v;
-		}
-	}
+	geom.mouthRendererByState = rendererMap(m.rendererByState, STATES, MOUTH_RENDERERS);
+	geom.mouthRendererByEmotion = rendererMap(m.rendererByEmotion, EMOTIONS, MOUTH_RENDERERS);
 	if (m.width) geom.mouthW = m.width;
 	if (m.verticalPosition !== undefined) geom.mouthY = m.verticalPosition;
 	if (m.speakingBase !== undefined) geom.speakBase = m.speakingBase;
 	if (mouthRecord.constraints && typeof mouthRecord.constraints === "object") {
 		const c = mouthRecord.constraints as Record<string, unknown>;
-		if (typeof c.openMin === "number") geom.mouthOpenMin = c.openMin;
-		if (typeof c.openMax === "number") geom.mouthOpenMax = c.openMax;
-		if (typeof c.widthMin === "number") geom.mouthWidthMin = c.widthMin;
-		if (typeof c.widthMax === "number") geom.mouthWidthMax = c.widthMax;
+		setNumber("mouthOpenMin", c.openMin);
+		setNumber("mouthOpenMax", c.openMax);
+		setNumber("mouthWidthMin", c.widthMin);
+		setNumber("mouthWidthMax", c.widthMax);
 	}
 
 	// Brow geometry
@@ -618,26 +628,12 @@ export function applyFaceDefinition(
 		if (b.range !== undefined) geom.browRange = b.range;
 		if (b.curveRange !== undefined) geom.browCurve = b.curveRange;
 		if (b.verticalOffset !== undefined) geom.browVert = b.verticalOffset;
-		geom.browRendererByState = {};
-		geom.browRendererByEmotion = {};
-		const byState = (b as Record<string, unknown>).rendererByState;
-		if (byState && typeof byState === "object") {
-			for (const s of STATES) {
-				const v = (byState as Record<string, unknown>)[s];
-				if (isOption(BROW_RENDERERS, v)) geom.browRendererByState[s] = v;
-			}
-		}
-		const byEmotion = (b as Record<string, unknown>).rendererByEmotion;
-		if (byEmotion && typeof byEmotion === "object") {
-			for (const eKey of EMOTIONS) {
-				const v = (byEmotion as Record<string, unknown>)[eKey];
-				if (isOption(BROW_RENDERERS, v)) geom.browRendererByEmotion[eKey] = v;
-			}
-		}
+		geom.browRendererByState = rendererMap(b.rendererByState, STATES, BROW_RENDERERS);
+		geom.browRendererByEmotion = rendererMap(b.rendererByEmotion, EMOTIONS, BROW_RENDERERS);
 		if ((b as Record<string, unknown>).constraints && typeof (b as Record<string, unknown>).constraints === "object") {
 			const c = (b as Record<string, unknown>).constraints as Record<string, unknown>;
-			if (typeof c.min === "number") geom.browMin = c.min;
-			if (typeof c.max === "number") geom.browMax = c.max;
+			setNumber("browMin", c.min);
+			setNumber("browMax", c.max);
 		}
 	}
 	const locks = (g as Record<string, unknown>).locks;
@@ -660,8 +656,8 @@ export function applyFaceDefinition(
 	if (noseRecord && typeof noseRecord === "object") {
 		const nose = noseRecord as Record<string, unknown>;
 		if (isOption(NOSE_STYLES, nose.style)) geom.noseStyle = nose.style;
-		if (typeof nose.size === "number") geom.noseSize = nose.size;
-		if (typeof nose.verticalPosition === "number") geom.noseVerticalPosition = nose.verticalPosition;
+		setNumber("noseSize", nose.size);
+		setNumber("noseVerticalPosition", nose.verticalPosition);
 		if (typeof nose.color === "string") geom.noseColor = nose.color;
 	}
 	// Nose palette color
@@ -672,50 +668,50 @@ export function applyFaceDefinition(
 		const body = bodyRecord as Record<string, unknown>;
 		geom.bodyEnabled = typeof body.enabled === "boolean" ? body.enabled : true;
 		if (isRecord(body.anchor)) {
-			if (typeof body.anchor.x === "number") geom.bodyAnchorX = body.anchor.x;
-			if (typeof body.anchor.y === "number") geom.bodyAnchorY = body.anchor.y;
+			setNumber("bodyAnchorX", body.anchor.x);
+			setNumber("bodyAnchorY", body.anchor.y);
 		}
 		if (isOption(BODY_SHAPES, body.shape)) {
 			geom.bodyShape = body.shape;
 		}
-		if (typeof body.width === "number") geom.bodyW = body.width;
-		if (typeof body.height === "number") geom.bodyH = body.height;
-		if (typeof body.radius === "number") geom.bodyRadius = body.radius;
+		setNumber("bodyW", body.width);
+		setNumber("bodyH", body.height);
+		setNumber("bodyRadius", body.radius);
 		if (isRecord(body.neck)) {
 			if (typeof body.neck.enabled === "boolean") geom.bodyNeckEnabled = body.neck.enabled;
-			if (typeof body.neck.width === "number") geom.bodyNeckW = body.neck.width;
-			if (typeof body.neck.height === "number") geom.bodyNeckH = body.neck.height;
-			if (typeof body.neck.offsetY === "number") geom.bodyNeckOffsetY = body.neck.offsetY;
+			setNumber("bodyNeckW", body.neck.width);
+			setNumber("bodyNeckH", body.neck.height);
+			setNumber("bodyNeckOffsetY", body.neck.offsetY);
 		}
 		if (isRecord(body.shoulders)) {
 			if (typeof body.shoulders.enabled === "boolean") geom.bodyShouldersEnabled = body.shoulders.enabled;
-			if (typeof body.shoulders.width === "number") geom.bodyShouldersW = body.shoulders.width;
-			if (typeof body.shoulders.slope === "number") geom.bodyShouldersSlope = body.shoulders.slope;
-			if (typeof body.shoulders.thickness === "number") geom.bodyShouldersThick = body.shoulders.thickness;
+			setNumber("bodyShouldersW", body.shoulders.width);
+			setNumber("bodyShouldersSlope", body.shoulders.slope);
+			setNumber("bodyShouldersThick", body.shoulders.thickness);
 		}
 		if (isRecord(body.arms)) {
 			if (typeof body.arms.enabled === "boolean") geom.bodyArmsEnabled = body.arms.enabled;
 			if (isOption(BODY_ARM_STYLES, body.arms.style)) {
 				geom.bodyArmsStyle = body.arms.style;
 			}
-			if (typeof body.arms.spread === "number") geom.bodyArmsSpread = body.arms.spread;
-			if (typeof body.arms.drop === "number") geom.bodyArmsDrop = body.arms.drop;
-			if (typeof body.arms.bend === "number") geom.bodyArmsBend = body.arms.bend;
-			if (typeof body.arms.thickness === "number") geom.bodyArmsThick = body.arms.thickness;
+			setNumber("bodyArmsSpread", body.arms.spread);
+			setNumber("bodyArmsDrop", body.arms.drop);
+			setNumber("bodyArmsBend", body.arms.bend);
+			setNumber("bodyArmsThick", body.arms.thickness);
 		}
 		if (geom.bodyArmsStyle === "none") geom.bodyArmsEnabled = false;
 		if (isRecord(body.motion)) {
-			if (typeof body.motion.breathFollow === "number") geom.bodyMotionBreathFollow = body.motion.breathFollow;
-			if (typeof body.motion.tiltFollow === "number") geom.bodyMotionTiltFollow = body.motion.tiltFollow;
-			if (typeof body.motion.weightShift === "number") geom.bodyMotionWeightShift = body.motion.weightShift;
-			if (typeof body.motion.idleSway === "number") geom.bodyMotionIdleSway = body.motion.idleSway;
-			if (typeof body.motion.idleSwayRate === "number") geom.bodyMotionIdleSwayRate = body.motion.idleSwayRate;
-			if (typeof body.motion.speakingBob === "number") geom.bodyMotionSpeakingBob = body.motion.speakingBob;
+			setNumber("bodyMotionBreathFollow", body.motion.breathFollow);
+			setNumber("bodyMotionTiltFollow", body.motion.tiltFollow);
+			setNumber("bodyMotionWeightShift", body.motion.weightShift);
+			setNumber("bodyMotionIdleSway", body.motion.idleSway);
+			setNumber("bodyMotionIdleSwayRate", body.motion.idleSwayRate);
+			setNumber("bodyMotionSpeakingBob", body.motion.speakingBob);
 		}
 		if (isRecord(body.constraints)) {
-			if (typeof body.constraints.maxTilt === "number") geom.bodyMaxTilt = body.constraints.maxTilt;
-			if (typeof body.constraints.maxShiftX === "number") geom.bodyMaxShiftX = body.constraints.maxShiftX;
-			if (typeof body.constraints.maxShiftY === "number") geom.bodyMaxShiftY = body.constraints.maxShiftY;
+			setNumber("bodyMaxTilt", body.constraints.maxTilt);
+			setNumber("bodyMaxShiftX", body.constraints.maxShiftX);
+			setNumber("bodyMaxShiftY", body.constraints.maxShiftY);
 		}
 	}
 
@@ -799,7 +795,7 @@ export function applyFaceDefinition(
 			bodyArmsExplicit = true;
 		}
 		if (typeof bodyPalette.shadow === "string") geom.bodyShadowColor = bodyPalette.shadow;
-		if (typeof bodyPalette.shadowAlpha === "number") geom.bodyShadowAlpha = bodyPalette.shadowAlpha;
+		setNumber("bodyShadowAlpha", bodyPalette.shadowAlpha);
 	}
 	// Keep feature-follow defaults unless explicitly overridden.
 	if (!(eyesRecord.pupil && typeof (eyesRecord.pupil as Record<string, unknown>).color === "string")) {
