@@ -1,7 +1,7 @@
 // A hosted face's viewer link is public. What reaches it is the owner's choice.
 import { expect, test } from "bun:test";
 import worker from "../src/worker.js";
-import { fakeCloudflare } from "./fake-cloudflare.js";
+import { fakeCloudflare, PACK } from "./fake-cloudflare.js";
 
 const OWNER = "alice-gh";
 const claimed = () => fakeCloudflare({ "face:alice": { username: "alice", apiKey: "k", face: "default", config: {}, githubUser: OWNER } });
@@ -60,6 +60,7 @@ test("the owner can share captions and voice, and take them back at once", async
 	const cloud = claimed();
 	const seen = cloud.watch("alice");
 	expect((await share(cloud, { captions: true, voice: true })).status).toBe(200);
+	expect(seen).toEqual([]);
 	await speakSecret(cloud);
 	expect(seen.find(m => m.type === "state" && m.text)?.text).toBe("Your PIN is 4321");
 	expect(seen.find(m => m.type === "state" && m.detail)?.detail).toContain("diary");
@@ -71,6 +72,31 @@ test("the owner can share captions and voice, and take them back at once", async
 	await speakSecret(cloud);
 	expect(JSON.stringify(seen)).not.toContain("4321");
 	expect(seen.filter(m => m.type === "audio")).toHaveLength(2);
+});
+
+test("a removed Gallery pack cannot block revocation or turn a sharing edit into a face swap", async () => {
+	const cloud = claimed();
+	const seen = cloud.watch("alice");
+	cloud.kv.set("gallery:paper", JSON.stringify({ id: "paper", pack: PACK }));
+	expect((await share(cloud, { pack: "gallery:paper", captions: true, voice: true })).status).toBe(200);
+	expect(seen).toMatchObject([{ type: "appearance", pack: PACK }]);
+	cloud.kv.delete("gallery:paper");
+	seen.length = 0;
+
+	expect((await share(cloud, { captions: false, voice: false })).status).toBe(200);
+	expect(seen).toEqual([]);
+	expect(cloud.json("face:alice").config).toEqual({ pack: "gallery:paper", captions: false, voice: false });
+	for (const sleep of [false, true]) {
+		if (sleep) await cloud.sleep("alice");
+		seen.length = 0;
+		await speakSecret(cloud);
+		expect(seen.filter(m => m.type === "state").map(m => [m.text, m.detail])).toEqual([[null, null], [null, null]]);
+		expect(seen.filter(m => m.type === "audio-level")).toHaveLength(2);
+		expect(seen.some(m => m.type === "audio")).toBe(false);
+	}
+
+	expect((await share(cloud, { pack: "gallery:missing", voice: true })).status).toBe(400);
+	expect(cloud.json("face:alice").config.voice).toBe(false);
 });
 
 test("the choice survives the room sleeping", async () => {

@@ -180,10 +180,14 @@ export async function changeRecord(ctx: DurableObjectState, env: RecordEnv, chan
 		const updated = structuredClone(record);
 		const error = applySettings(updated, change.updates);
 		if (error) return reply({ error }, error === "Settings are too large" ? 413 : 400);
-		const appearance = await savedAppearance(updated, env.FACE_REGISTRY);
-		if (!appearance) return reply({ error: "Unknown character" }, 400);
+		// Owners must be able to revoke sharing even if their Gallery pack has disappeared.
+		const updates = change.updates;
+		const changesLook = isRecord(updates) && (updates.face !== undefined ||
+			(isRecord(updates.config) && (updates.config.pack !== undefined || updates.config.outfit !== undefined)));
+		const appearance = changesLook ? await savedAppearance(updated, env.FACE_REGISTRY) : null;
+		if (changesLook && !appearance) return reply({ error: "Unknown character" }, 400);
 		await saveRecord(ctx, env, updated);
-		publish(appearance);
+		if (appearance) publish(appearance);
 		return reply({ ok: true, username: updated.username, face: updated.face, config: updated.config });
 	} catch {
 		return reply({ error: "Registry unavailable" }, 503);
