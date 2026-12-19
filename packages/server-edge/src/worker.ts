@@ -10,6 +10,7 @@ import { type Actor, needsKey, providedKey } from "./face-record.js";
 import { isReservedPathSegment } from "./username-policy.js";
 import { handleAuthCallback, handleAuthLogin, handleAuthLogout, handleAuthMe } from "./auth-routes.js";
 import { handleGalleryGet, handleGalleryList, handleGallerySubmit } from "./gallery-routes.js";
+import { callGallery } from "./rooms.js";
 import {
 	handleAccountClaimDelete,
 	handleAccountClaims,
@@ -172,6 +173,16 @@ async function route(request: Request, env: Env): Promise<Response> {
 		return handleGallerySubmit(request, env, cors);
 	}
 	if (url.pathname === "/api/gallery" && request.method === "GET") {
+		const size = url.searchParams.get("limit");
+		const after = url.searchParams.get("after");
+		if (size !== null || after !== null) {
+			if (!size || !/^[1-9]\d{0,2}$/.test(size) || Number(size) > 500 ||
+				(after !== null && !/^[a-zA-Z0-9-]{1,80}$/.test(after))) {
+				return Response.json({ error: "Invalid gallery page" }, { status: 400, headers: cors });
+			}
+			if (!env.FACE_REGISTRY) return Response.json({ items: [], next: null }, { headers: cors });
+			return callGallery(env, { action: "publicPage", limit: Number(size), after }, cors);
+		}
 		return handleGalleryList(env, cors);
 	}
 	if (url.pathname.startsWith("/api/gallery/") && request.method === "GET") {

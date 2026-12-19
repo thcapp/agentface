@@ -134,6 +134,7 @@ Community gallery for user-submitted face packs. When GitHub sign-in is configur
 |--------|------|------|-------------|
 | `POST` | `/api/gallery` | Session when OAuth is enabled | Submit a pack under your signed-in GitHub name |
 | `GET` | `/api/gallery` | None | List all gallery packs (metadata only) |
+| `GET` | `/api/gallery?limit=500` | None | Public metadata in ID order. Supply `limit` (1-500) on every request. Response: `{items, next}`; pass a non-null `next` as `after` for the next page (exclusive). No snapshot across concurrent edits. |
 | `GET` | `/api/gallery/:id` | None | Get a single gallery pack (full JSON) |
 
 ### Admin API

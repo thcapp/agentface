@@ -29,6 +29,7 @@ export interface GalleryRecord extends GalleryIndexEntry {
 
 export type GalleryRequest =
 	| { action: "list" }
+	| { action: "publicPage"; limit: number; after: string | null }
 	| { action: "publish"; record: GalleryRecord }
 	| { action: "count"; id: string }
 	| { action: "update"; id: string; updates: Record<string, unknown> }
@@ -84,6 +85,15 @@ export async function galleryHandler(ctx: DurableObjectState, env: GalleryEnv, r
 	try {
 		await build(ctx, kv);
 		if (request.action === "list") return reply(await entries(ctx));
+		if (request.action === "publicPage") {
+			// Use key order, not a sorted copy of the full listing. One extra row tells us if there is more.
+			const { limit, after } = request;
+			const page = await ctx.storage.list<GalleryIndexEntry>({
+				prefix: "entry:", limit: limit + 1, ...(after && { startAfter: entryKey(after) }),
+			});
+			const items = [...page.values()].slice(0, limit).map(({ authorId: _owner, ...entry }) => entry);
+			return reply({ items, next: page.size > limit ? items[limit - 1].id : null });
+		}
 
 		if (request.action === "publish") {
 			await kv.put(`gallery:${request.record.id}`, JSON.stringify(request.record));

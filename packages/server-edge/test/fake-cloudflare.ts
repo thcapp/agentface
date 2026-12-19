@@ -9,7 +9,7 @@ Object.assign(globalThis, { WebSocketRequestResponsePair: RequestResponsePair })
 /** One room's storage, alarm and sockets. They outlive the FaceRoom, which Cloudflare drops when a room sleeps. */
 export function fakeRoom(env: unknown, sockets: { viewer?: object[]; agent?: object[] } = {}, stored: Record<string, unknown> = {}) {
 	const store = new Map<string, unknown>(Object.entries(stored));
-	const counts = { writes: 0, alarms: 0 };
+	const counts = { writes: 0, alarms: 0, listed: 0 };
 	const knownAgents = new Set<object>();
 	let alarm: number | null = null;
 	let autoResponse: RequestResponsePair | null = null;
@@ -19,7 +19,11 @@ export function fakeRoom(env: unknown, sockets: { viewer?: object[]; agent?: obj
 			get: async (key: string) => structuredClone(store.get(key)),
 			put: async (key: string, value: unknown) => { counts.writes++; store.set(key, structuredClone(value)); },
 			delete: async (key: string) => store.delete(key),
-			list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([key]) => key.startsWith(prefix))),
+			list: async ({ prefix, startAfter, limit }: { prefix: string; startAfter?: string; limit?: number }) => {
+				const keys = [...store.keys()].filter(key => key.startsWith(prefix) && (!startAfter || key > startAfter)).sort().slice(0, limit);
+				counts.listed += keys.length;
+				return new Map(keys.map(key => [key, store.get(key)]));
+			},
 			getAlarm: async () => alarm,
 			setAlarm: async (at: number) => { counts.alarms++; alarm = at; },
 			deleteAlarm: async () => { alarm = null; },
