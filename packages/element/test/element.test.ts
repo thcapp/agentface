@@ -84,6 +84,7 @@ describe("audio playback lifecycle", () => {
 			ttsLastText: "",
 			ttsPendingText: "",
 			audioEnabled: true,
+			audioSource: null,
 			audioAuthoritative: false,
 			audioPlaying: false,
 			audioQueue: [],
@@ -110,6 +111,7 @@ describe("audio playback lifecycle", () => {
 			},
 			// real implementations under test
 			wsDisconnect: P.wsDisconnect,
+			resetSpeech: P.resetSpeech,
 			stopAmplitudeLoop: P.stopAmplitudeLoop,
 			showText: P.showText,
 			handleAudioMessage: P.handleAudioMessage,
@@ -199,9 +201,64 @@ describe("audio playback lifecycle", () => {
 		expect(stub.audioSeq).toBe(4);
 	});
 
-	// Both servers broadcast the state message (with the text) before the sequence,
-	// so speech has already started when audio-seq lands. Cancelling it is right only
-	// if real audio follows; otherwise the utterance was cut off mid-word and lost.
+	test("a new line cannot replay the previous line's pending browser speech", async () => {
+		call("handleAudioMessage", { type: "audio-seq", seq: 1, expectAudio: true });
+		call("ttsSpeak", "old");
+		call("handleAudioMessage", { type: "audio-seq", seq: 2, expectAudio: true });
+		await sleep(30);
+		expect(spoken).toEqual([]);
+	});
+
+	test("loading browser voices cannot bring a superseded line back", () => {
+		let ready!: () => void;
+		Object.assign(window.speechSynthesis, {
+			getVoices: () => [],
+			addEventListener: (_: string, callback: () => void) => { ready = callback; },
+		});
+		stub.isConnected = true;
+		call("handleAudioMessage", { type: "audio-seq", seq: 1, expectAudio: false });
+		call("ttsSpeak", "old");
+		call("handleAudioMessage", { type: "audio-seq", seq: 2, expectAudio: false });
+		Object.assign(window.speechSynthesis, { getVoices: () => [{}] });
+		call("ttsSpeak", "replacement");
+		ready();
+		expect(spoken).toEqual(["replacement"]);
+	});
+
+	test("a scheduled browser utterance is cancelled even before onstart", () => {
+		call("handleAudioMessage", { type: "audio-seq", seq: 1, expectAudio: false });
+		call("ttsSpeak", "old");
+		const voice = stub.ttsUtterance as SpeechSynthesisUtterance;
+		expect(stub.ttsSpeaking).toBe(false);
+		call("handleAudioMessage", { type: "audio-seq", seq: 2, expectAudio: false });
+		expect(voice.onstart).toBeNull();
+		expect(stub.ttsUtterance).toBeNull();
+		call("ttsSpeak", "replacement");
+		expect(spoken).toEqual(["old", "replacement"]);
+	});
+
+	for (const expectAudio of [false, true]) {
+		test("active WAV stops before replacement " + (expectAudio ? "audio" : "text"), () => {
+			call("handleAudioMessage", { type: "audio-seq", seq: 1 });
+			call("handleAudioMessage", { type: "audio", seq: 1, data: "one" });
+			let stopped = false;
+			const source = { onended: () => {}, stop() { stopped = true; } };
+			stub.audioSource = source;
+			stub.audioQueue = ["queued"];
+			call("handleAudioMessage", { type: "audio-seq", seq: 2, expectAudio });
+			expect(stopped).toBe(true);
+			expect(source.onended).toBeNull();
+			expect(stub.audioSource).toBeNull();
+			expect(stub.audioQueue).toEqual([]);
+			expect(stub.audioEndings).toBe(0);
+			call("ttsSpeak", "two");
+			if (expectAudio) call("handleAudioMessage", { type: "audio", seq: 2, data: "two" });
+			expect(spoken).toEqual(expectAudio ? [] : ["two"]);
+			expect(stub.chunks).toEqual(expectAudio ? ["one", "two"] : ["one"]);
+		});
+	}
+
+	// A legacy sender can announce its first sequence after sending the text.
 	test("an utterance cut off by a sequence is resumed when no audio arrives", async () => {
 		call("ttsSpeak", "the agent reply");
 		stub.ttsSpeaking = true;
@@ -351,13 +408,14 @@ describe("audio playback lifecycle", () => {
 		test("a new line replaces the old one, and older tracks are ignored", () => {
 			call("handleAudioMessage", { type: "audio-seq", seq: 1 });
 			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: [0.3, 0.3, 0.3] });
+			tick(1000);
 			call("handleAudioMessage", { type: "audio-seq", seq: 2 });
 			call("handleAudioMessage", { type: "audio-level", seq: 1, frameMs: 50, levels: [0.9] });
 			expect(stub.levelTrack).toEqual([]);
 			now = 1200;
 			call("handleAudioMessage", { type: "audio-level", seq: 2, frameMs: 50, levels: [0.6] });
 			tick(1210);
-			expect(amplitudes).toEqual([0.6]);
+			expect(amplitudes).toEqual([0.3, 0, 0.6]);
 		});
 
 		test("a malformed track can't break the face", () => {

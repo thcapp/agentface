@@ -389,10 +389,10 @@ export const server = Bun.serve<WsData>({
 				audioSeq = nextAudioSeq(audioSeq);
 				playback.restart();
 				data.state = data.state || "speaking";
-				handleStateUpdate(data);
-				// Broadcast seq so viewers can flush old audio queue
+				// Release the previous line before viewers decide whether to speak this text.
 				const seqMsg = JSON.stringify({ type: "audio-seq", seq: audioSeq, expectAudio });
 				for (const ws of viewers) ws.send(seqMsg);
+				handleStateUpdate(data);
 				log("SPEAK", `seq=${audioSeq} chars=${typeof data.text === "string" ? data.text.length : 0}`);
 				return Response.json({ ok: true, seq: audioSeq, state: publicState(currentState) }, { headers });
 			} catch {

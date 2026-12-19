@@ -128,6 +128,19 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 			expect(second.seq).toBeGreaterThan(first.seq);
 		});
 
+		test("each sequence precedes its own text, including text-only interruptions", async () => {
+			const relay = open();
+			const speak = async (text: string, expectAudio: boolean) =>
+				(await (await relay.post("/api/speak", { text, expectAudio })).json() as { seq: number }).seq;
+			const a = await speak("A", true);
+			const b = await speak("B", false);
+			const frames = (await relay.messages()).filter(m => m.type === "audio-seq" || m.text);
+			expect(frames).toMatchObject([
+				{ type: "audio-seq", seq: a, expectAudio: true }, { type: "state", text: "A" },
+				{ type: "audio-seq", seq: b, expectAudio: false }, { type: "state", text: "B" },
+			]);
+		});
+
 		test("text is sent once and not repeated by later updates", async () => {
 			const relay = open();
 			await relay.post("/api/speak", { text: "Only once", detail: "note", expectAudio: false });

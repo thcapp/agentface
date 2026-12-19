@@ -662,6 +662,13 @@ export class OpenFaceElement extends HTMLElement {
 		// A dropped socket may never send audio-done. Don't take its voice, captions
 		// or sequence numbers into the next connection.
 		this.showText(null);
+		this.resetSpeech(0);
+	}
+
+	/** Interrupt, don't complete, a superseded line. Old decodes check this sequence. */
+	private resetSpeech(seq: number): void {
+		this.audioSeq = seq;
+		const moving = this.audioSource || this.levelTrack.length || this.ttsSpeaking;
 		this.stopTts();
 		this.stopAmplitudeLoop();
 		if (this.audioSource) {
@@ -670,13 +677,12 @@ export class OpenFaceElement extends HTMLElement {
 			this.audioSource = null;
 		}
 		this.audioQueue = [];
-		this.audioSeq = 0;
 		this.audioStreamEnded = false;
 		this.levelTrack = [];
 		this.levelLineHeard = false;
 		this.stopLevelLoop();
 		this.audioReleaseAuthority();
-		this.renderer?.setState({ amplitude: 0 });
+		if (moving || seq === 0) this.renderer?.setState({ amplitude: 0 });
 	}
 
 	private onVisibilityChange = (): void => {
@@ -820,8 +826,11 @@ export class OpenFaceElement extends HTMLElement {
 		if (this.ttsPendingText) {
 			const text = this.ttsPendingText;
 			const socket = this.ws;
+			const seq = this.audioSeq;
 			this.ttsPendingText = "";
-			setTimeout(() => { if (this.isConnected && this.ws === socket) this.ttsSpeak(text); }, 100);
+			setTimeout(() => {
+				if (this.isConnected && this.ws === socket && this.audioSeq === seq) this.ttsSpeak(text);
+			}, 100);
 		}
 	};
 
@@ -839,19 +848,13 @@ export class OpenFaceElement extends HTMLElement {
 	private handleAudioMessage(data: { type?: string; seq?: number; data?: string; expectAudio?: boolean; levels?: unknown; frameMs?: unknown }): void {
 		if (data.type === "audio-seq") {
 			if (typeof data.seq === "number" && data.seq > this.audioSeq) {
-				this.audioSeq = data.seq;
-				this.audioQueue = [];
-				this.audioStreamEnded = false;
-				this.levelTrack = [];
-				this.levelLineHeard = false;
-				// The bump always invalidates stale audio; only a sender that expects to
-				// deliver audio should hold TTS back. Absent field = older sender, so
-				// assume audio may follow and let the bounded timeout handle it.
-				// `audioEnabled` is checked here too: the audio and audio-done handlers
-				// are gated on it, so without it no chunk can ever arrive to release
-				// authority — this used to be a second way to latch it on forever.
-				if (data.expectAudio === false || !this.audioEnabled) this.audioReleaseAuthority();
-				else this.audioEnterPending();
+				// Older senders without expectAudio could send unsequenced text first.
+				const firstText = data.expectAudio === undefined && this.audioSeq === 0 ? this.ttsUtterance?.text : null;
+				this.resetSpeech(data.seq);
+				if (this.audioEnabled && data.expectAudio !== false) {
+					this.audioDeferredText = firstText ?? null;
+					this.audioEnterPending();
+				}
 			}
 			return;
 		}
@@ -859,11 +862,7 @@ export class OpenFaceElement extends HTMLElement {
 		if (data.type === "audio" && this.audioEnabled && data.data) {
 			if (typeof data.seq === "number") {
 				if (data.seq < this.audioSeq) return;
-				if (data.seq > this.audioSeq) {
-					this.audioSeq = data.seq;
-					this.audioQueue = [];
-					this.audioStreamEnded = false;
-				}
+				if (data.seq > this.audioSeq) this.resetSpeech(data.seq);
 			}
 			this.audioEnterActive();
 			this.handleAudioChunk(data.data);
@@ -874,13 +873,7 @@ export class OpenFaceElement extends HTMLElement {
 		if (data.type === "audio-level") {
 			if (typeof data.seq === "number") {
 				if (data.seq < this.audioSeq) return;
-				if (data.seq > this.audioSeq) {
-					this.audioSeq = data.seq;
-					this.audioQueue = [];
-					this.audioStreamEnded = false;
-					this.levelTrack = [];
-					this.levelLineHeard = false;
-				}
+				if (data.seq > this.audioSeq) this.resetSpeech(data.seq);
 			}
 			if (this.queueLevels(data.levels, data.frameMs)) this.audioEnterActive();
 			return;
@@ -952,21 +945,14 @@ export class OpenFaceElement extends HTMLElement {
 	}
 
 	private stopLevelLoop(): void {
-		if (this.levelRafId !== null) cancelAnimationFrame(this.levelRafId);
+		if (this.levelRafId != null) cancelAnimationFrame(this.levelRafId);
 		this.levelRafId = null;
 	}
 
-	/** A sequence was announced. Cancel stale speech, but only wait a bounded time. */
+	/** A sequence was announced. Hold its text only for a bounded time. */
 	private audioEnterPending(): void {
 		this.audioPhase = "pending";
 		this.audioAuthoritative = true;
-		// Both servers broadcast the state message — carrying the text — before the
-		// sequence, so speech has usually already started by the time this runs.
-		// Cancelling it is right when real audio follows, but if none does, the
-		// utterance must come back rather than being cut off mid-word and dropped.
-		if (this.ttsSpeaking && this.ttsLastText) this.audioDeferredText = this.ttsLastText;
-		this.stopTts();
-		this.audioClearPendingTimer();
 		this.audioPendingTimer = setTimeout(() => this.audioPendingExpired(), this.audioPendingTimeoutMs);
 	}
 
@@ -1040,8 +1026,9 @@ export class OpenFaceElement extends HTMLElement {
 		// Ensure voices are loaded (Chrome loads them async)
 		if (!speechSynthesis.getVoices().length) {
 			const socket = this.ws;
+			const seq = this.audioSeq;
 			speechSynthesis.addEventListener("voiceschanged", () => {
-				if (this.isConnected && this.ws === socket) this.ttsSpeak(text);
+				if (this.isConnected && this.ws === socket && this.audioSeq === seq) this.ttsSpeak(text);
 			}, { once: true });
 			return;
 		}

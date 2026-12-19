@@ -215,17 +215,19 @@ export class FaceRoom implements DurableObject {
 				// viewers fall back to speech synthesis without a dead wait.
 				const expectAudio = data.expectAudio !== false;
 				delete data.expectAudio;
-				this.live.audioSeq = nextAudioSeq(this.live.audioSeq);
+				const seq = nextAudioSeq(this.live.audioSeq);
+				this.live.audioSeq = seq;
 				this.live.playback.restart();
 				data.state = data.state || "speaking";
 				mergeState(this.live.current, data);
 				this.live.ledBy("http");
 				this.resetIdleDeadline();
+				// Keep the sequence and its text together, before any await or later line.
+				this.broadcastToViewers(JSON.stringify({ type: "audio-seq", seq, expectAudio }));
 				this.broadcast();
+				const response = Response.json({ ok: true, seq, state: publicState(this.live.current) }, { headers: corsHeaders() });
 				await this.live.save();
-				const seqMsg = JSON.stringify({ type: "audio-seq", seq: this.live.audioSeq, expectAudio });
-				this.broadcastToViewers(seqMsg);
-				return Response.json({ ok: true, seq: this.live.audioSeq, state: publicState(this.live.current) }, { headers: corsHeaders() });
+				return response;
 			} catch {
 				return Response.json({ error: "Invalid request" }, { status: 400, headers: corsHeaders() });
 			}
