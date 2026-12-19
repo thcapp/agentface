@@ -92,6 +92,20 @@ export type ClaimRead =
 	| { kind: "admin" }
 	| { kind: "owner"; githubId: number; claimId?: string; reveal?: boolean };
 
+/** Settings anyone may read: what the face looks like and what it shares. */
+const PUBLIC_SETTINGS = ["pack", "look", "outfit", "captions", "voice"] as const;
+
+/**
+ * The only shape of a record that leaves the room for viewers, the viewer page and
+ * GET /api/config. Named fields only, so a key, an owner or any other setting a
+ * record carries cannot reach them.
+ */
+export function publicFace(record: ClaimRecord) {
+	const config: Record<string, unknown> = {};
+	for (const name of PUBLIC_SETTINGS) if (record.config?.[name] !== undefined) config[name] = record.config[name];
+	return { username: record.username, face: record.face || "default", config };
+}
+
 /** Only the live record can authorize a key. A list never carries keys or arbitrary configuration. */
 export async function readClaim(ctx: DurableObjectState, read: ClaimRead): Promise<Response> {
 	const record = await loadRecord(ctx);

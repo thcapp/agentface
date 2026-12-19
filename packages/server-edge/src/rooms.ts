@@ -30,12 +30,12 @@ export interface PublicFace {
 }
 
 /**
- * Ask the face's own room, when KV has no record yet. KV can lag a minute behind a
- * claim on other edges, so its miss is not the final word. Null: not claimed.
- * Undefined: the room could not be asked, so nobody knows.
+ * Ask the face's own room what viewers may see. KV is not asked: after a claim, a
+ * release or a new owner its copy can be a minute old at other edges, either way.
+ * Null: not claimed. Undefined: the room could not be asked, so nobody knows.
  */
 export async function roomFace(env: RoomsEnv, username: string): Promise<PublicFace | null | undefined> {
-	if (!env.FACE_ROOM) return null;
+	if (!env.FACE_ROOM) return undefined;
 	const res = await callRoom(env, username, "/internal/face", { username }, {});
 	if (res.status === 404) return null;
 	return res.ok ? await res.json() as PublicFace : undefined;

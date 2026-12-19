@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { OFACE } from "../src/addresses.js";
 import { serveFaceViewer } from "../src/face-routes.js";
+import { fakeCloudflare } from "./fake-cloudflare.js";
 
 const validPack = {
 	meta: { name: "Published Design" },
@@ -8,18 +9,13 @@ const validPack = {
 	palette: { feature: "#FF00AA", states: { idle: "#4FC3F7" } },
 };
 
+/** `face:<name>` entries are claimed faces, stored in their rooms; the rest go to KV. */
 function envWith(seed: Record<string, unknown>) {
-	const kv = new Map<string, string>();
-	for (const [k, v] of Object.entries(seed)) kv.set(k, JSON.stringify(v));
-	return {
-		FACE_REGISTRY: {
-			get: async (k: string, _t?: string) => (kv.has(k) ? JSON.parse(kv.get(k) as string) : null),
-			put: async () => {},
-		},
-		FACE_API_KEY: "",
-		GITHUB_CLIENT_ID: "",
-		GITHUB_CLIENT_SECRET: "",
-	};
+	const cloud = fakeCloudflare(Object.fromEntries(Object.entries(seed).filter(([key]) => !key.startsWith("face:"))));
+	for (const [key, record] of Object.entries(seed)) {
+		if (key.startsWith("face:")) cloud.seedFace({ ...record as object, username: key.slice("face:".length) });
+	}
+	return cloud.env;
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: test env double

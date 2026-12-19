@@ -22,10 +22,10 @@ interface FaceAppearanceRecord {
 }
 
 /**
- * KV missed: ask the face's room, which holds the record. Only for names that could
- * have been claimed, so mistyped or reserved names never wake a room.
+ * What viewers may see of a face, from its room. Only names that could have been
+ * claimed are asked about, so mistyped or reserved names never wake a room.
  */
-function freshClaim(username: string, env: FaceRoutesEnv): Promise<PublicFace | null | undefined> {
+function publicRecord(username: string, env: FaceRoutesEnv): Promise<PublicFace | null | undefined> {
 	const valid = validateClaimUsername(username);
 	return valid.ok && valid.username === username ? roomFace(env, username) : Promise.resolve(null);
 }
@@ -34,24 +34,12 @@ function freshClaim(username: string, env: FaceRoutesEnv): Promise<PublicFace | 
 export async function serveFaceViewer(username: string, env: FaceRoutesEnv, cors: Record<string, string>, addresses: Addresses): Promise<Response> {
 	const socket = viewerSocket(addresses.live, username);
 	const overlay = addresses.role === "live";
-	let record: FaceAppearanceRecord | null = null;
-	let claimed = true; // assume claimed if no KV
+	// Unknown (the room could not be asked) shows the default look; the socket
+	// corrects it once the room answers.
+	const found = await publicRecord(username, env);
+	const record: FaceAppearanceRecord | null = found ?? null;
 
-	if (env.FACE_REGISTRY) {
-		try {
-			record = await env.FACE_REGISTRY.get(`face:${username}`, "json") as FaceAppearanceRecord | null;
-			if (!record) claimed = false;
-		} catch { /* KV unavailable */ }
-	}
-	if (!claimed) {
-		const fresh = await freshClaim(username, env);
-		if (fresh !== null) {
-			claimed = true;
-			record = fresh ?? null;
-		}
-	}
-
-	if (!claimed) {
+	if (found === null) {
 		return serveUnclaimedPage(username, cors, addresses);
 	}
 
@@ -204,25 +192,10 @@ export async function handleCheck(username: string, env: FaceRoutesEnv, cors: Re
 
 /** Get face config (public) */
 export async function handleGetConfig(username: string, env: FaceRoutesEnv, cors: Record<string, string>): Promise<Response> {
-	if (!env.FACE_REGISTRY) {
-		return Response.json({ face: "default", config: {} }, { headers: cors });
-	}
-	try {
-		const record = await env.FACE_REGISTRY.get(`face:${username}`, "json") as Record<string, unknown> | null
-			?? await freshClaim(username, env) as Record<string, unknown> | null | undefined;
-		if (record === undefined) throw new Error("Room unavailable");
-		if (!record) {
-			return Response.json({ error: "Not found" }, { status: 404, headers: cors });
-		}
-		// Return public config (no apiKey)
-		return Response.json({
-			username: record.username,
-			face: record.face || "default",
-			config: record.config || {},
-		}, { headers: cors });
-	} catch {
-		return Response.json({ error: "Registry unavailable" }, { status: 503, headers: cors });
-	}
+	const record = await publicRecord(username, env);
+	if (record === undefined) return Response.json({ error: "Registry unavailable" }, { status: 503, headers: cors });
+	if (!record) return Response.json({ error: "Not found" }, { status: 404, headers: cors });
+	return Response.json(record, { headers: cors });
 }
 
 /** Update face config (auth required) */

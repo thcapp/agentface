@@ -17,7 +17,7 @@ npx wrangler deploy        # set your own routes, KV namespace and secrets first
 - **Worker** (`worker.ts`): username routing, claim API, availability check, static assets, auth gate
 - **FaceRoom** (`durable-object.ts`): per-face state, WS fanout (Hibernation API), audio relay, chat proxy
 - **Stored data** (`face-record.ts`, `gallery-index.ts`): each username's Durable Object is the only writer of its claim, key and settings; one further object owns the gallery listing
-- **KV Registry** (`FACE_REGISTRY`): viewer settings and admin name discovery, plus published faces and sessions
+- **KV Registry** (`FACE_REGISTRY`): a public copy of each claim for admin name discovery and the availability check, plus published faces and sessions. Viewers are never served from it
 
 ### Addresses
 
@@ -83,7 +83,7 @@ Durable Objects use Cloudflare's Hibernation API. When no messages are being exc
 
 ### KV Registry
 
-Public viewer copy in Workers KV (`FACE_REGISTRY` binding). Only the username's Durable Object stores its owner and key:
+Public copy in Workers KV (`FACE_REGISTRY` binding), used to find names for admins and to answer `GET /api/check`. Only the username's Durable Object stores the record with its owner and key, and only it answers viewers:
 
 ```json
 {
@@ -189,7 +189,9 @@ All per-face endpoints are namespaced under `/{username}/`:
 
 Visiting `live.agentface.app/unclaimed-name` serves an "available" landing page instead of a face viewer.
 
-KV can take up to a minute to show a new claim at other edges. When KV has no record, the viewer page and `GET /api/config` ask the name's Durable Object, which holds the record, so a face claimed seconds ago shows as itself. Only names that could be claimed are asked about; a malformed or reserved name never wakes a room.
+The viewer page, `GET /api/config` and the viewer socket all read the name's Durable Object, never KV. KV can take up to a minute to show a claim, a release or a new owner at other edges, and older copies held more than viewers may see. Reading the room means a face claimed seconds ago shows as itself, a released name shows this page at once, and a name with a new owner never shows the old owner's art. Viewers already watching switch to the default look on release and to the new face on the next claim. Only names that could be claimed are asked about; a malformed or reserved name never wakes a room.
+
+What leaves the room for viewers is fixed: `username`, `face`, and from `config` only `pack`, `look`, `outfit`, `captions` and `voice`. Keys, owners, claim numbers and any other setting stay inside. `GET /api/check` still reads KV, so it can say "taken" for up to a minute after a release; the claim itself is decided by the room.
 
 ### Limits
 

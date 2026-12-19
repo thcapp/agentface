@@ -1,5 +1,5 @@
-// KV is eventually consistent: for up to a minute after a claim, another edge can
-// still answer "no such face". The face's room is the record, so a miss asks it.
+// The face's room is the record. KV can lag a minute behind a claim, a release
+// or a new owner at other edges, so viewers are never served from it.
 import { expect, test } from "bun:test";
 import { fakeCloudflare } from "./fake-cloudflare.js";
 
@@ -49,9 +49,8 @@ test("a name that can never be claimed does not wake a room", async () => {
 	}
 });
 
-test("a face KV already knows is served without asking its room", async () => {
+test("a face only KV knows about is not shown: the room is the record", async () => {
 	const cloud = fakeCloudflare({ "face:alice": { username: "alice", apiKey: "k", face: "robot", config: {} } });
-	await cloud.call("GET", "/alice", { host: "live.agentface.app" });
-	await cloud.call("GET", "/alice/api/config");
-	expect(cloud.meter.roomCalls.get("alice")).toBeUndefined();
+	expect((await cloud.call("GET", "/alice", { host: "live.agentface.app" })).body).toContain("Available on Agentface");
+	expect((await cloud.call("GET", "/alice/api/config")).status).toBe(404);
 });

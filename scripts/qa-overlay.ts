@@ -16,11 +16,12 @@ const local = "http://127.0.0.1:9999/";
 const live = "https://live.agentface.app/";
 const old = "https://oface.io/";
 const cloud = fakeCloudflare({
-	"face:milo": { face: "classic" },
-	"face:missing": { face: "gallery:missing" },
-	"face:guest": { face: "gallery:guest" },
 	"gallery:guest": { pack: await Bun.file(root + "faces/community/red-panda.face.json").json() },
 });
+// Claimed faces live in their rooms; viewers never read them from KV.
+cloud.seedFace({ username: "milo", face: "classic" });
+cloud.seedFace({ username: "missing", face: "gallery:missing" });
+cloud.seedFace({ username: "guest", face: "gallery:guest" });
 
 // Inspect the composited page, not just the canvas: CSS can make a clear face opaque.
 async function pixels(page: Page) {

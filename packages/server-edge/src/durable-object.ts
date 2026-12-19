@@ -12,7 +12,7 @@ import { relayChat } from "@agentface/server/gateway";
 import { clearEphemeral, holdsWithoutTimeout, mergeState, publicState } from "@agentface/server/state";
 import { parseHold, remaining } from "@agentface/server/appearance";
 import { characters, savedAppearance } from "./appearance.js";
-import { loadRecord, changeRecord, checkKey, claimHandler, needsKey, providedKey, readClaim, type ClaimRead, type RecordChange } from "./face-record.js";
+import { loadRecord, changeRecord, checkKey, claimHandler, needsKey, providedKey, publicFace, readClaim, type ClaimRead, type RecordChange } from "./face-record.js";
 import { RateLimiter } from "@agentface/server/rate-limit";
 import { type Sharing, decodeBase64, readSharing, viewerAudio, viewerState } from "@agentface/server/sharing";
 import { type AccountRequest, accountHandler } from "./account-limits.js";
@@ -302,13 +302,23 @@ export class FaceRoom implements DurableObject {
 	}
 
 	private async internal(path: string, request: Request): Promise<Response> {
-		if (path === "/internal/claim") return claimHandler(this.ctx, this.env, request);
+		if (path === "/internal/claim") {
+			const result = await claimHandler(this.ctx, this.env, request);
+			if (result.ok) {
+				// A new owner: viewers still watching switch to the new face now.
+				this.sharing = null;
+				this.sharingVersion++;
+				const appearance = await this.viewerAppearance().catch(() => null);
+				if (appearance) this.broadcastToViewers(JSON.stringify(appearance));
+			}
+			return result;
+		}
 		if (path === "/internal/read-claim") return readClaim(this.ctx, await request.json() as ClaimRead);
 		if (path === "/internal/face") {
-			// The public parts of the record, for an edge whose KV has not caught up yet.
+			// Everything viewers learn about the face comes from here, never from KV.
 			const record = await loadRecord(this.ctx);
 			if (!record) return Response.json({ error: "Not found" }, { status: 404 });
-			return Response.json({ username: record.username, face: record.face || "default", config: record.config || {} });
+			return Response.json(publicFace(record));
 		}
 		if (path === "/internal/account") return accountHandler(this.ctx, this.env, await request.json() as AccountRequest);
 		if (path === "/internal/gallery") return galleryHandler(this.ctx, this.env, await request.json() as GalleryRequest);

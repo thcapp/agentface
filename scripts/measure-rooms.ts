@@ -40,7 +40,7 @@ let key = "";
 const nothing = async () => {};
 const awake = async (cloud: Cloud) => { await cloud.call("GET", "/alice/api/state"); };
 const rows = [
-	await measure("Viewer page, KV has the face", nothing, async c => (await c.call("GET", "/alice", { host: "live.agentface.app" })).status),
+	await measure("Viewer page, claimed face", nothing, async c => (await c.call("GET", "/alice", { host: "live.agentface.app" })).status),
 	await measure("Viewer page, claimed seconds ago (KV miss at this edge)", async c => {
 		await c.call("POST", "/api/claim", { cookie: c.signIn("bob-gh"), body: { username: "bob", face: "robot" } });
 		c.control.staleMisses.add("face:bob");
@@ -48,7 +48,7 @@ const rows = [
 	await measure("Viewer page, name nobody claimed", nothing, async c => (await c.call("GET", "/nobody-here", { host: "live.agentface.app" })).status,
 		"Each new name wakes its room once. Viewer sockets and GET /api/state already reach a room for any name."),
 	await measure("Viewer page, name that can never be claimed", nothing, async c => (await c.call("GET", "/a--b", { host: "live.agentface.app" })).status),
-	await measure("Config read, KV has the face", nothing, async c => (await c.call("GET", "/alice/api/config")).status),
+	await measure("Config read, claimed face", nothing, async c => (await c.call("GET", "/alice/api/config")).status),
 	await measure("Viewer socket, room awake", awake, async c => (await c.connectViewer("alice", "198.51.100.1")).status),
 	await measure("Viewer socket, room asleep", async c => { await awake(c); await c.sleep("alice"); }, async c => (await c.connectViewer("alice", "198.51.100.1")).status),
 	await measure("Viewer socket, full room, one dropped socket", async c => {

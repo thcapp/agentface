@@ -82,6 +82,8 @@ export function fakeRoom(env: unknown, sockets: { viewer?: object[]; agent?: obj
 		get room() { return room; },
 		/** Cloudflare holds events back until blockConcurrencyWhile is done. */
 		async fetch(request: Request) { await queue; return room.fetch(request); },
+		/** Put a value in storage directly, as an earlier deployment left it. Not counted. */
+		seed(key: string, value: unknown) { store.set(key, structuredClone(value)); },
 		/** Forget everything in memory, as eviction or hibernation does. */
 		async sleep() { room = start(); await queue; },
 		/** Run the alarm if it is due. */
@@ -148,6 +150,16 @@ export function fakeCloudflare(seed: Record<string, unknown> = {}) {
 		kv, control, env, meter,
 		/** A room's storage counters and sockets. */
 		room: (name: string) => open(name),
+		/**
+		 * A claimed face, stored where a claim puts it: the room holds the record, KV a
+		 * public copy. Returns the record, so tests can use its key.
+		 */
+		seedFace(record: { username: string } & Record<string, unknown>) {
+			const full = { claimId: `seed-${record.username}`, face: "default", apiKey: `key-${record.username}`, createdAt: "2026-12-19T00:00:00Z", config: {}, ...record };
+			open(full.username).room.seed("claim", full);
+			kv.set(`face:${full.username}`, JSON.stringify({ username: full.username, face: full.face, config: full.config }));
+			return full;
+		},
 		/**
 		 * Open a viewer socket the way a browser does, through the worker, from `ip`.
 		 * Returns the room's end of the socket when it was accepted.
