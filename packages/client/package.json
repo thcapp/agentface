@@ -1,5 +1,6 @@
 {
   "name": "@agentface/client",
+  "private": true,
   "version": "0.1.0",
   "description": "Client library for controlling Agentface from any agent",
   "type": "module",

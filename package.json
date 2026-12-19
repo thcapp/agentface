@@ -16,6 +16,8 @@
     "build:element": "bun build packages/element/src/index.ts --outdir packages/element/dist --target browser --minify --entry-naming open-face.js && cp packages/element/dist/open-face.js packages/element/dist/agent-face.js",
     "build:server": "bun scripts/stage-public.ts server",
 		"build:plugin": "bun scripts/build-plugin.ts",
+		"build:release": "bun --no-env-file scripts/build-release.ts",
+		"qa:release": "bun run build:release && bun --no-env-file scripts/qa-release.ts",
 		"build:edge": "bun scripts/stage-public.ts server-edge",
     "dev": "bun run build:element && bun run build:server && bun packages/server/src/index.ts",
 		"test": "bun test packages/renderer/test/ packages/server/test/ packages/server-edge/test/ packages/filter/test/ packages/client/test/ packages/mcp/test/ && bun test packages/element/test/ && bun test packages/plugin/test/",

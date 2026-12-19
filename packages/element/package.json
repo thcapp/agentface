@@ -1,5 +1,6 @@
 {
   "name": "@agentface/element",
+  "private": true,
   "version": "0.1.0",
   "description": "<open-face> web component — drop-in animated AI face",
   "type": "module",

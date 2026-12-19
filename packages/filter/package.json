@@ -1,5 +1,6 @@
 {
   "name": "@agentface/filter",
+  "private": true,
   "version": "0.1.0",
   "description": "Filtering and normalization pipeline for raw AI agent output → Agentface StateUpdate",
   "type": "module",

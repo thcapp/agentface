@@ -1,5 +1,6 @@
 {
   "name": "@agentface/server",
+  "private": true,
   "version": "0.1.0",
   "description": "Agentface WebSocket relay server (Bun)",
   "type": "module",

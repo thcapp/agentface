@@ -1,5 +1,6 @@
 {
   "name": "@agentface/renderer",
+  "private": true,
   "version": "0.1.0",
   "description": "Canvas2D face rendering engine — zero dependencies",
   "type": "module",

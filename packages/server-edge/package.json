@@ -1,5 +1,6 @@
 {
   "name": "@agentface/server-edge",
+  "private": true,
   "version": "0.1.0",
   "description": "Agentface edge server — Cloudflare Workers + Durable Objects",
   "type": "module",

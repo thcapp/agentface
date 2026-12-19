@@ -1,5 +1,6 @@
 {
   "name": "@agentface/plugin",
+  "private": true,
   "version": "0.1.0",
   "description": "OpenClaw plugin — drives Agentface from agent lifecycle events",
   "type": "module",
