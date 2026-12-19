@@ -40,6 +40,45 @@ function createShadowContent(): DocumentFragment {
 /** Ten minutes of a loudness track, the longest clip a relay accepts. */
 const MAX_LEVELS = 12_000;
 
+// ResizeObserver watches CSS boxes, not the display they are on. Share one
+// resolution query across faces and re-arm it for each new (even fractional) DPR.
+const densityListeners = new Set<() => void>();
+let density = 0;
+let resolution: MediaQueryList | null = null;
+let densityTimer: number;
+
+function checkDensity(): void {
+	const next = window.devicePixelRatio || 1;
+	if (!densityListeners.size || next === density) return;
+	density = next;
+	resolution?.removeEventListener("change", checkDensity);
+	resolution = window.matchMedia(`(resolution: ${density}dppx)`);
+	resolution.addEventListener("change", checkDensity);
+	for (const notify of densityListeners) notify();
+}
+
+function observeDensity(notify: () => void): () => void {
+	densityListeners.add(notify);
+	if (densityListeners.size === 1) {
+		checkDensity();
+		window.addEventListener("resize", checkDensity);
+		document.addEventListener("visibilitychange", checkDensity);
+		// Some display switches change DPR without either event. Probe once
+		// per second per visible page, never per face or animation frame.
+		densityTimer = window.setInterval(() => { if (!document.hidden) checkDensity(); }, 1000);
+	}
+	return () => {
+		densityListeners.delete(notify);
+		if (densityListeners.size) return;
+		window.clearInterval(densityTimer);
+		window.removeEventListener("resize", checkDensity);
+		document.removeEventListener("visibilitychange", checkDensity);
+		resolution?.removeEventListener("change", checkDensity);
+		resolution = null;
+		density = 0;
+	};
+}
+
 export class OpenFaceElement extends HTMLElement {
 	static get observedAttributes() {
 		return ["state", "emotion", "amplitude", "look-x", "look-y", "color", "face", "outfit", "server", "style-variant", "shape", "audio-enabled", "volume", "debug-overlay", "tts", "tts-voice", "tts-rate", "tts-pitch"];
@@ -49,6 +88,9 @@ export class OpenFaceElement extends HTMLElement {
 	private canvas: HTMLCanvasElement | null = null;
 	private outline: ShapeOutline | null = null;
 	private resizeObserver: ResizeObserver | null = null;
+	private stopDensity: (() => void) | null = null;
+	private canvasWidth = 0;
+	private canvasHeight = 0;
 	private visibilityObserver: IntersectionObserver | null = null;
 	private serverUrl: string | null = null;
 	private ws: WebSocket | null = null;
@@ -164,6 +206,7 @@ export class OpenFaceElement extends HTMLElement {
 		this.applyShape();
 		this.resizeObserver = new ResizeObserver(() => this.resize());
 		this.resizeObserver.observe(this);
+		this.stopDensity = observeDensity(() => this.resizeBacking());
 		// Painting is the expensive part, so skip it while the face is scrolled out of view.
 		// The margin gets a face painted just before it scrolls in.
 		if (typeof IntersectionObserver !== "undefined") {
@@ -212,6 +255,8 @@ export class OpenFaceElement extends HTMLElement {
 
 		this.resizeObserver?.disconnect();
 		this.resizeObserver = null;
+		this.stopDensity?.();
+		this.stopDensity = null;
 		this.visibilityObserver?.disconnect();
 		this.visibilityObserver = null;
 
@@ -530,6 +575,12 @@ export class OpenFaceElement extends HTMLElement {
 
 	// --- Resize ---
 
+	private resizeBacking(): void {
+		// The display shape may be mid-morph. Its transform is presentation
+		// only; use the last logical size without rewriting the inline styles.
+		this.renderer?.resize(this.canvasWidth, this.canvasHeight);
+	}
+
 	private resize(): void {
 		const rect = this.getBoundingClientRect();
 		const shape = this.getAttribute("shape");
@@ -539,11 +590,14 @@ export class OpenFaceElement extends HTMLElement {
 			const left = (rect.width - side) / 2;
 			const top = (rect.height - side) / 2;
 			this.canvas.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${side}px;height:${side}px`;
-			this.renderer?.resize(side, side);
+			this.canvasWidth = side;
+			this.canvasHeight = side;
 		} else {
 			if (this.canvas) this.canvas.style.cssText = "";
-			this.renderer?.resize(rect.width, rect.height);
+			this.canvasWidth = rect.width;
+			this.canvasHeight = rect.height;
 		}
+		this.resizeBacking();
 		this.outline?.resize(rect.width, rect.height);
 		// Flag small sizes so face packs can simplify rendering
 		if (rect.width < 128 || rect.height < 128) {
