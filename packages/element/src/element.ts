@@ -789,7 +789,6 @@ export class OpenFaceElement extends HTMLElement {
 		// A dropped socket may never send audio-done. Don't take its voice, captions
 		// or sequence numbers into the next connection.
 		this.showText(null);
-		if (this.textOverlay) this.textOverlay.textContent = "";
 		this.resetSpeech(0);
 	}
 
@@ -1288,6 +1287,9 @@ export class OpenFaceElement extends HTMLElement {
 		}
 
 		if (!text) {
+			// Explicit clears include ownership changes. Do not let a former
+			// caption linger in the DOM or fade over the replacement face.
+			this.textOverlay.textContent = "";
 			this.textOverlay.classList.remove("visible");
 			return;
 		}

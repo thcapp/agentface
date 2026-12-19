@@ -669,6 +669,21 @@ test("a line with both mouth frames and muted WAVs waits for both to drain", asy
 	expect(p.events).toEqual([1]);
 });
 
+test("an explicit caption clear removes the former line before the overlay fades", () => {
+	const classes = new Set<string>();
+	const textOverlay = {
+		textContent: "",
+		classList: { add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name) },
+	};
+	const el = Object.assign(Object.create(P), { textOverlay });
+	el.setText("former owner");
+	expect(classes.has("visible")).toBe(true);
+	el.setText(null);
+	expect(classes.has("visible")).toBe(false);
+	expect(el.textHideTimer).toBeNull();
+	expect(textOverlay.textContent).toBe("");
+});
+
 function appearanceScreen() {
 	const drawing = (name: string) => ({ ...BUILTIN_FACES.default, meta: { name } });
 	const attrs = new Map<string, string>();
