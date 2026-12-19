@@ -176,6 +176,7 @@
               "enum": ["curve", "cat", "slit", "zigzag", "pixel", "circle", "fang", "storybook", "equalizer", "smirk", "wave", "none"]
             },
             "speakingBase": { "type": "number" },
+            "opticalSizing": { "type": "boolean", "default": false, "description": "Strengthen curve strokes and simplify equalizer bars on small faces." },
             "renderer": { "type": "string", "enum": ["fill", "line"] },
             "rendererByState": {
               "type": "object",

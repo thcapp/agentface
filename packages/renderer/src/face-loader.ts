@@ -263,7 +263,10 @@ function normalizeHeadShape(shape: string): FaceGeometry["headShape"] {
 // Share the fallible parts of loading with publication checks, without pulling
 // the rest of the renderer into the worker or writing defaults into the pack.
 export function prepareFaceParts(def: FaceDefinition) {
-	const { shape, head, eyes } = def.geometry;
+	const { shape, head, eyes, mouth } = def.geometry;
+	if (mouth.opticalSizing !== undefined && typeof mouth.opticalSizing !== "boolean") {
+		throw new Error("[openface] geometry.mouth.opticalSizing must be true or false.");
+	}
 	const legacyShape = shape === undefined ? undefined : normalizeHeadShape(shape);
 	const headShape = head?.shape === undefined ? legacyShape : normalizeHeadShape(head.shape);
 	const art = head?.artwork;
@@ -573,6 +576,7 @@ export function applyFaceDefinition(
 
 	// Mouth geometry + style + renderer
 	if (typeof m.style === "string") geom.mouthStyle = normalizeMouthStyle(m.style);
+	geom.mouthOpticalSizing = m.opticalSizing ?? false;
 	if (isOption(MOUTH_RENDERERS, mouthRecord.renderer)) geom.mouthRenderer = mouthRecord.renderer;
 	geom.mouthRendererByState = {};
 	geom.mouthRendererByEmotion = {};

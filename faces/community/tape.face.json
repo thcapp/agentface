@@ -94,6 +94,7 @@
     },
     "mouth": {
       "style": "equalizer",
+      "opticalSizing": true,
       "width": 0.079,
       "verticalPosition": -0.006,
       "renderer": "fill",

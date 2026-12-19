@@ -145,7 +145,7 @@ export function renderFaceStill(canvas: HTMLCanvasElement, definition: FaceDefin
 	ctx.setTransform(k, 0, 0, k, -left * k, -top * k);
 	drawFace(
 		ctx, w, h, current, target, geom, { r, g, b }, pose.activeState, pose.stateTime, style, 0,
-		stateColors, emotionColors, false, true, geom.emotionColorBlend,
+		stateColors, emotionColors, false, true, geom.emotionColorBlend, false, null, k,
 	);
 	ctx.restore();
 }

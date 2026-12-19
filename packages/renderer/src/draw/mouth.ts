@@ -130,6 +130,7 @@ export function drawMouth(
 	unit: number,
 	cx: number,
 	mouthCY: number,
+	pixel = 0,
 ): void {
 	const mouthW = unit * G.mouthW * (1 + c.mouthWidth * 0.4);
 	const smile = c.happiness;
@@ -172,7 +173,7 @@ export function drawMouth(
 				room = Math.min(room, G.mouthY - frame - travel - (a.lineWidth ?? 0.01) / 2 - 0.034);
 			}
 		}
-		drawExpressiveMouth(ctx, mStyle, c, cx, mouthCY, unit, mouthW, useLineMouth, mouthStroke, G.inkScale, room);
+		drawExpressiveMouth(ctx, mStyle, c, cx, mouthCY, unit, mouthW, useLineMouth, mouthStroke, G.inkScale, room, pixel / unit);
 	} else if (mStyle !== "curve" && mStyle !== "none") {
 		// Non-default mouth shapes — use drawMouthShape helper
 		const mouthOpenPx = openness * unit * 0.14 + unit * 0.016;
@@ -197,14 +198,16 @@ export function drawMouth(
 		// Openness increases curve deflection + line width, not fill height.
 		const deflection = smileCurve + openness * unit * 0.08;
 		const lineW = unit * (0.01 + openness * 0.015);
+		// Spend the extra ink below the original smile, away from glasses.
+		const extra = Math.max(0, pixel * 0.9 - lineW);
 		ctx.beginPath();
-		ctx.moveTo(lx, ly);
+		ctx.moveTo(lx, ly + extra);
 		ctx.bezierCurveTo(
-			cx - mouthW * 0.3, mouthCY + deflection + wavyAmt,
-			cx + mouthW * 0.3, mouthCY + deflection - wavyAmt,
-			rx, ry,
+			cx - mouthW * 0.3, mouthCY + deflection + wavyAmt + extra,
+			cx + mouthW * 0.3, mouthCY + deflection - wavyAmt + extra,
+			rx, ry + extra,
 		);
-		ctx.lineWidth = lineW;
+		ctx.lineWidth = lineW + extra;
 		ctx.lineCap = "round";
 		ctx.strokeStyle = mouthStroke;
 		ctx.stroke();

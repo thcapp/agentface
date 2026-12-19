@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { OUTFITS, dressFace, renderFaceStill, type FaceDefinition, type StillOptions } from "../src/index.js";
+import { FaceRenderer, OUTFITS, dressFace, interpolatePacks, renderFaceStill, validatePack, type FaceDefinition, type StillOptions } from "../src/index.js";
 
 const dir = resolve(import.meta.dir, "../../../faces/community");
 const read = (file: string): FaceDefinition => JSON.parse(readFileSync(file, "utf8"));
@@ -15,6 +15,7 @@ interface Mark { op: string; x: number; y: number }
 function canvas(width = 160, height = 120) {
 	const calls: string[] = [];
 	const marks: Mark[] = [];
+	const widths: number[] = [];
 	let m: Matrix = [1, 0, 0, 1, 0, 0];
 	const stack: Matrix[] = [];
 	const mul = (b: Matrix) => {
@@ -40,10 +41,14 @@ function canvas(width = 160, height = 120) {
 			calls.push(key + JSON.stringify(args));
 			return ops[key]?.(...(args as number[]));
 		},
-		set: (_, key: string, value) => { calls.push(`${key}=${value}`); return true; },
+		set: (_, key: string, value) => {
+			if (key === "lineWidth") widths.push(value * Math.hypot(m[0], m[1]));
+			calls.push(`${key}=${value}`);
+			return true;
+		},
 	});
 	const el = { width, height, getContext: () => ctx } as unknown as HTMLCanvasElement;
-	return { el, calls, marks, transform: () => m, depth: () => stack.length };
+	return { el, calls, marks, widths, transform: () => m, depth: () => stack.length };
 }
 
 function draw(def: FaceDefinition, options?: StillOptions, width?: number, height?: number) {
@@ -79,6 +84,47 @@ describe("renderFaceStill", () => {
 		expect(classic).toEqual(before);
 		const robot = pack("robot");
 		expect(draw(robot, { focus: "icon" }).calls).toEqual(draw(robot, { focus: "face" }).calls);
+	});
+
+	test("small mouth optics travel with the pack, not its name, and leave large renders alone", () => {
+		for (const id of ["corporate", "tape"]) {
+			const def = pack(id);
+			expect(def.geometry.mouth.opticalSizing).toBe(true);
+			def.meta.name = "Remix";
+			const normal = structuredClone(def);
+			delete normal.geometry.mouth.opticalSizing;
+			const disabled = structuredClone(def);
+			disabled.geometry.mouth.opticalSizing = false;
+			for (const [size, bars] of [[32, 3], [48, 5], [80, 7], [160, 9], [512, 9]]) {
+				const sized = draw(def, {}, size, size);
+				const original = draw(normal, {}, size, size);
+				expect(draw(disabled, {}, size, size).calls).toEqual(original.calls);
+				if (size >= 160) expect(sized.calls).toEqual(original.calls);
+				else if (id === "tape") {
+					const strokes = (ops: string[]) => ops.filter(op => op === "stroke[]").length;
+					expect(strokes(sized.calls) - strokes(original.calls)).toBe(bars - 9);
+				} else {
+					const changed = sized.widths.filter((w, i) => w !== original.widths[i]);
+					expect(changed).toHaveLength(1);
+					expect(changed[0]).toBeCloseTo(0.9, 8);
+				}
+			}
+			expect(interpolatePacks(def, normal, 0.25).geometry.mouth.opticalSizing).toBe(true);
+			expect(interpolatePacks(def, normal, 0.75).geometry.mouth.opticalSizing).toBeUndefined();
+		}
+	});
+
+	test("invalid optical sizing fails before painting or replacing the live face", () => {
+		const c = canvas();
+		const face = new FaceRenderer({ canvas: c.el });
+		const def = pack("robot");
+		for (const invalid of [0, "true", null, {}]) {
+			Object.assign(def.geometry.mouth, { opticalSizing: invalid });
+			expect(validatePack(def).ok).toBe(false);
+			expect(() => face.loadFace(def)).toThrow("geometry.mouth.opticalSizing");
+			expect(() => renderFaceStill(c.el, def)).toThrow("geometry.mouth.opticalSizing");
+		}
+		expect(c.calls).toEqual([]);
 	});
 
 	test("never schedules a frame", () => {

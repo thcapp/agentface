@@ -17,6 +17,7 @@ export function drawExpressiveMouth(
 	ink: string,
 	penScale = 1,
 	room = Number.POSITIVE_INFINITY,
+	pixel = 0,
 ) {
 	ctx.save();
 	ctx.translate(x, y);
@@ -28,12 +29,16 @@ export function drawExpressiveMouth(
 	ctx.lineCap = "round";
 	ctx.strokeStyle = ink;
 	if (style === "equalizer") {
-		ctx.lineWidth = w * 0.14;
-		for (let i = -4; i <= 4; i++) {
-			const u = i / 4;
+		// Leave a gap between bars rather than squeezing nine strokes into a few pixels.
+		const steps = pixel ? clamp(Math.round(w / (1.5 * pixel)), 1, 4) : 4;
+		const stroke = w * 0.14;
+		const extra = Math.max(0, Math.min(pixel * 1.1, w / steps * 0.8) - stroke);
+		ctx.lineWidth = stroke + extra;
+		for (let i = -steps; i <= steps; i++) {
+			const u = i / steps;
 			const h =
 				0.001 +
-				open * (0.028 + 0.046 * Math.cos(i * 2 + c.amplitude * 7) ** 2) * (1 - 0.5 * Math.abs(u));
+				open * (0.028 + 0.046 * Math.cos(i * 2 + c.amplitude * 7) ** 2 + extra) * (1 - 0.5 * Math.abs(u));
 			const cy = -u * u * (0.018 + c.happiness * 0.05) + u * c.confusion * 0.02;
 			ctx.beginPath();
 			ctx.moveTo(u * w, cy - h);

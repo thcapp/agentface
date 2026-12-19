@@ -267,6 +267,7 @@ export interface FaceGeometry {
 	/** Optical weight used by small stills, not a pack property. */
 	inkScale: number;
 	mouthStyle: MouthStyle;
+	mouthOpticalSizing?: boolean;
 	mouthW: number;
 	mouthY: number;
 	speakBase: number;
@@ -504,6 +505,8 @@ export interface FaceDefinition {
 			width: number;
 			verticalPosition?: number;
 			style: MouthStyle;
+			/** Keep curve strokes and equalizer bars legible on small faces. */
+			opticalSizing?: boolean;
 			speakingBase?: number;
 			renderer?: "fill" | "line";
 			rendererByState?: Partial<Record<FaceState, "fill" | "line">>;

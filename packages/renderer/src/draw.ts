@@ -61,6 +61,7 @@ export function drawFace(
 	emotionColorBlend = 0.5,
 	debugOverlay = false,
 	accessoryPhysics: ReadonlyMap<string, AccessoryPhysicsState> | null = null,
+	outputScale = 1,
 ): void {
 	if (!w || !h) return;
 
@@ -171,7 +172,9 @@ export function drawFace(
 		const noseY = (eyeY + mouthCY) / 2 + unit * G.noseVerticalPosition;
 		drawNose(ctx, G.noseStyle, cx, noseY, G.noseSize, G.noseColor || G.featureColor, unit);
 	}
-	drawMouth(ctx, c, G, target, activeState, unit, cx, mouthCY);
+	// Live layout is in CSS pixels; stills transform a fixed layout onto the output.
+	const mouthPixel = G.mouthOpticalSizing && Math.min(w, h) * outputScale < 160 ? 1 / outputScale : 0;
+	drawMouth(ctx, c, G, target, activeState, unit, cx, mouthCY, mouthPixel);
 	drawDecorations(ctx, { unit, cx, eyeY, eyeSpacing, eyeW: baseEyeW, mouthCY }, G.decorations);
 	drawAccessoriesLayer("front", accessoryContext);
 	drawAccessoriesLayer("overlay", accessoryContext);
