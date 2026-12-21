@@ -1,6 +1,6 @@
 import type { FaceGeometry, HeadShape } from "./types.js";
 import { upperRim } from "./draw/frames.js";
-import { clamp } from "./draw/shared.js";
+import { clamp } from "./math.js";
 
 // The face sits in the broad part of each silhouette, not the center of its
 // bounding box. Coordinates and attachment points use the artwork grid.

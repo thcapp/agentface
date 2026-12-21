@@ -1,6 +1,4 @@
-export function clamp(val: number, min: number, max: number): number {
-	return Math.max(min, Math.min(max, val));
-}
+export { clamp } from "../math.js";
 
 export function pathRoundedRect(
 	ctx: CanvasRenderingContext2D,

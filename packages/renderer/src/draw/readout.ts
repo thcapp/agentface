@@ -1,6 +1,11 @@
 import type { CurrentState, FaceState } from "../types.js";
 import { clamp } from "./shared.js";
 
+function ease(value: number) {
+	const t = clamp(value, 0, 1);
+	return t * t * (3 - 2 * t);
+}
+
 /** One small illuminated mark. Only speech turns it into a waveform. */
 export function drawReadout(
 	ctx: CanvasRenderingContext2D,
@@ -47,17 +52,42 @@ export function drawReadout(
 			ctx.arc((i - (count - 1) / 2) * step, 0, Math.min(stroke * 0.89, step * 0.38), 0, 2 * Math.PI);
 			ctx.fill();
 		}
-	} else if (state === "alert" || state === "reacting" || (state !== "sleeping" && c.mouthOpen > 0.45 && c.happiness < 0.2)) {
-		ctx.beginPath();
-		ctx.ellipse(0, 0, h * 0.45, h * (0.36 + c.mouthOpen * 0.5), 0, 0, 2 * Math.PI);
-		ctx.fill();
 	} else {
-		const smile = state === "sleeping" ? 0 : h * clamp(0.33 + c.happiness * 1.62 - c.confusion * 0.65, -0.77, 0.78);
-		const tilt = state === "sleeping" ? 0 : h * c.confusion * 0.25;
+		const asleep = state === "sleeping";
+		const gasp = state === "alert" || state === "reacting";
+		const open = asleep ? 0 : gasp ? 1 : ease((c.mouthOpen - 0.35) / 0.2) * ease((0.3 - c.happiness) / 0.2);
+		const smile = asleep ? 0 : h * clamp(0.33 + c.happiness * 1.62 - c.confusion * 0.65, -0.77, 0.78);
+		const tilt = asleep ? 0 : h * c.confusion * 0.25;
+		const rx = h * 0.45;
+		const ry = h * (0.36 + c.mouthOpen * 0.5);
 		ctx.beginPath();
-		ctx.moveTo(-w * 0.73, -smile / 2 + tilt);
-		ctx.quadraticCurveTo(0, smile * 1.5, w * 0.73, -smile / 2 - tilt);
-		ctx.stroke();
+		if (open === 0) {
+			ctx.moveTo(-w * 0.73, -smile / 2 + tilt);
+			ctx.quadraticCurveTo(0, smile * 1.5, w * 0.73, -smile / 2 - tilt);
+			ctx.stroke();
+		} else if (open === 1) {
+			ctx.ellipse(0, 0, rx, ry, 0, 0, 2 * Math.PI);
+			ctx.fill();
+		} else {
+			// Unfold the same smile into two lips. The cubic controls start
+			// on the quadratic and end tangent to the sides of the oval.
+			const rest = 1 - open;
+			const half = w * 0.73 * rest + rx * open;
+			const left = (-smile / 2 + tilt) * rest;
+			const right = (-smile / 2 - tilt) * rest;
+			const bend = half * (1 - 2 * rest / 3);
+			const rise = ry * open * 4 / 3;
+			const a = left / 3 + smile * rest;
+			const b = right / 3 + smile * rest;
+			ctx.moveTo(-half, left);
+			ctx.bezierCurveTo(-bend, a - rise, bend, b - rise, half, right);
+			ctx.bezierCurveTo(bend, b + rise, -bend, a + rise, -half, left);
+			ctx.closePath();
+			ctx.fill();
+			ctx.lineJoin = "round";
+			ctx.lineWidth = stroke * rest;
+			ctx.stroke();
+		}
 	}
 	ctx.restore();
 }

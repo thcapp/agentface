@@ -1,9 +1,56 @@
 import { describe, expect, test } from "bun:test";
 import { computeSceneFrame, computeSpecularCenter, resolveBrowRenderer, resolveFaceColor, resolveMouthRenderer } from "../src/draw.js";
 import { createDefaultGeometry } from "../src/face-loader.js";
-import { createTargetState } from "../src/interpolation.js";
+import { createCurrentState, createTargetState } from "../src/interpolation.js";
+import { drawHeadLayer } from "../src/draw/head.js";
 import { computeAutoBodyOffsetY } from "../src/draw/body.js";
-import { headBottom } from "../src/head-fit.js";
+import { featureFit, headBottom, headHeight } from "../src/head-fit.js";
+import { HEAD_SHAPES } from "../src/options.js";
+
+test("plain heads fit the whole expression, not the current pose, at either aspect ratio", () => {
+	const g = createDefaultGeometry();
+	g.headStrokeW = 0.012;
+	g.mouthStyle = "storybook";
+	g.mouthW = 0.35;
+	for (const shape of HEAD_SHAPES) {
+		if (shape === "fullscreen") continue;
+		g.headShape = shape;
+		for (const [width, height] of [[0.82, 0.82], [0.45, 1.12], [1.12, 0.45]]) {
+			g.headW = width;
+			g.headH = height;
+			g.headY = 0;
+			const { scale, half, y } = featureFit(g);
+			expect(scale).toBeGreaterThan(0);
+			expect(scale).toBeLessThanOrEqual(1);
+			expect(half).toBeLessThan(width / 2);
+			expect((g.eyeSpacing + g.eyeW) * scale).toBeLessThan(half);
+			expect(g.mouthW * 1.2 * scale).toBeLessThan(half);
+			const reach = (headHeight(shape, height, false) - g.headStrokeW) / 2;
+			expect(y + (g.eyeY - g.eyeH) * scale).toBeGreaterThan(-reach);
+			expect(y + (g.mouthY + 0.24) * scale).toBeLessThan(reach);
+			g.headY = -0.17;
+			expect(featureFit(g).y).toBeCloseTo(y - 0.17, 6);
+			expect(featureFit(g).scale).toBeCloseTo(scale, 6);
+		}
+	}
+});
+
+test("head paint does not leak into later layers", () => {
+	const g = createDefaultGeometry();
+	g.headShape = "circle";
+	g.headStrokeW = 0.025;
+	g.headStrokeColor = "#a7802d";
+	const pen = { lineWidth: 1, strokeStyle: "black", fillStyle: "white", lineJoin: "bevel" };
+	let saved = { ...pen };
+	const ctx = {
+		...pen,
+		save() { saved = { ...this }; },
+		restore() { Object.assign(this, saved); },
+		beginPath() {}, ellipse() {}, fill() {}, stroke() {},
+	};
+	drawHeadLayer(createCurrentState(), ctx as unknown as CanvasRenderingContext2D, 200, 100, 100, 0, g, "#4582ba");
+	expect(ctx).toMatchObject(pen);
+});
 
 describe("computeSceneFrame", () => {
 	test("head edits translate the whole expression and the neck still meets a raised chin", () => {

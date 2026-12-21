@@ -12,7 +12,7 @@ import {
 	WEARABLES,
 	type FaceDefinition,
 } from "../src/index.js";
-import { wearableFrame } from "../src/wearables.js";
+import { wearableFrame } from "../src/wearable-fit.js";
 
 const read = (path: string) =>
 	JSON.parse(readFileSync(resolve(import.meta.dir, "../../..", path), "utf8"));

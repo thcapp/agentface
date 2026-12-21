@@ -1,7 +1,7 @@
 import { computeAntennaRestPoint } from "../accessory-physics.js";
 import { featureFit, headHeight } from "../head-fit.js";
 import type { AntennaAccessoryDefinition, CurrentState, FaceGeometry } from "../types.js";
-import { wearableFrame } from "../wearables.js";
+import { wearableFrame } from "../wearable-fit.js";
 import { computeAutoBodyOffsetY, featureBottomY } from "./body.js";
 import { lensHeight, maxRimStroke } from "./frames.js";
 import { clamp } from "./shared.js";

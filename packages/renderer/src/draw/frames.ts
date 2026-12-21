@@ -1,5 +1,5 @@
 import type { FaceGeometry, GlassesAccessoryDefinition } from "../types.js";
-import { clamp } from "./shared.js";
+import { clamp } from "../math.js";
 
 export function lensHeight(g: FaceGeometry, a: GlassesAccessoryDefinition) {
 	return a.frameHeight ?? g.eyeH * 1.7;

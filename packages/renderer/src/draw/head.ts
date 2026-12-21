@@ -46,6 +46,7 @@ export function drawHeadLayer(
 			outline = new Path2D();
 			outline.addPath(headPath(shape), { a: hw / 200, d: hh / 200, e: cx, f: hy });
 	}
+	ctx.save();
 	ctx.fillStyle = fillColor;
 	if (outline) ctx.fill(outline);
 	else ctx.fill();
@@ -53,10 +54,9 @@ export function drawHeadLayer(
 	if (geom.headStrokeW > 0 && geom.headStrokeColor) {
 		ctx.lineWidth = Math.max(1, unit * geom.headStrokeW);
 		ctx.strokeStyle = geom.headStrokeColor;
-		ctx.save();
 		ctx.lineJoin = "round";
 		if (outline) ctx.stroke(outline);
 		else ctx.stroke();
-		ctx.restore();
 	}
+	ctx.restore();
 }

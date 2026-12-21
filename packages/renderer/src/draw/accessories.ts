@@ -12,7 +12,8 @@ import type {
 	FaceState,
 	TargetState,
 } from "../types.js";
-import { drawWearable, wearableFrame } from "../wearables.js";
+import { drawWearable } from "../wearables.js";
+import { wearableFrame } from "../wearable-fit.js";
 import { lensHeight } from "./frames.js";
 import type { SceneFrame } from "./scene.js";
 import { clamp } from "./shared.js";

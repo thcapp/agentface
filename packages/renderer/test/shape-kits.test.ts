@@ -139,6 +139,23 @@ function mouth(style: MouthStyle, amplitude: number, happiness = 0, state: FaceS
 		.map(op => op.slice(operation.length + 1).split(",").map(Number));
 }
 
+test("Readout unfolds the stroke continuously through surprise and back into a smile", () => {
+	const lips = (open: number, happy: number) => {
+		const path = mouth("readout", open, happy, "puzzled")("bezierCurveTo");
+		expect(path).toHaveLength(2);
+		expect(path[1][1]).toBeGreaterThan(path[0][1]);
+		return path.flat();
+	};
+	for (const [a, b] of [
+		[lips(0.4499, 0), lips(0.4501, 0)],
+		[lips(0.6, 0.1999), lips(0.6, 0.2001)],
+	]) {
+		expect(Math.max(...a.map((n, i) => Math.abs(n - b[i])))).toBeLessThan(0.05);
+	}
+	expect(mouth("readout", 0.22, 0)("quadraticCurveTo")).toHaveLength(1);
+	expect(mouth("readout", 0.6, 0)("ellipse")).toHaveLength(1);
+});
+
 test("Readout uses one status signal and switches to a responsive meter while articulating", () => {
 	expect(mouth("readout", 0, 0, "thinking")("arc")).toHaveLength(3);
 	expect(mouth("readout", 0, 0, "working")("arc")).toHaveLength(4);

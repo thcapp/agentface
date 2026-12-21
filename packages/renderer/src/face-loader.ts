@@ -1,6 +1,6 @@
 import { ACCESSORY_NUMBERS, PHYSICS_NUMBERS } from "./accessory-physics.js";
 import { compileArt } from "./character-art.js";
-import { fitAntennaRoots } from "./wearables.js";
+import { fitAntennaRoots } from "./wearable-fit.js";
 import { specularSizeErrors } from "./specular-size.js";
 import {
 	ACCESSORY_LAYERS,
