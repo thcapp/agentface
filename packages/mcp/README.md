@@ -31,13 +31,15 @@ Normally your MCP client launches this process and communicates over stdin/stdou
 | `set_face_state` | Set state, emotion, intensity, compound blend, color |
 | `set_face_look` | Control eye gaze direction (x, y) |
 | `face_wink` | Wink one eye with auto-reset timer |
-| `face_speak` | Replace the previous line via `/api/speak`, with `text` (up to 500 characters) and optional `duration` (500-30000 ms, default 3000) |
+| `face_speak` | Replace the previous line via `/api/speak`, with `text` (up to 500 characters), an optional `duration` (500-30000 ms, default 3000) and the line's `emotion`, blend and intensity |
 | `set_face_progress` | Set progress for working/loading states |
 | `face_emote` | Set emotion, optional intensity and a secondary blend |
 | `get_face_state` | Read current state |
 | `face_reset` | Reset to defaults |
 
-`face_speak` requests a new speech sequence with `expectAudio: false`. It sends no audio. Enable browser TTS on the viewer to hear the line. When the duration elapses, the bridge checks that this is still its latest line and the face is still speaking before requesting idle.
+`face_speak` requests a new speech sequence with `expectAudio: false`. It sends no audio. Enable browser TTS on the viewer to hear the line. The relay returns that line to idle when the duration elapses, unless something newer has taken over. The feeling stays on the face until the next one.
+
+When a client connects, the server also sends the model short instructions on when to use the face.
 
 ## Environment
 

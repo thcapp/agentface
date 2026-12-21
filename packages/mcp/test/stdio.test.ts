@@ -72,3 +72,29 @@ test("face_speak does not interrupt what the face does next", async () => {
 	await Bun.sleep(800);
 	expect(calls.at(-1)!.body.state).toBe("working");
 });
+
+test("face_speak carries the feeling for the line as one whole mood", async () => {
+	await call("face_speak", { text: "I'm so sorry.", duration: 500, emotion: "sad" });
+	await call("face_speak", { text: "Oh!", duration: 500, emotion: "happy", emotionSecondary: "surprised", emotionBlend: 0.4, intensity: 0.6 });
+	const line = { textDuration: 500, expectAudio: false, releaseAfterMs: 500 };
+	expect(calls).toEqual([
+		{ path: "/api/speak", body: { text: "I'm so sorry.", ...line, emotion: "sad", emotionSecondary: "neutral", emotionBlend: 0, intensity: 1 } },
+		{ path: "/api/speak", body: { text: "Oh!", ...line, emotion: "happy", emotionSecondary: "surprised", emotionBlend: 0.4, intensity: 0.6 } },
+	]);
+});
+
+test("a feeling the face does not have is refused instead of dropped", async () => {
+	const result = await call("face_speak", { text: "Hello", emotion: "joyful" });
+	expect(result.isError).toBe(true);
+	expect(calls).toEqual([]);
+});
+
+test("the server tells a model when to use the face, naming only tools that exist", async () => {
+	const guide = client.getInstructions() ?? "";
+	const { tools } = await client.listTools();
+	const names = new Set(tools.map(tool => tool.name));
+	const mentioned = guide.match(/\b(?:set_face|get_face|face)_[a-z]+\b/g) ?? [];
+	expect(mentioned).toContain("face_speak");
+	expect(mentioned.filter(name => !names.has(name))).toEqual([]);
+	expect(guide).toContain("30 seconds");
+});

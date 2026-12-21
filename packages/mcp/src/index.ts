@@ -56,10 +56,23 @@ async function faceGet(): Promise<unknown> {
 	return res.json();
 }
 
-const server = new McpServer({
-	name: "agentface",
-	version: "0.1.0",
-});
+/** Sent to the model once, when the client connects. */
+const INSTRUCTIONS = `You control an animated face that people watch while you work. Keep it in step with what you are really doing.
+
+- When a person's message arrives, call set_face_state with "listening" or "thinking" and emotion "neutral", so the last reply's mood does not stay on.
+- During tools or long work use "working". The face returns to idle after 30 seconds without an update, so repeat the state during longer work. When you need an answer from the person, use "waiting", which stays until you change it.
+- Say short lines with face_speak and choose the emotion that fits that line: "sad" or "concerned" for bad news, "happy" or "proud" for good news, "neutral" when unsure.
+- Use face_emote for a reaction that should not change the state.
+- Text sent to the face may be shown publicly. Never send secrets or private details.`;
+
+const server = new McpServer({ name: "agentface", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+
+/** How a chosen emotion is mixed and how strong it is. */
+const MOOD_FIELDS = {
+	emotionSecondary: z.enum(EMOTIONS).optional().describe("Secondary emotion to blend with primary"),
+	emotionBlend: z.number().min(0).max(1).optional().describe("Blend factor between primary and secondary emotion (0=primary only, 1=secondary only)"),
+	intensity: z.number().min(0).max(1).optional().describe("Emotion intensity (0=subtle, 1=full). Default 1"),
+};
 
 server.tool(
 	"set_face_state",
@@ -67,9 +80,7 @@ server.tool(
 	{
 		state: z.enum(STATES).describe("Face state"),
 		emotion: z.enum(EMOTIONS).optional().describe("Primary emotional expression"),
-		emotionSecondary: z.enum(EMOTIONS).optional().describe("Secondary emotion to blend with primary"),
-		emotionBlend: z.number().min(0).max(1).optional().describe("Blend factor between primary and secondary emotion (0=primary only, 1=secondary only)"),
-		intensity: z.number().min(0).max(1).optional().describe("Emotion intensity multiplier (0=subtle, 1=full). Default 1"),
+		...MOOD_FIELDS,
 		amplitude: z.number().min(0).max(1).optional().describe("Animation amplitude (0-1)"),
 		color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe("Face color as hex (#RRGGBB)"),
 	},
@@ -117,13 +128,15 @@ server.tool(
 
 server.tool(
 	"face_speak",
-	"Say a line: shows the text, sets the speaking state and replaces any earlier speech. The face returns to idle after the duration.",
+	"Say a line: shows the text, sets the speaking state and replaces any earlier speech. Choose the emotion that fits this line; without one, the face keeps its current mood. The face returns to idle after the duration.",
 	{
 		text: z.string().max(500).describe("Text to display"),
 		duration: z.number().min(500).max(30000).default(3000).describe("Display duration in ms"),
+		emotion: z.enum(EMOTIONS).optional().describe("How the line feels"),
+		...MOOD_FIELDS,
 	},
-	async ({ text, duration }) => {
-		const result = await facePost({ text, textDuration: duration, expectAudio: false, releaseAfterMs: duration }, "/api/speak");
+	async ({ text, duration, ...mood }) => {
+		const result = await facePost({ text, textDuration: duration, expectAudio: false, releaseAfterMs: duration, ...withEmotionDefaults(mood) }, "/api/speak");
 		return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
 	},
 );
@@ -151,9 +164,7 @@ server.tool(
 	"Set emotion and intensity together for expressive reactions. Convenience tool for quickly setting emotional state without changing the activity state.",
 	{
 		emotion: z.enum(EMOTIONS).describe("Primary emotion"),
-		intensity: z.number().min(0).max(1).optional().describe("Emotion intensity (0=subtle, 1=full). Default 1"),
-		emotionSecondary: z.enum(EMOTIONS).optional().describe("Secondary emotion to blend"),
-		emotionBlend: z.number().min(0).max(1).optional().describe("Blend factor (0=primary, 1=secondary)"),
+		...MOOD_FIELDS,
 	},
 	async (fields) => {
 		const result = await facePost(withEmotionDefaults(fields));
