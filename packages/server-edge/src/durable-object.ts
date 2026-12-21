@@ -258,6 +258,8 @@ export class FaceRoom implements DurableObject {
 				const seq = nextAudioSeq(this.live.audioSeq);
 				this.live.audioSeq = seq;
 				data.state = data.state || "speaking";
+				// The last line may have left the mouth open.
+				data.amplitude ??= 0;
 				this.live.playback.control(data, seq);
 				mergeState(this.live.current, data);
 				this.live.ledBy("http");

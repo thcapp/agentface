@@ -235,6 +235,6 @@ This is a zero-config fallback. For production quality, use the audio pipeline w
 
 ## Troubleshooting
 
-- No audio playback: ensure `audio-enabled` is set and browser autoplay policies allow resumed `AudioContext`.
+- No audio playback: ensure `audio-enabled` is set. Browsers block sound until someone clicks or taps the face. Each blocked line waits 1.5 seconds for that, then plays silently with the mouth still moving.
 - Missing chat/activity overlays: listen for `face-state-data` events (contains raw state payload including `text`/`detail`).
 - Old audio leaking into new speech: verify upstream sends increasing `audio-seq` and matching `audio-done.seq`.

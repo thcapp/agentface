@@ -114,6 +114,8 @@ describe("audio playback lifecycle", () => {
 			wsDisconnect: P.wsDisconnect,
 			resetSpeech: P.resetSpeech,
 			finishAudioIfDrained: P.finishAudioIfDrained,
+			startTextMouth: P.startTextMouth,
+			stopTextMouth: P.stopTextMouth,
 			stopAmplitudeLoop: P.stopAmplitudeLoop,
 			showText: P.showText,
 			handleAudioMessage: P.handleAudioMessage,
@@ -534,6 +536,40 @@ test("hiding a blocked viewer drops late decodes and releases local lip sync eve
 	p.done(1);
 	expect(p.played).toEqual([]);
 	expect(p.events).toEqual([]);
+});
+
+test("a line the browser never lets sound moves the mouth silently to its end", async () => {
+	const p = blockedPlayback();
+	const clip = { length: 800, sampleRate: 8000, numberOfChannels: 1, getChannelData: () => new Float32Array(800).fill(0.2) };
+	p.ctx.decodeAudioData = async () => clip as never;
+	const realSetTimeout = globalThis.setTimeout;
+	let expire = () => {};
+	globalThis.setTimeout = ((run: () => void) => { expire = run; return 1; }) as never;
+	try {
+		p.line(1);
+		p.chunk(1, 1);
+	} finally {
+		globalThis.setTimeout = realSetTimeout;
+	}
+	await Promise.resolve();
+	await Promise.resolve();
+	expect(p.el.levelTrack).toEqual([]);
+	expire();
+	expect(p.el.cancelAudioUnlock).toBeNull();
+	expect(p.el.levelTrack).toHaveLength(2);
+	// The rest of the line stays silent, even if the page is unlocked halfway through.
+	p.ctx.state = "running";
+	p.chunk(2, 1);
+	await Promise.resolve();
+	await Promise.resolve();
+	expect(p.el.levelTrack).toHaveLength(4);
+	p.done(1);
+	p.el.tickLevels(1000);
+	expect(p.played).toEqual([]);
+	expect(p.events).toEqual([1]);
+	// The next line gets its own chance to be heard.
+	p.line(2);
+	expect(p.el.lineMuted).toBe(false);
 });
 
 test("a failed decode releases activation without losing the normal drain notification", async () => {

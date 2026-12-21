@@ -37,7 +37,7 @@ Normally your MCP client launches this process and communicates over stdin/stdou
 | `get_face_state` | Read current state |
 | `face_reset` | Reset to defaults |
 
-`face_speak` requests a new speech sequence with `expectAudio: false`. It sends no audio. Enable browser TTS on the viewer to hear the line. The relay returns that line to idle when the duration elapses, unless something newer has taken over. The feeling stays on the face until the next one.
+`face_speak` requests a new speech sequence with `expectAudio: false`. It sends no audio. The viewer moves the mouth while the line lasts. Enable browser TTS on the viewer to hear it. The relay returns that line to idle when the duration elapses, unless something newer has taken over. The feeling stays on the face until the next one.
 
 When a client connects, the server also sends the model short instructions on when to use the face.
 

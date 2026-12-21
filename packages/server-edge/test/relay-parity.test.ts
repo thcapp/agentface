@@ -142,6 +142,16 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 			expect(frames[0]).not.toHaveProperty("releaseAfterMs");
 		});
 
+		test("a new line starts with a closed mouth unless it sets one", async () => {
+			const relay = open();
+			await relay.post("/api/state", { state: "speaking", amplitude: 0.6 });
+			await relay.post("/api/speak", { text: "Next", expectAudio: false });
+			await relay.post("/api/speak", { text: "Shaped", expectAudio: false, amplitude: 0.3 });
+			expect((await relay.messages()).filter(m => m.type === "state").map(m => m.amplitude)).toEqual([0.6, 0, 0.3]);
+			await relay.post("/api/state", { type: "reset" });
+			await relay.messages();
+		});
+
 		test("a finished line keeps its whole mood", async () => {
 			const relay = open();
 			const mood = { emotion: "sad", emotionSecondary: "surprised", emotionBlend: 0.6, intensity: 0.4 };

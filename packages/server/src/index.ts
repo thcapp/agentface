@@ -403,6 +403,8 @@ export const server = Bun.serve<WsData>({
 				const expectAudio = data.expectAudio !== false;
 				audioSeq = nextAudioSeq(audioSeq);
 				data.state = data.state || "speaking";
+				// The last line may have left the mouth open.
+				data.amplitude ??= 0;
 				// Release the previous line before viewers decide whether to speak this text.
 				const seqMsg = JSON.stringify({ type: "audio-seq", seq: audioSeq, expectAudio });
 				for (const ws of viewers) ws.send(seqMsg);

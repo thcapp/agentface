@@ -171,6 +171,8 @@ try {
 			await v.page.waitForTimeout(850);
 		}
 		assert.deepEqual(await v.gestures(), [], name);
+		// An untouched viewer never hears the line, but its mouth still says it.
+		if (!interrupt) assert((await v.read("stats.peak")) > 0.1, "a line nobody unlocked should still animate");
 		await v.read("face.setAttribute('audio-enabled','');face.setAttribute('volume','1')");
 		await v.tap();
 		await v.page.waitForTimeout(130);

@@ -213,7 +213,9 @@ Returns `{"ok": true, "seq": <int>}`.
 3. Merges any additional state fields from the JSON body
 4. Broadcasts an `audio-seq` message so viewers flush stale audio
 
-Set `"expectAudio": false` when no audio will follow, so viewers with built-in speech start at once instead of waiting.
+Set `"expectAudio": false` when no audio will follow, so viewers with built-in speech start at once instead of waiting. A viewer with no voice moves the mouth in a simple rhythm while the line lasts. It is not lip sync: audio, a loudness track, a browser voice or an `amplitude` you send replaces it, and viewers that ask for reduced motion skip it.
+
+A new line starts with `amplitude` 0 unless the body sets one.
 
 Optional `releaseAfterMs` (1–30000 ms, rounded up) asks the relay to return **this line only** to idle. For example, `{"text":"Hello","expectAudio":false,"releaseAfterMs":500}` releases after half a second. The relay starts the deadline when it accepts the line, not when a client timer fires. `textDuration` controls the caption separately.
 

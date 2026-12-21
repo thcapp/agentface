@@ -3,6 +3,7 @@ import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant,
 import { parsePackRef } from "@agentface/renderer/pack-resolver";
 import { BUILTIN_FACES } from "./builtin-faces.js";
 import { observeLevels } from "./lip-sync.js";
+import { TEXT_FRAME_MS, textLevels } from "./text-mouth.js";
 import { ShapeOutline, isDisplayShape, shapeFit } from "./shapes.js";
 
 /**
@@ -157,6 +158,12 @@ export class OpenFaceElement extends HTMLElement {
 	private levelFrameMs = 50;
 	private levelStartedAt = 0;
 	private levelRafId: number | null = null;
+	/** The relay said no audio follows for this line, so its mouth may move from the text. */
+	private textLine = false;
+	/** The track now playing is that text rhythm. Anything real replaces it. */
+	private textMouth = false;
+	/** The browser refused sound for this line, so all of it plays silently. */
+	private lineMuted = false;
 	/** At least one WAV or level track belongs to the current line. */
 	private audioLineReceived = false;
 	private volumeValue = 0.8;
@@ -296,7 +303,7 @@ export class OpenFaceElement extends HTMLElement {
 				}
 				break;
 			case "amplitude":
-				this.renderer?.setState({ amplitude: parseFloat(newVal || "0") });
+				this.amplitude = Number.parseFloat(newVal || "0");
 				break;
 			case "look-x":
 				this.renderer?.setState({ lookAt: { x: parseFloat(newVal || "0"), y: this.renderer?.getState().lookY ?? 0 } });
@@ -381,7 +388,10 @@ export class OpenFaceElement extends HTMLElement {
 
 	/** Local Storybook lip sync. Set after entering Speaking or enabling articulation. */
 	get viseme(): Viseme | null { return this.renderer?.getState().viseme ?? null; }
-	set viseme(value: Viseme | null) { this.renderer?.setViseme(value); }
+	set viseme(value: Viseme | null) {
+		if (value) this.stopTextMouth();
+		this.renderer?.setViseme(value);
+	}
 
 	/** The live wink controls use the same 0-1 range as a state update. */
 	get winkLeft(): number { return this.renderer?.getState().winkLeft ?? 0; }
@@ -391,6 +401,7 @@ export class OpenFaceElement extends HTMLElement {
 
 	get amplitude(): number { return this.renderer?.getState().amplitude ?? 0; }
 	set amplitude(v: number) {
+		this.stopTextMouth();
 		this.renderer?.setState({ amplitude: v });
 	}
 
@@ -416,6 +427,7 @@ export class OpenFaceElement extends HTMLElement {
 		}, () => { this.detachLevels = null; });
 		this.detachLevels?.();
 		this.detachLevels = detach;
+		this.stopTextMouth();
 		return detach;
 	}
 
@@ -655,6 +667,7 @@ export class OpenFaceElement extends HTMLElement {
 	private onReducedMotionChange = (e: MediaQueryListEvent): void => {
 		this.renderer?.setReducedMotion(e.matches);
 		this.outline?.setReducedMotion(e.matches);
+		if (e.matches && this.textMouth) this.amplitude = 0;
 	};
 
 	// --- postMessage support ---
@@ -814,6 +827,7 @@ export class OpenFaceElement extends HTMLElement {
 		this.audioQueue = [];
 		this.audioStreamEnded = false;
 		this.levelTrack = [];
+		this.textLine = this.textMouth = this.lineMuted = false;
 		this.audioLineReceived = false;
 		this.stopLevelLoop();
 		this.audioReleaseAuthority();
@@ -841,7 +855,8 @@ export class OpenFaceElement extends HTMLElement {
 	}
 
 	// Autoplay can leave resume() pending indefinitely. Give the whole blocked queue
-	// one short window, not a new deadline for every chunk or gesture.
+	// one short window, not a new deadline for every chunk or gesture. If nobody taps,
+	// the line plays on silently: a still mouth beside moving captions looks broken.
 	private waitForAudioUnlock(ctx: AudioContext): void {
 		if (this.cancelAudioUnlock) return;
 		const deadline = performance.now() + AUDIO_UNLOCK_MS;
@@ -862,6 +877,12 @@ export class OpenFaceElement extends HTMLElement {
 				this.audioReleaseAuthority();
 			}
 		};
+		const playSilently = () => {
+			clear();
+			this.lineMuted = true;
+			for (const slot of this.audioQueue) slot.silent = true;
+			if (!this.audioPlaying) this.playNextChunk();
+		};
 		const resume = () => {
 			// Policy may reject an attempt. Keep listening only until the original deadline.
 			void ctx.resume().catch(() => {});
@@ -869,10 +890,10 @@ export class OpenFaceElement extends HTMLElement {
 		const activate = (event: Event) => {
 			if (!event.isTrusted || event.defaultPrevented || this.ownerDocument.hidden) return;
 			if (event instanceof KeyboardEvent && (event.repeat || !["Enter", " "].includes(event.key))) return;
-			if (performance.now() >= deadline) return cancel();
+			if (performance.now() >= deadline) return playSilently();
 			resume();
 		};
-		const timer = setTimeout(cancel, AUDIO_UNLOCK_MS);
+		const timer = setTimeout(playSilently, AUDIO_UNLOCK_MS);
 		this.cancelAudioUnlock = cancel;
 		this.addEventListener("click", activate, { signal });
 		this.addEventListener("keydown", activate, { signal });
@@ -880,7 +901,8 @@ export class OpenFaceElement extends HTMLElement {
 			if (this.ownerDocument.hidden) cancel();
 		}, { signal });
 		ctx.addEventListener("statechange", () => {
-			if (performance.now() >= deadline || ctx.state === "closed") return cancel();
+			if (ctx.state === "closed") return cancel();
+			if (performance.now() >= deadline) return playSilently();
 			if (ctx.state !== "running") return;
 			clear();
 			if (!this.audioPlaying) this.playNextChunk();
@@ -898,10 +920,9 @@ export class OpenFaceElement extends HTMLElement {
 		try {
 			this.ensureAudioCtx();
 			const ctx = this.audioCtx!;
-			if (ctx.state === "suspended" || ctx.state === "interrupted") {
-				if (this.volumeValue > 0) this.waitForAudioUnlock(ctx);
-				else slot.silent = true;
-			}
+			const blocked = ctx.state === "suspended" || ctx.state === "interrupted";
+			if (this.lineMuted || (blocked && !this.volumeValue)) slot.silent = true;
+			else if (blocked) this.waitForAudioUnlock(ctx);
 
 			const binary = atob(base64);
 			const bytes = new Uint8Array(binary.length);
@@ -1055,15 +1076,22 @@ export class OpenFaceElement extends HTMLElement {
 	 * Route an audio protocol message through the playback lifecycle.
 	 * Split out of the socket handler so the lifecycle is directly testable.
 	 */
-	private handleAudioMessage(data: { type?: string; state?: string; seq?: number; data?: string; expectAudio?: boolean; levels?: unknown; frameMs?: unknown }): void {
-		if (data.type === "state" && data.state && data.state !== "speaking" && STATES.includes(data.state as FaceState)) {
-			this.cancelAudioUnlock?.();
+	private handleAudioMessage(data: {
+		type?: string; state?: string; seq?: number; data?: string; expectAudio?: boolean;
+		levels?: unknown; frameMs?: unknown; amplitude?: number; text?: string | null; textDuration?: number;
+	}): void {
+		if (data.type === "state" && data.state && STATES.includes(data.state as FaceState)) {
+			if (data.state !== "speaking") this.cancelAudioUnlock?.();
+			if (data.state !== "speaking" || data.amplitude) this.stopTextMouth();
+			else if (this.textLine) this.startTextMouth(data.text ?? null, data.textDuration ?? 3000);
+			this.textLine = false;
 		}
 		if (data.type === "audio-seq") {
 			if (typeof data.seq === "number" && data.seq > this.audioSeq) {
 				// Older senders without expectAudio could send unsequenced text first.
 				const firstText = data.expectAudio === undefined && this.audioSeq === 0 ? this.ttsUtterance?.text : null;
 				this.resetSpeech(data.seq);
+				this.textLine = data.expectAudio === false;
 				if (this.audioEnabled && data.expectAudio !== false) {
 					this.audioDeferredText = firstText ?? null;
 					this.audioEnterPending();
@@ -1077,6 +1105,7 @@ export class OpenFaceElement extends HTMLElement {
 				if (data.seq < this.audioSeq) return;
 				if (data.seq > this.audioSeq) this.resetSpeech(data.seq);
 			}
+			this.stopTextMouth();
 			this.audioEnterActive();
 			this.handleAudioChunk(data.data);
 			return;
@@ -1088,6 +1117,7 @@ export class OpenFaceElement extends HTMLElement {
 				if (data.seq < this.audioSeq) return;
 				if (data.seq > this.audioSeq) this.resetSpeech(data.seq);
 			}
+			this.stopTextMouth();
 			if (this.queueLevels(data.levels, data.frameMs)) this.audioEnterActive();
 			return;
 		}
@@ -1131,6 +1161,25 @@ export class OpenFaceElement extends HTMLElement {
 		return true;
 	}
 
+	/** Move the mouth for a line nobody voices, unless something real already moves it. */
+	private startTextMouth(text: string | null, durationMs: number): void {
+		if (this.detachLevels || this.ttsUtterance || this.viseme || this.articulating || this.reducedMotionMql?.matches) return;
+		this.levelTrack = textLevels(text, durationMs);
+		if (!this.levelTrack.length) return;
+		this.textMouth = true;
+		this.levelFrameMs = TEXT_FRAME_MS;
+		this.levelStartedAt = this.levelNow();
+		this.startLevelLoop();
+	}
+
+	/** Whatever replaces the rhythm sets the mouth itself, so leave its opening alone. */
+	private stopTextMouth(): void {
+		if (!this.textMouth) return;
+		this.textMouth = false;
+		this.levelTrack = [];
+		this.stopLevelLoop();
+	}
+
 	/** Show the level due now. When the track runs out, close the mouth; if the line is over, finish it. */
 	private tickLevels(now: number): void {
 		const index = Math.max(0, Math.floor((now - this.levelStartedAt) / this.levelFrameMs));
@@ -1139,6 +1188,7 @@ export class OpenFaceElement extends HTMLElement {
 			return;
 		}
 		this.levelTrack = [];
+		this.textMouth = false;
 		if (!this.audioPlaying) this.renderer?.setState({ amplitude: 0 });
 		this.stopLevelLoop();
 		this.finishAudioIfDrained();
@@ -1279,6 +1329,7 @@ export class OpenFaceElement extends HTMLElement {
 			this.renderer?.setState({ amplitude: 0 });
 		};
 
+		this.stopTextMouth();
 		window.speechSynthesis.speak(utterance);
 	}
 
