@@ -50,7 +50,9 @@ function run(cwd: string, cmd: string[], input?: string) {
 
 const probes: Record<string, string> = {
 	client: `
-import { AgentFaceClient, OpenFaceClient } from "@agentface/client";
+import { AgentFaceClient, OpenFaceClient, type AppearanceTransition } from "@agentface/client";
+const choice: AppearanceTransition = { style: "blend" };
+const motion: Parameters<AgentFaceClient["holdFace"]>[2] = choice;
 new AgentFaceClient("http://127.0.0.1");
 new OpenFaceClient("http://127.0.0.1");
 `,
@@ -59,12 +61,16 @@ import { createFilter } from "@agentface/filter";
 createFilter();
 `,
 	renderer: `
-import { FaceRenderer, STATES } from "@agentface/renderer";
+import { FaceRenderer, STATES, type AppearanceTransition } from "@agentface/renderer";
+const choice: AppearanceTransition = { style: "trace" };
+const motion: Parameters<FaceRenderer["loadFace"]>[1] = choice;
 import { parsePackRef } from "@agentface/renderer/pack-resolver";
 if (!FaceRenderer || !STATES.length || !parsePackRef("classic")) throw Error("Renderer exports");
 `,
 	element: `
-import type { AgentFaceElement, OpenFaceElement } from "@agentface/element";
+import type { AgentFaceElement, OpenFaceElement, AppearanceTransition } from "@agentface/element";
+const choice: AppearanceTransition = { style: "cut" };
+const motion: Parameters<AgentFaceElement["loadFaceDefinition"]>[1] = choice;
 import type { AgentFaceElement as Named } from "@agentface/element/agent-face.js";
 import type { OpenFaceElement as Legacy } from "@agentface/element/open-face.js";
 const state: AgentFaceElement["state"] = "thinking";
@@ -164,12 +170,17 @@ async function viewer(cwd: string) {
 					)?.connected,
 			);
 			const { AgentFaceClient } = await import(join(installed(cwd, "client"), "index.js"));
-			await new AgentFaceClient(base).setState({ state: "thinking", emotion: "happy" });
+			const client = new AgentFaceClient(base);
+			await client.setState({ state: "thinking", emotion: "happy" });
 			await tab.waitForFunction(
 				() =>
 					document.querySelector<HTMLElement & { state: string }>("agent-face")?.state ===
 					"thinking",
 			);
+			await client.holdFace("owl", 1, { style: "blend", ms: 350 });
+			await tab.waitForSelector('agent-face[loaded-face="owl"]', { state: "attached" });
+			await tab.waitForSelector('agent-face[loaded-face="classic"]', { state: "attached" });
+			assert.equal(await tab.locator("agent-face").evaluate(el => Reflect.get(el, "state")), "thinking");
 			assert.deepEqual(errors, []);
 		} finally {
 			await browser.close();
@@ -286,7 +297,7 @@ try {
 		assert(reply.result.tools.some((t: { name: string }) => t.name === "set_face_state"));
 		await viewer(cwd);
 		console.log(
-			`PASS ${tool}: strict types, Node/Bun imports, plugin, MCP stdio, Classic embed, Bun relay update`,
+			`PASS ${tool}: strict types, Node/Bun imports, plugin, MCP stdio, Face embed, Bun relay update and timed character return`,
 		);
 	}
 } finally {

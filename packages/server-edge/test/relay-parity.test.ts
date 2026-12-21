@@ -251,6 +251,19 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 			expect((await relay.messages()).filter(m => m.type === "appearance")).toEqual([change]);
 		});
 
+		test("the relay forwards one style choice, not a pose field or a new default", async () => {
+			const relay = open();
+			const plain = { type: "appearance", pack: "owl", holdSeconds: 5 };
+			const blend = { ...plain, transition: { style: "blend", ms: 450 } };
+			expect((await relay.post("/api/state", blend)).ok).toBe(true);
+			for (const transition of [{ style: "unknown" }, { style: "trace", ms: 2001 }, "cut"]) {
+				const rejected = await relay.post("/api/state", { ...plain, transition });
+				expect(rejected.status).toBe(400);
+			}
+			expect((await relay.post("/api/state", plain)).ok).toBe(true);
+			expect((await relay.messages()).filter(m => m.type === "appearance")).toEqual([blend, plain]);
+		});
+
 		test("sequences rise past the clock, so viewers survive a restart", async () => {
 			const relay = open();
 			const before = Date.now();
@@ -366,17 +379,18 @@ test("the idle timeout waits for audio to finish, and never ends waiting", async
 test("a joining Bun viewer receives the hold and returns to the saved character", async () => {
 	const saved = await fetch(`${base}/api/config`, { method: "PUT", body: JSON.stringify({ face: "classic" }) });
 	expect(saved.ok).toBe(true);
-	const change = { type: "appearance", pack: "owl", holdSeconds: 1 };
+	const transition = { style: "trace", ms: 850 };
+	const change = { type: "appearance", pack: "owl", holdSeconds: 1, transition };
 	expect((await selfHosted().post("/api/state", change)).ok).toBe(true);
 	const viewer = new WebSocket(`${base.replace("http:", "ws:")}/ws/viewer`);
-	const seen: string[] = [];
+	const seen: unknown[] = [];
 	try {
 		viewer.onmessage = event => {
 			const msg = JSON.parse(event.data);
-			if (msg.type === "appearance") seen.push(msg.pack);
+			if (msg.type === "appearance") seen.push(msg);
 		};
 		for (let i = 0; i < 60 && seen.length < 2; i++) await Bun.sleep(50);
-		expect(seen).toEqual(["owl", "classic"]);
+		expect(seen).toEqual([change, { type: "appearance", pack: "classic", transition }]);
 	} finally {
 		viewer.close();
 	}
@@ -389,6 +403,34 @@ test("timing out to idle clears the second emotion, blend and strength too", asy
 	expect((await relay.messages()).filter(m => m.type === "state").at(-1)).toMatchObject({
 		state: "idle", emotion: "neutral", emotionSecondary: "neutral", emotionBlend: 0, intensity: 1,
 	});
+});
+
+test("both agent sockets send a timed transition only to viewers and reject invalid choices", async () => {
+	const relay = selfHosted();
+	const agent = new WebSocket(`${base.replace("http:", "ws:")}/ws/agent`);
+	const heard: unknown[] = [];
+	const hosted: unknown[] = [];
+	const viewed: { type: string }[] = [];
+	const socket = { send: (m: string) => hosted.push(JSON.parse(m)) };
+	const { room } = fakeRoom({ FACE_API_KEY: "test-key" }, {
+		agent: [socket], viewer: [{ send: (m: string) => viewed.push(JSON.parse(m)) }],
+	});
+	agent.onmessage = event => heard.push(JSON.parse(event.data));
+	try {
+		await new Promise<void>(resolve => { agent.onopen = () => resolve(); });
+		const change = { type: "appearance", pack: "frog", holdSeconds: 2, transition: { style: "trace", ms: 625 } };
+		for (const body of [change, { ...change, transition: { style: "spin" } }]) {
+			const message = JSON.stringify(body);
+			agent.send(message);
+			await room.webSocketMessage(socket as unknown as WebSocket, message);
+		}
+		expect((await relay.messages()).filter(m => m.type === "appearance")).toEqual([change]);
+		expect(viewed.filter(m => m.type === "appearance")).toEqual([change]);
+		expect(heard).toEqual([{ type: "error", message: "Invalid appearance" }]);
+		expect(hosted).toEqual(heard);
+	} finally {
+		await new Promise<void>(resolve => { agent.onclose = () => resolve(); agent.close(); });
+	}
 });
 
 test("a socket sender is told which fields were ignored", async () => {

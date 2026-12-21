@@ -106,9 +106,18 @@ Numbers that are not finite (`NaN`, `Infinity`, `"loud"`) are ignored field by f
 
 ## Public Methods
 
-- `loadFaceDefinition(def)` — load a face definition object directly
+- `loadFaceDefinition(def, transition?)` loads a definition object directly, cutting by default.
 - `setText(text, duration?)` — show/hide text overlay imperatively
 - `attachLipSync(node)` or `attachLipSync(stream, context)` — follow existing local audio; returns a detach function
+
+To change a running face, pass the effect with that call. Changing the `face` attribute still cuts.
+
+```js
+const face = document.querySelector("agent-face");
+face.loadFaceDefinition(nextDefinition, { style: "blend", ms: 500 });
+```
+
+Use `"trace"` for an outline transformation between heads. Bodies and full-screen faces use Blend instead. The element respects the viewer's reduced-motion setting. [Live appearance messages](../../protocol/v1/spec.md#live-appearance) use the same options and can also set a return time.
 
 ## Local audio
 

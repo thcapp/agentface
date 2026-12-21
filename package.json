@@ -32,6 +32,7 @@
 		"qa:pupils": "bun scripts/qa-pupils.ts",
 		"qa:lip-sync": "bun --no-env-file scripts/qa-lip-sync.ts",
 		"qa:viewers": "bun --no-env-file scripts/qa-heartbeat.ts && bun --no-env-file scripts/qa-wav-activation.mjs && bun --no-env-file scripts/qa-density.mjs",
+		"qa:transitions": "bun --no-env-file scripts/qa-trace.mjs && bun --no-env-file scripts/qa-transition.ts",
 		"qa:visual": "bun scripts/qa-visual-regression.mjs",
 		"qa:visual:update": "bun scripts/qa-visual-regression.mjs --update",
 		"readme:images": "bun run build:element && bun scripts/readme-banner.mjs && bun scripts/readme-images.mjs",

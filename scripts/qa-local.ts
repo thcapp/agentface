@@ -5,7 +5,12 @@ import { chromium, type Page } from "playwright";
 
 type Face = HTMLElement & {
 	connected: boolean; state: string; emotion: string;
-	renderer: { geom: { bodyEnabled: boolean; bodyShape: string } };
+	textMouth: boolean;
+	renderer: {
+		geom: { bodyEnabled: boolean; bodyShape: string };
+		current: { amplitude: number; mouthOpen: number };
+		change?: { style: string };
+	};
 };
 
 for (const key of Object.keys(process.env)) {
@@ -32,6 +37,12 @@ const body = (tab: Page) => tab.locator("agent-face").evaluate(el => {
 	const { bodyEnabled, bodyShape } = (el as Face).renderer.geom;
 	return bodyEnabled ? bodyShape : null;
 });
+const talkingThrough = (tab: Page, name: string, style: string) => tab.waitForFunction(({ name, style }) => {
+	const face = document.querySelector("agent-face") as Face;
+	const { current, change } = face.renderer;
+	return face.getAttribute("loaded-face") === name && change?.style === style &&
+		face.state === "speaking" && face.textMouth && current.amplitude > .1 && current.mouthOpen > .05;
+}, { name, style }, { timeout: 5000 });
 const toggle = async (tab: Page, connect: boolean) => {
 	await tab.locator("agent-face").evaluate((face, address) => {
 		if (address) face.setAttribute("server", address);
@@ -90,8 +101,23 @@ try {
 	equal(await body(screen), null);
 	equal(await body(obs), "rover");
 	ok(!await obs.locator("agent-face").getAttribute("outfit"));
+	// The same request should trace a bare head but keep each OBS body attached.
+	const speech = await fetch(`${base}/api/speak`, {
+		method: "POST", body: JSON.stringify({
+			text: "Robot and Owl keep talking as they trade places. ".repeat(4), textDuration: 6000, expectAudio: false,
+		}),
+	});
+	equal(speech.status, 200);
+	await post({ type: "appearance", pack: "owl", holdSeconds: 2, transition: { style: "trace", ms: 900 } });
+	for (const name of ["owl", "robot"]) {
+		await Promise.all([talkingThrough(screen, name, "trace"), talkingThrough(obs, name, "blend")]);
+		equal(await obs.locator("agent-face").evaluate(el =>
+			el.shadowRoot?.querySelector("canvas")?.getContext("2d")?.getImageData(0, 0, 1, 1).data[3]), 0);
+	}
+	await Promise.all([screen, obs].map(tab => tab.waitForFunction(() => !(document.querySelector("agent-face") as Face).renderer.change)));
+	await post({ state: "waiting" });
 	deepEqual(errors, []);
-	console.log("PASS two local screens, transparent OBS with matching bodies, overlapping holds, reconnect and permanent choice");
+	console.log("PASS two local screens, transparent OBS with matching bodies, overlapping holds, reconnect, permanent choice and speech through a morph and back");
 } finally {
 	await browser.close();
 	server.stop(true);

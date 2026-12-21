@@ -82,8 +82,8 @@ function appearance() {
 	return remaining(hold) ?? { type: "appearance", pack: savedFace ?? null };
 }
 
-function publishAppearance() {
-	const message = JSON.stringify(appearance());
+function publishAppearance(returning?: Hold) {
+	const message = JSON.stringify({ ...appearance(), ...(returning?.transition && { transition: returning.transition }) });
 	for (const viewer of viewers) viewer.send(message);
 }
 
@@ -94,8 +94,9 @@ function showTemporarily(data: Record<string, unknown>) {
 	hold = next;
 	publishAppearance();
 	returnTimer = setTimeout(() => {
+		if (hold !== next) return;
 		hold = null;
-		publishAppearance();
+		publishAppearance(next);
 	}, next.until - Date.now());
 	return true;
 }

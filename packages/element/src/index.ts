@@ -9,7 +9,7 @@ export { OpenFaceElement } from "./element.js";
 export { DISPLAY_SHAPES, shapePoints, shapeRadii, type DisplayShape } from "./shapes.js";
 
 // Re-export useful types from renderer
-export type { BodyChoice, CharacterArt, FaceDefinition, FaceState, FaceEmotion, StateUpdate, StillFocus, StillOptions, StyleVariant, Viseme } from "@agentface/renderer";
+export type { AppearanceTransition, BodyChoice, CharacterArt, FaceDefinition, FaceState, FaceEmotion, StateUpdate, StillFocus, StillOptions, StyleVariant, Viseme } from "@agentface/renderer";
 declare const __AGENTFACE_BUNDLE_ID__: string;
 export const AGENT_FACE_BUILD = typeof __AGENTFACE_BUNDLE_ID__ === "string" ? __AGENTFACE_BUNDLE_ID__ : "development";
 export const OPEN_FACE_BUILD = AGENT_FACE_BUILD;

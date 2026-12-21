@@ -1,7 +1,7 @@
 import { drawAccessoriesLayer, type AccessoryDrawContext } from "./draw/accessories.js";
 import { drawBody } from "./draw/body.js";
 import { drawBrow } from "./draw/brows.js";
-import { resolveFaceColor, shiftHexColor, type ColorState } from "./draw/color.js";
+import { advanceColor, DISCONNECTED_SHADE, resolveFaceColor, shiftHexColor, type ColorState } from "./draw/color.js";
 import { drawDecorations } from "./draw/decorations.js";
 import { drawEyelash } from "./draw/eyelashes.js";
 import { computeEyeFrame, drawBlush, drawDebugOverlay, drawEye } from "./draw/eyes.js";
@@ -10,7 +10,7 @@ import { drawStateIndicators } from "./draw/indicators.js";
 import { drawMouth } from "./draw/mouth.js";
 import { drawNose } from "./draw/nose.js";
 import { computeSceneFrame, sceneCenterX } from "./draw/scene.js";
-import { dlerp, hexToRGB, rgbToHex } from "./math.js";
+import { rgbToHex } from "./math.js";
 import type {
 	AccessoryPhysicsState,
 	CurrentState,
@@ -62,6 +62,8 @@ export function drawFace(
 	debugOverlay = false,
 	accessoryPhysics: ReadonlyMap<string, AccessoryPhysicsState> | null = null,
 	outputScale = 1,
+	squash = 0,
+	featureAlpha = 1,
 ): void {
 	if (!w || !h) return;
 
@@ -72,17 +74,8 @@ export function drawFace(
 	const cx = sceneCenterX(scene, c, stateTime, reducedMotion);
 	const cy = scene.cy;
 
-	// Interpolate face color
-	const colorSpeed = activeState === "alert"
-		? G.colorSpeedAlert
-		: activeState === "sleeping"
-			? G.colorSpeedSleeping
-			: G.colorSpeedDefault;
-	const targetColor = resolveFaceColor(target, stateColors, emotionColors, emotionColorBlend);
-	const [tr, tg, tb] = hexToRGB(targetColor);
-	colorState.r = dlerp(colorState.r, tr, colorSpeed, dt);
-	colorState.g = dlerp(colorState.g, tg, colorSpeed, dt);
-	colorState.b = dlerp(colorState.b, tb, colorSpeed, dt);
+	// Transition layers share a palette already advanced by their compositor.
+	if (dt > 0) advanceColor(colorState, resolveFaceColor(target, stateColors, emotionColors, emotionColorBlend), activeState, G, dt);
 
 	const faceHex = rgbToHex(colorState.r, colorState.g, colorState.b);
 	const floatingHead = G.headShape !== "fullscreen";
@@ -114,7 +107,7 @@ export function drawFace(
 
 	// A transparent source has no backdrop to dim. The sleeping face still shows the disconnect.
 	if (disconnected && style !== "minimal") {
-		ctx.fillStyle = "rgba(128,128,128,0.3)";
+		ctx.fillStyle = DISCONNECTED_SHADE;
 		ctx.fillRect(0, 0, w, h);
 	}
 
@@ -126,7 +119,7 @@ export function drawFace(
 	ctx.save();
 	ctx.translate(cx, cy);
 	ctx.rotate(c.tilt);
-	ctx.scale(c.bounce, c.bounce);
+	ctx.scale(c.bounce * (1 + 0.04 * squash), c.bounce * (1 - 0.38 * squash));
 	ctx.translate(-cx, -cy);
 
 	// Eyes
@@ -157,6 +150,11 @@ export function drawFace(
 	drawAccessoriesLayer("back", accessoryContext);
 	drawHeadLayer(c, ctx, unit, cx, cy, breathY, G, headFillHex);
 
+	// The shared Trace expression replaces these features as the lids close.
+	if (featureAlpha < 1) {
+		ctx.save();
+		ctx.globalAlpha *= featureAlpha;
+	}
 	for (let side = -1; side <= 1; side += 2) {
 		const eye = computeEyeFrame(side, c, featureUnit, cx, eyeY, eyeSpacing, baseEyeW, baseEyeH, G);
 		drawEye(ctx, eye, c, G, 1 / outputScale);
@@ -179,6 +177,7 @@ export function drawFace(
 	const fittedSmile = G.mouthStyle === "storybook" && featureUnit < unit;
 	const mouthPixel = G.mouthStyle === "grill" || G.mouthStyle === "readout" || compact || fittedSmile ? 1 / outputScale : 0;
 	drawMouth(ctx, c, G, target, activeState, featureUnit, cx, mouthCY, mouthPixel);
+	if (featureAlpha < 1) ctx.restore();
 	drawDecorations(ctx, { unit: featureUnit, cx, eyeY, eyeSpacing, eyeW: baseEyeW, mouthCY }, G.decorations);
 	drawAccessoriesLayer("front", accessoryContext);
 	drawAccessoriesLayer("overlay", accessoryContext);

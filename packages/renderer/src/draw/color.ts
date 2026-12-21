@@ -1,6 +1,8 @@
-import { hexToRGB, rgbToHex } from "../math.js";
-import type { TargetState } from "../types.js";
+import { dlerp, hexToRGB, rgbToHex } from "../math.js";
+import type { FaceGeometry, FaceState, TargetState } from "../types.js";
 import { clamp } from "./shared.js";
+
+export const DISCONNECTED_SHADE = "rgba(128,128,128,0.3)";
 
 export interface ColorState {
 	r: number;
@@ -10,6 +12,15 @@ export interface ColorState {
 
 export function createColorState(): ColorState {
 	return { r: 79, g: 195, b: 247 }; // #4FC3F7 (idle blue)
+}
+
+export function advanceColor(color: ColorState, target: string, active: FaceState, geom: FaceGeometry, dt: number) {
+	const speed = active === "alert" ? geom.colorSpeedAlert
+		: active === "sleeping" ? geom.colorSpeedSleeping : geom.colorSpeedDefault;
+	const [r, g, b] = hexToRGB(target);
+	color.r = dlerp(color.r, r, speed, dt);
+	color.g = dlerp(color.g, g, speed, dt);
+	color.b = dlerp(color.b, b, speed, dt);
 }
 
 function shiftColorChannel(channel: number, delta: number): number {

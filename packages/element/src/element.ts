@@ -1,5 +1,5 @@
 import { dressFace, FaceRenderer, parseBodyChoice, STATES, EMOTIONS, withBody } from "@agentface/renderer";
-import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant, Viseme } from "@agentface/renderer";
+import type { AppearanceTransition, FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant, Viseme } from "@agentface/renderer";
 import { parsePackRef } from "@agentface/renderer/pack-resolver";
 import { BUILTIN_FACES } from "./builtin-faces.js";
 import { observeLevels } from "./lip-sync.js";
@@ -106,6 +106,7 @@ export class OpenFaceElement extends HTMLElement {
 	private baseDefinition: FaceDefinition | null = null;
 	private usingInlineFace = false;
 	private beforeHold: { pack: string | FaceDefinition; outfit: string | null } | null = null;
+	private incomingAppearance?: AppearanceTransition;
 	private faceDefCache = new Map<string, FaceDefinition>();
 	private static sharedFaceCache = new Map<string, FaceDefinition>();
 	private static manifests = new Map<string, Promise<Map<string, string>>>();
@@ -318,6 +319,7 @@ export class OpenFaceElement extends HTMLElement {
 			case "outfit":
 			case "body":
 			case "round-head":
+				if (this.incomingAppearance) break; // Apply the new outfit and pack together.
 				if (this.renderer && this.baseDefinition) this.applyDefinition(this.baseDefinition);
 				else if (this.renderer && !this.getAttribute("face")) this.loadFace("default");
 				break;
@@ -325,7 +327,7 @@ export class OpenFaceElement extends HTMLElement {
 				// Attributes written in the page arrive before connectedCallback, which loads them.
 				this.usingInlineFace = false;
 				this.beforeHold = null;
-				if (newVal && this.renderer) this.loadFace(newVal);
+				if (newVal && this.renderer) this.loadFace(newVal, this.incomingAppearance);
 				break;
 			case "server":
 				this.serverUrl = newVal || null;
@@ -452,9 +454,9 @@ export class OpenFaceElement extends HTMLElement {
 	}
 
 	/** Load a face definition object directly. */
-	loadFaceDefinition(def: FaceDefinition): void {
+	loadFaceDefinition(def: FaceDefinition, transition?: AppearanceTransition): void {
 		this.faceLoadRequestId++;
-		this.applyDefinition(def);
+		this.applyDefinition(def, transition);
 		this.usingInlineFace = true;
 		this.beforeHold = null;
 		this.setAttribute("loaded-face", "custom");
@@ -466,18 +468,19 @@ export class OpenFaceElement extends HTMLElement {
 		return this.getAttribute("face") || this.baseDefinition;
 	}
 
-	private applyDefinition(def: FaceDefinition): void {
+	private applyDefinition(def: FaceDefinition, transition?: AppearanceTransition): void {
 		// Choices apply to a copy, so removing an attribute restores the pack exactly.
 		const choice = parseBodyChoice(this.getAttribute("body"));
 		const flag = this.getAttribute("round-head");
 		const roundHead = flag === null ? undefined : flag !== "false";
 		const dressed = choice === "pack" && flag === null ? def : withBody(def, choice, { roundHead });
 		const outfit = this.getAttribute("outfit");
-		this.renderer?.loadFace(outfit ? dressFace(dressed, outfit) : dressed);
+		this.renderer?.loadFace(outfit ? dressFace(dressed, outfit) : dressed, transition);
 		this.baseDefinition = def;
 	}
 
 	private applyAppearance(data: Record<string, unknown>): void {
+		const transition = data.transition as AppearanceTransition | undefined;
 		// An unconfigured local relay has no way of knowing this screen's URL,
 		// outfit or inline character. A second hold must not replace the first origin.
 		if (data.pack === null) {
@@ -491,34 +494,41 @@ export class OpenFaceElement extends HTMLElement {
 			pack: this.selectedFace ?? "default",
 			outfit: this.getAttribute("outfit"),
 		} : null;
-		if (typeof data.outfit === "string") this.setAttribute("outfit", data.outfit);
-		else this.removeAttribute("outfit");
-		if (ref.kind === "builtin") {
-			this.setAttribute("face", ref.id);
-		} else {
-			this.removeAttribute("face");
-			this.loadFaceDefinition(ref.pack);
+		// Attribute callbacks run synchronously. Capture the choice in the load
+		// request itself so a late network result cannot borrow another swap's style.
+		this.incomingAppearance = transition ?? { style: "cut" };
+		try {
+			if (typeof data.outfit === "string") this.setAttribute("outfit", data.outfit);
+			else this.removeAttribute("outfit");
+			if (ref.kind === "builtin") {
+				this.setAttribute("face", ref.id);
+			} else {
+				this.removeAttribute("face");
+				this.loadFaceDefinition(ref.pack, transition);
+			}
+		} finally {
+			this.incomingAppearance = undefined;
 		}
 		this.beforeHold = origin;
 	}
 
 	// --- Face Loading ---
 
-	private async loadFace(name: string): Promise<void> {
+	private async loadFace(name: string, transition?: AppearanceTransition): Promise<void> {
 		const requestId = ++this.faceLoadRequestId;
 		const embedded = BUILTIN_FACES[name];
 		if (embedded) {
 			if (requestId !== this.faceLoadRequestId) return;
 			this.faceDefCache.set(name, embedded);
 			OpenFaceElement.sharedFaceCache.set(name, embedded);
-			this.applyDefinition(embedded);
+			this.applyDefinition(embedded, transition);
 			this.setAttribute("loaded-face", name);
 			return;
 		}
 		const cached = this.faceDefCache.get(name);
 		if (cached) {
 			if (requestId !== this.faceLoadRequestId) return;
-			this.applyDefinition(cached);
+			this.applyDefinition(cached, transition);
 			this.setAttribute("loaded-face", name);
 			return;
 		}
@@ -526,7 +536,7 @@ export class OpenFaceElement extends HTMLElement {
 		if (sharedCached) {
 			if (requestId !== this.faceLoadRequestId) return;
 			this.faceDefCache.set(name, sharedCached);
-			this.applyDefinition(sharedCached);
+			this.applyDefinition(sharedCached, transition);
 			this.setAttribute("loaded-face", name);
 			return;
 		}
@@ -536,14 +546,14 @@ export class OpenFaceElement extends HTMLElement {
 		if (requestId !== this.faceLoadRequestId) return;
 		if (def) {
 			this.faceDefCache.set(name, def);
-			this.applyDefinition(def);
+			this.applyDefinition(def, transition);
 			this.setAttribute("loaded-face", name);
 			return;
 		}
 
 		// Never leave stale previous-pack geometry active after a failed fetch.
 		if (name !== "default") {
-			await this.loadFace("default");
+			await this.loadFace("default", transition);
 			return;
 		}
 		console.warn(`[agentface] Failed to load face "${name}"`);

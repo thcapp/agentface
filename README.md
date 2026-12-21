@@ -72,7 +72,17 @@ curl -X POST http://127.0.0.1:9999/api/state \
   -d '{"state":"thinking","emotion":"skeptical"}'
 ```
 
-Every open viewer updates at once. To show the same live face on your own page, point the element at the server:
+To borrow Robot for ten seconds without changing what the face is thinking:
+
+```bash
+curl -X POST http://127.0.0.1:9999/api/state \
+  -H "Content-Type: application/json" \
+  -d '{"type":"appearance","pack":"robot","holdSeconds":10,"transition":{"style":"blend"}}'
+```
+
+Both screens change and return on their own. Leave out `transition` for an instant cut. Try [Trace](protocol/v1/spec.md#live-appearance) between two illustrated heads, or Blend for a full-screen face or a body.
+
+To show the same live face on your own page, point the element at the server:
 
 ```html
 <script type="module" src="https://agentface.app/agent-face.js"></script>

@@ -311,20 +311,22 @@ test("saved looks broadcast without private settings, and a timed appearance sur
 	});
 	expect((await save("classic")).status).toBe(200);
 	expect(sent).toEqual([{ type: "appearance", pack: "classic" }]);
-	const hold = (pack: string, holdSeconds: number) => post("/api/state", { type: "appearance", pack, holdSeconds });
+	const transition = { style: "trace", ms: 650 };
+	const hold = (pack: string, holdSeconds: number) => post("/api/state", { type: "appearance", pack, holdSeconds, transition });
 	expect((await hold("not-real", 10)).status).toBe(400);
 	expect((await hold("owl", -1)).status).toBe(400);
 	expect((await hold("owl", 10)).status).toBe(200);
-	expect(sent.at(-1)).toMatchObject({ type: "appearance", pack: "owl" });
+	expect(sent.at(-1)).toEqual({ type: "appearance", pack: "owl", holdSeconds: 10, transition });
+	expect((await post("/api/state", { type: "appearance", pack: "robot", holdSeconds: 2, transition: {} })).status).toBe(400);
 	await fake.sleep();
 	at(4000);
-	expect(await fake.room.viewerAppearance()).toMatchObject({ pack: "owl", holdSeconds: 6 });
+	expect(await fake.room.viewerAppearance()).toMatchObject({ pack: "owl", holdSeconds: 6, transition });
 	await save("zen");
 	expect(sent.at(-1).pack).toBe("owl");
 	at(10000);
 	expect(await fake.ring()).toBe(true);
-	expect(sent.at(-1)).toEqual({ type: "appearance", pack: "zen" });
-	expect(await fake.room.viewerAppearance()).toEqual(sent.at(-1));
+	expect(sent.at(-1)).toEqual({ type: "appearance", pack: "zen", transition });
+	expect(await fake.room.viewerAppearance()).toEqual({ type: "appearance", pack: "zen" });
 });
 
 test("resting clears the whole mood, not only the main emotion", async () => {

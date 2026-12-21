@@ -66,6 +66,9 @@ jobs:
       - name: Check viewer recovery, first-tap audio and display scaling
         run: bun run qa:viewers
 
+      - name: Check live character changes, motion preferences and transparent overlays
+        run: bun run qa:transitions
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.22.2'

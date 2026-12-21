@@ -19,6 +19,14 @@ await face.speak("I found it!", { emotion: "happy", intensity: 0.8 });
 
 Start a local server with `bun run dev` in another terminal. For a hosted face, set `FACE_URL` to `https://live.agentface.app/<name>`, without a query string or `/api` suffix. Keep `FACE_API_KEY` in the sending process, not in browser code or a viewer URL. The optional `timeout` is in milliseconds (default 5000).
 
+## Borrow a character
+
+```ts
+await face.holdFace("owl", 8, { style: "trace", ms: 640 });
+```
+
+The promise resolves when the relay accepts the hold, not when Owl leaves. Pass a catalog ID and 1 to 3600 whole seconds. A second hold replaces the first without changing the saved character. Omit the third argument to cut, use `"blend"` for bodies and full-screen faces, or `"trace"` between heads. The option applies on return too.
+
 ## Speech and audio
 
 `speaking(text?, amplitude?)` sets the mouth pose with `/api/state`. It does **not** start a new audio sequence. `speak(text, options?)` posts to `/api/speak`, replaces the previous line and returns `{ ok, seq }`. By default it sends `expectAudio: false` so a viewer with browser TTS enabled can speak immediately. The client does not synthesize audio.
@@ -44,6 +52,7 @@ Hosted viewers receive the pose and mouth movement by default. To share the reco
 | `setState(update)` | Push partial state update |
 | `reset()` | Reset to defaults |
 | `getState()` | Read current state |
+| `holdFace(pack, holdSeconds, transition?)` | Temporarily show a catalog character without interrupting the line |
 | `health()` | Server health check |
 | `thinking(emotion?)` | Set thinking state |
 | `speaking(text?, amplitude?)` | Set speaking pose; default amplitude 0.6 |

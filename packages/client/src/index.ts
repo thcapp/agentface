@@ -39,6 +39,13 @@ export interface SpeakOptions extends Omit<StateUpdate, "type" | "text"> {
 	expectAudio?: boolean;
 }
 
+/** How viewers switch for one timed appearance, including the return. */
+export interface AppearanceTransition {
+	style: "cut" | "blend" | "trace";
+	/** Milliseconds, 0 to 2000. Omit for 560; zero always cuts. */
+	ms?: number;
+}
+
 export interface StateResult {
 	ok: boolean;
 	/** Fields the face could not use, such as a misspelled name. Absent when all were fine. */
@@ -72,6 +79,11 @@ export class AgentFaceClient {
 	/** Push a partial state update. Fire-and-forget friendly. */
 	async setState(update: StateUpdate): Promise<StateResult> {
 		return await this.post("/api/state", update) as StateResult;
+	}
+
+	/** Borrow a catalog character for 1 to 3600 seconds without changing the saved look. */
+	async holdFace(pack: string, holdSeconds: number, transition?: AppearanceTransition): Promise<{ ok: boolean }> {
+		return await this.post("/api/state", { type: "appearance", pack, holdSeconds, transition }) as { ok: boolean };
 	}
 
 	/** Reset face to defaults. */

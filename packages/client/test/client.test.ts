@@ -56,6 +56,17 @@ describe("constructor", () => {
 	});
 });
 
+test("holdFace sends a distinct, one-shot appearance and leaves the next change instant", async () => {
+	setupFetch();
+	const client = new AgentFaceClient("http://127.0.0.1:9999");
+	const transition = { style: "trace", ms: 720 } as const;
+	expect(await client.holdFace("owl", 8, transition)).toEqual({ ok: true });
+	expect(lastFetchUrl).toBe("http://127.0.0.1:9999/api/state");
+	expect(JSON.parse(lastFetchInit.body as string)).toEqual({ type: "appearance", pack: "owl", holdSeconds: 8, transition });
+	await client.holdFace("robot", 12);
+	expect(JSON.parse(lastFetchInit.body as string)).toEqual({ type: "appearance", pack: "robot", holdSeconds: 12 });
+});
+
 describe("setState", () => {
 	let client: AgentFaceClient;
 

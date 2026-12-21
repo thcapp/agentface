@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import type { AppearanceTransition, FaceDefinition } from "@agentface/renderer";
 import { BUILTIN_FACES } from "../src/builtin-faces.js";
 
 // element.ts declares `class OpenFaceElement extends HTMLElement`, so the base class
@@ -724,10 +725,14 @@ function appearanceScreen() {
 	const drawing = (name: string) => ({ ...BUILTIN_FACES.default, meta: { name } });
 	const attrs = new Map<string, string>();
 	const rendered: string[] = [];
+	const transitions: (AppearanceTransition | undefined)[] = [];
 	const el = Object.assign(Object.create(P), {
 		faceLoadRequestId: 0,
 		faceDefCache: new Map([["robot", drawing("Robot")], ["owl", drawing("Owl")]]),
-		renderer: { loadFace: (def: ReturnType<typeof drawing>) => rendered.push(def.meta.name) },
+		renderer: { loadFace(def: FaceDefinition, transition?: AppearanceTransition) {
+			rendered.push(def.meta.name);
+			transitions.push(transition);
+		} },
 		getAttribute: (k: string) => attrs.get(k) ?? null,
 		setAttribute(k: string, v: string) {
 			const old = attrs.get(k);
@@ -740,8 +745,48 @@ function appearanceScreen() {
 		},
 	});
 	el.setAttribute("face", "robot");
-	return { el, drawing, rendered };
+	return { el, drawing, rendered, transitions };
 }
+
+test("a hold and its return each load the pack and outfit together with their own motion", () => {
+	const { el, drawing, rendered, transitions } = appearanceScreen();
+	const blend = { style: "blend", ms: 400 };
+	const trace = { style: "trace" };
+	el.setAttribute("outfit", "snow");
+	el.loadFaceDefinition(drawing("Local"), blend);
+	const count = rendered.length;
+	el.applyAppearance({ pack: "owl", holdSeconds: 5, transition: trace });
+	el.applyAppearance({ pack: null, transition: trace });
+	expect(rendered.slice(count)).toEqual(["Owl", "Local"]);
+	expect(el.getAttribute("outfit")).toBe("snow");
+	el.applyAppearance({ pack: drawing("Saved"), outfit: "snow", transition: blend });
+	el.applyAppearance({ pack: "default" });
+	el.setAttribute("face", "robot");
+	expect(transitions.slice(count - 1)).toEqual([blend, trace, trace, blend, { style: "cut" }, undefined]);
+});
+
+test("each pending catalog request retains its own transition and only the newest can apply", async () => {
+	const { el, drawing, rendered, transitions } = appearanceScreen();
+	const { faceRequests } = OpenFaceElement as unknown as { faceRequests: Map<string, Promise<FaceDefinition>> };
+	const slow = Promise.withResolvers<FaceDefinition>();
+	const fast = Promise.withResolvers<FaceDefinition>();
+	faceRequests.set("slow", slow.promise);
+	faceRequests.set("fast", fast.promise);
+	try {
+		el.applyAppearance({ pack: "slow", transition: { style: "trace" } });
+		el.applyAppearance({ pack: "fast", transition: { style: "blend" } });
+		fast.resolve(drawing("Fast"));
+		await fast.promise;
+		slow.resolve(drawing("Slow"));
+		await slow.promise;
+		expect(rendered).toEqual(["Robot", "Fast"]);
+		expect(transitions).toEqual([undefined, { style: "blend" }]);
+		expect(el.getAttribute("loaded-face")).toBe("fast");
+	} finally {
+		faceRequests.delete("slow");
+		faceRequests.delete("fast");
+	}
+});
 
 test("a local hold restores a directly loaded drawing over an earlier face attribute", () => {
 	const { el, drawing, rendered } = appearanceScreen();

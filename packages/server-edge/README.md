@@ -189,7 +189,7 @@ All per-face endpoints are namespaced under `/{username}/`:
 | `GET` | `/{username}` | None | Face viewer (full-screen) |
 | `GET` | `/{username}/dashboard` | None | Dashboard redirect |
 | `GET` | `/{username}/api/state` | None | Read current state |
-| `POST` | `/{username}/api/state` | API key | Push state update |
+| `POST` | `/{username}/api/state` | API key | Push state or a [timed appearance](../../protocol/v1/spec.md#live-appearance) with optional Cut, Blend or Trace |
 | `GET` | `/{username}/api/config` | None | Read face config |
 | `PUT` | `/{username}/api/config` | API key or owner session on the account host | Update appearance or viewer sharing |
 | `POST` | `/{username}/api/speak` | API key | Start speaking sequence |

@@ -226,20 +226,23 @@ describe("who controls the sleep deadline", () => {
 test("an unconfigured relay explicitly returns viewers to their local appearance", async () => {
 	const relay = await start();
 	const initial = await viewer(relay);
-	const hold = async (pack: string) => {
-		const res = await fetch(relay.url + "/api/state", json({ type: "appearance", pack, holdSeconds: 1 }));
+	const hold = async (pack: string, style: string) => {
+		const res = await fetch(`${relay.url}/api/state`, json({ type: "appearance", pack, holdSeconds: 1, transition: { style } }));
 		expect(res.ok).toBe(true);
 	};
 	const looks = (v: typeof initial) => v.messages.filter(m => m.type === "appearance").map(m => m.pack);
-	await hold("owl");
-	await hold("frog");
+	await hold("owl", "blend");
+	await hold("frog", "trace");
 	const joining = await viewer(relay);
 	expect(looks(joining)).toEqual(["frog"]);
 	joining.close();
 	for (let i = 0; i < 60 && looks(initial).at(-1) !== null; i++) await Bun.sleep(30);
 	const rejoined = await viewer(relay);
 	expect(looks(initial)).toEqual([null, "owl", "frog", null]);
+	expect(initial.messages.filter(m => m.type === "appearance").map(m => m.transition?.style))
+		.toEqual([undefined, "blend", "trace", "trace"]);
 	expect(looks(rejoined)).toEqual([null]);
+	expect(rejoined.messages.find(m => m.type === "appearance")).not.toHaveProperty("transition");
 	const save = await fetch(relay.url + "/api/config", { ...json({ face: "default" }), method: "PUT" });
 	expect(save.ok).toBe(true);
 	const configured = await viewer(relay);

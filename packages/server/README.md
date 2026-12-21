@@ -32,7 +32,8 @@ Omit `body` to use the pack as drawn.
 |--------|------|-------------|
 | GET | `/` | Face viewer (auto-connects WS) |
 | GET | `/dashboard` | 4-panel dashboard (chat, face, activity) |
-| POST | `/api/state` | Push state update (auth + rate limited) |
+| POST | `/api/state` | Push state or a [timed appearance](../../protocol/v1/spec.md#live-appearance) with optional Cut, Blend or Trace (auth + rate limited) |
+| PUT | `/api/config` | Save a catalog character for use outside holds (auth + rate limited) |
 | GET | `/api/state` | Read current state |
 | POST | `/api/chat` | Proxy message to OpenClaw gateway (auth + rate limited) |
 | POST | `/api/speak` | Set speaking state + start audio stream seq (auth + rate limited) |
@@ -45,8 +46,8 @@ Omit `body` to use the pack as drawn.
 
 | Path | Role | Messages |
 |------|------|----------|
-| `/ws/viewer` | Face display | `state`, `audio`, `audio-seq`, `audio-done`, `pong` |
-| `/ws/agent` | Agent | Accepts state JSON, `ping` |
+| `/ws/viewer` | Face display | `state`, `appearance`, `audio`, `audio-seq`, `audio-done`, `pong` |
+| `/ws/agent` | Agent | Accepts state JSON, `appearance`, `ping` |
 
 ## Behaviors
 

@@ -253,7 +253,7 @@ Agent auth: `?token=<key>` query parameter.
 | Type | Fields | Description |
 |------|--------|-------------|
 | `state` | All state fields, `_ts` (Unix milliseconds) | Full state broadcast |
-| `appearance` | `pack`, optionally `holdSeconds` or `outfit` | Temporary character, saved appearance or return to the screen's own look |
+| `appearance` | `pack`, optionally `holdSeconds`, `transition` or `outfit` | Temporary character, saved appearance or return to the screen's own look |
 | `history` | `entries` (array of `{type, ts, data}`) | Local server only, sent on connect if there is recent history |
 | `audio` | `data` (base64), `format` ("wav"), `seq` (int) | Audio chunk for playback, when the owner shares the voice |
 | `audio-level` | `levels` (numbers 0–1), `frameMs` (int), `seq` (int) | How loud a clip is, sent instead of `audio` when the voice is private. Drives the mouth only |
@@ -278,7 +278,7 @@ One message per line (state excerpt and a private-voice sequence):
 | Type | Fields | Description |
 |------|--------|-------------|
 | (none) | (state fields) | State update — `type` field is optional |
-| `appearance` | `pack`, `holdSeconds` | Borrow a catalog character for 1 to 3600 seconds |
+| `appearance` | `pack`, `holdSeconds`, optionally `transition` | Borrow a catalog character for 1 to 3600 seconds |
 | `ping` | — | Keepalive request |
 | `reset` | — | Reset to default state |
 
@@ -363,6 +363,32 @@ or invalid durations return HTTP 400 or a socket error. This is a separate
 message, not a state patch: it leaves speech, activity and emotions alone.
 Another hold replaces the first. The relay owns the deadline. Joining viewers
 receive the remaining seconds rounded up, not a restarted countdown.
+
+Choose the effect for **this hold and its return** by adding `transition`:
+
+```json
+{"type":"appearance","pack":"owl","holdSeconds":8,"transition":{"style":"trace","ms":640}}
+```
+
+| `style` | When to use it | What viewers see |
+| --- | --- | --- |
+| `cut` (default) | A crisp speaker change or an exact cue | Switch as soon as the character is ready. |
+| `blend` | The full-screen Face, a costume or a body | Trade drawings during a blink, keeping each head with its body. |
+| `trace` | A visible transformation between two bounded heads | Follow a single changing outline, with the mouth still moving. |
+
+The object requires `style`. Its only other field is `ms`, a whole number
+from 0 to 2000 for **one direction** (default 560). Zero always cuts.
+Requests below 240 ms use a fade of at least 80 ms instead of a blink.
+Reduced motion limits animated requests to a fade of at most 120 ms.
+Invalid options fail the request without interrupting an existing hold.
+
+Each viewer decides what it can draw. Trace falls back to Blend for a
+full-screen face, a body, a gradient backdrop, a very small canvas or
+an unavailable outline. A transparent OBS view with a matching body may
+therefore Blend while a head-only view Traces. The hold starts when the
+relay accepts it, not after downloads or animation. Only the latest hold
+supplies the return effect. Neither the effect nor the temporary character
+is saved to the account.
 
 For a permanent change, PUT `{"face":"classic"}` to `/api/config`. Viewers
 receive `{"type":"appearance","pack":"classic"}` immediately, or when the

@@ -435,7 +435,7 @@ export class FaceRoom implements DurableObject {
 				const saved = await this.viewerAppearance();
 				if (this.live.hold !== hold) return;
 				this.live.hold = null;
-				this.broadcastToViewers(JSON.stringify(saved));
+				this.broadcastToViewers(JSON.stringify(hold.transition ? { ...saved, transition: hold.transition } : saved));
 			});
 		}
 		if (this.live.sleepAt !== null && this.live.sleepAt <= now) {

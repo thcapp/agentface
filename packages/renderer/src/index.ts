@@ -62,7 +62,8 @@ export type { Archetype, Personality } from "./face-generator.js";
 
 import { createAnticipationState, createBlinkState, createMicroState } from "./blink.js";
 import type { AnticipationState, BlinkState, MicroState } from "./blink.js";
-import { createColorState, drawFace } from "./draw.js";
+import { createColorState, drawFace, resolveFaceColor } from "./draw.js";
+import { advanceColor } from "./draw/color.js";
 import { computeSceneFrame, sceneCenterX } from "./draw/scene.js";
 import {
 	createAntennaPhysicsState,
@@ -74,6 +75,10 @@ import {
 import { hexToRGB } from "./math.js";
 import type { ColorState } from "./draw.js";
 import { FramePacer } from "./frame-pacing.js";
+import { sameFace, smooth, timing, type AppearanceTransition } from "./transition.js";
+import { beginChange, freezeChange, paintBlend, type Change } from "./draw/change.js";
+import { paintTrace } from "./trace.js";
+export type { AppearanceTransition } from "./transition.js";
 import { applyFaceDefinition, createDefaultGeometry, createEmotionColors, createStateColors, normalizeFaceDefinition } from "./face-loader.js";
 import { createCurrentState, createTargetState, interpolate } from "./interpolation.js";
 import type { InterpolationContext } from "./interpolation.js";
@@ -124,6 +129,9 @@ export interface FaceRendererOptions {
  * ```
  */
 export class FaceRenderer {
+	private loadedPack?: FaceDefinition;
+	private painted = false;
+	private change?: Change;
 	private canvas: HTMLCanvasElement;
 	private ctx: CanvasRenderingContext2D;
 	private width = 0;
@@ -229,11 +237,23 @@ export class FaceRenderer {
 		this.pixelRatio = dpr;
 		this.canvas.width = width * dpr;
 		this.canvas.height = height * dpr;
+		this.painted = false;
 		this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		this.width = width;
 		this.height = height;
 		// Simulated points are in CSS pixels, independent of backing resolution.
-		if (layoutChanged) this.resetAccessoryPhysics();
+		if (layoutChanged) {
+			this.resetAccessoryPhysics();
+			if (this.change) {
+				this.change.outgoingPhysics = undefined;
+				const trace = this.change.trace;
+				if (trace) {
+					const forward = trace.end === 1;
+					trace.from.scene = computeSceneFrame(width, height, forward ? this.change.geom : this.geom);
+					trace.to.scene = computeSceneFrame(width, height, forward ? this.geom : this.change.geom);
+				}
+			}
+		}
 		this.pacer.invalidate();
 		// ResizeObserver runs after animation callbacks, before compositing. A
 		// cleared bitmap must show this pose now, without advancing either clock.
@@ -314,8 +334,8 @@ export class FaceRenderer {
 		this.current = { ...fresh, amplitude: keep("amplitude"), mouthOpen: keep("mouthOpen"), lidTop: keep("lidTop"), breathe: keep("breathe"), pulse: keep("pulse") };
 	}
 
-	/** Load a face definition (from parsed .face.json). */
-	loadFace(def: FaceDefinition): void {
+	/** Replace the character. Omit transition to cut immediately, including during an active swap. */
+	loadFace(def: FaceDefinition, options?: AppearanceTransition): void {
 		// Pack normalization adds defaults. Keep drafts and cached definitions intact,
 		// and don't disturb the live scene if artwork or geometry fails to load.
 		const candidate = structuredClone(def);
@@ -324,15 +344,38 @@ export class FaceRenderer {
 		const emotions = createEmotionColors();
 		normalizeFaceDefinition(candidate);
 		applyFaceDefinition(candidate, geom, states, emotions);
-		const [r, g, b] = hexToRGB(states.idle || "#4FC3F7");
-		this.pacer.invalidate();
-		this.setArticulation(false);
+		const duration = timing(options, this.interpCtx.reducedMotion);
+		const active = this.change;
+		let change: Change | undefined;
+		if (duration.style !== "cut" && this.running && this.painted) {
+			if (sameFace(this.loadedPack, candidate)) return;
+			change = beginChange({
+				canvas: this.canvas, width: this.width, height: this.height, style: this.style, current: this.current,
+				from: this.geom, to: geom, color: this.colorState, source: this.loadedPack, candidate, active,
+				destination: hexToRGB(resolveFaceColor(this.target, states, emotions, geom.emotionColorBlend)),
+				physics: this.accessoryPhysics,
+			}, duration);
+		}
+
+		this.change = change;
+		this.loadedPack = candidate;
 		this.geom = geom;
 		this.stateColors = states;
 		this.emotionColors = emotions;
-
+		this.resetAccessoryPhysics();
+		this.pacer.invalidate();
+		if (change) {
+			// Preserve the acting clock and live speech, but not unsupported lip shapes.
+			if (geom.mouthStyle !== "storybook") this.setViseme(null);
+			// Only a retrace returns to the exact pack that owned these points.
+			if (change.trace && active?.outgoingPhysics) {
+				for (const [id, state] of active.outgoingPhysics) this.accessoryPhysics.set(id, state);
+			}
+			return;
+		}
+		this.setArticulation(false);
 		this.resetExpression();
-
+		const [r, g, b] = hexToRGB(states.idle || "#4FC3F7");
 		// Snap color to new pack's idle color
 		this.colorState.r = r;
 		this.colorState.g = g;
@@ -341,11 +384,12 @@ export class FaceRenderer {
 		// Reset blink and micro-expressions
 		this.blink = createBlinkState();
 		this.micro = createMicroState();
-		this.resetAccessoryPhysics();
 	}
 
 	/** Reset to built-in default face configuration (no external face pack needed). */
 	resetFace(): void {
+		this.change = undefined;
+		this.loadedPack = undefined;
 		this.resetFaceConfig();
 		this.resetExpression();
 		const idleColor = this.stateColors.idle || "#4FC3F7";
@@ -453,7 +497,13 @@ export class FaceRenderer {
 
 	/** Set the rendering style variant. */
 	setStyle(style: StyleVariant): void {
+		// A snapshot includes its backdrop. Never draw a cached opaque rectangle into an overlay.
+		if (this.change?.frozen && style !== this.style) this.finishChange(this.change);
 		this.pacer.invalidate();
+		if (style === "gradient" && this.change?.trace) {
+			this.change.trace = undefined;
+			this.change.style = "blend";
+		}
 		this.style = style;
 	}
 
@@ -477,6 +527,19 @@ export class FaceRenderer {
 		if (this.interpCtx.reducedMotion === reduced) return;
 		this.interpCtx.reducedMotion = reduced;
 		this.pacer.invalidate();
+		const change = this.change;
+		if (reduced && change) {
+			const now = performance.now();
+			const remaining = change.ms - (now - change.start);
+			if (remaining <= 0 || !this.painted) {
+				this.finishChange(change);
+				return;
+			}
+			freezeChange(change, this.canvas);
+			change.color = { ...this.colorState };
+			change.start = now;
+			change.ms = Math.min(120, remaining);
+		}
 	}
 
 	setDebugOverlay(enabled: boolean): void {
@@ -528,24 +591,82 @@ export class FaceRenderer {
 
 		const size = Math.max(this.width, this.height);
 		const { activeState, transitionElapsed, reducedMotion } = this.interpCtx;
+		if (this.change) this.pacer.invalidate();
 		if (!this.pacer.shouldPaint(dt, size, activeState, transitionElapsed, this.current, reducedMotion)) return;
 
 		this.paint(this.pacer.elapsed);
 		this.pacer.painted();
 	};
 
+	private finishChange(change: Change) {
+		this.colorState = change.destination;
+		this.change = undefined;
+	}
+
 	private paint(elapsed: number): void {
+		if (!this.canvas.width || !this.canvas.height) return;
+		this.painted = true;
+		const change = this.change;
+		if (change) {
+			const progress = (performance.now() - change.start) / change.ms;
+			if (progress < 1) {
+				// A new mood mid-change must ease in at this pack's usual speed, not
+				// flash the backdrop to a new destination at the end of the change.
+				const color = resolveFaceColor(this.target, this.stateColors, this.emotionColors, this.geom.emotionColorBlend);
+				advanceColor(change.destination, color, this.interpCtx.activeState, this.geom, elapsed);
+				this.paintChange(change, progress);
+				return;
+			}
+			this.finishChange(change);
+		}
+		this.draw(this.ctx, this.geom, this.colorState, elapsed, 0);
+	}
+
+	private paintChange(change: Change, progress: number) {
+		const { r, g, b } = change.destination;
+		// The backdrop spans the display. A constant rate keeps it out of the
+		// blink's acceleration and retraces any fraction on a shortened return.
+		const colorT = change.trace && this.style === "classic" ? clamp(progress, 0, 1) : smooth(progress);
+		this.colorState = {
+			r: change.color.r + (r - change.color.r) * colorT,
+			g: change.color.g + (g - change.color.g) * colorT,
+			b: change.color.b + (b - change.color.b) * colorT,
+		};
+		if (change.trace) {
+			const trace = change.trace;
+			trace.position = trace.start + (trace.end - trace.start) * Math.max(0, progress);
+			if (trace.position <= 0 || trace.position >= 1) {
+				const incoming = trace.position === trace.end;
+				this.draw(this.ctx, incoming ? this.geom : change.geom, this.colorState, 0, 0, incoming);
+				return;
+			}
+			paintTrace(this.ctx, this.width, this.height, trace, change.geom, this.geom, this.current, this.target,
+				this.interpCtx.activeState, this.style, this.colorState, this.disconnected, (incoming, shut, alpha) => {
+					this.draw(this.ctx, incoming ? this.geom : change.geom, this.colorState, 0, 0, incoming, "minimal", shut, alpha);
+				});
+			return;
+		}
+		paintBlend(this.ctx, change, this.geom, progress, this.width, this.height, this.pixelRatio, this.style,
+			(ctx, geom, incoming, squash) => {
+				const color = change.style === "blend" ? this.colorState : incoming ? change.destination : change.color;
+				this.draw(ctx, geom, color, 0, squash, incoming);
+			});
+	}
+
+	private draw(ctx: CanvasRenderingContext2D, geom: FaceGeometry, color: ColorState, elapsed: number, squash: number,
+		incoming = true, style = this.style, shut = squash, featureAlpha = 1) {
+		const current = shut ? { ...this.current, lidTop: this.current.lidTop * (1 - shut) } : this.current;
 		drawFace(
-			this.ctx, this.width, this.height,
-			this.current, this.target, this.geom,
-			this.colorState, this.interpCtx.activeState,
-			this.interpCtx.stateTime, this.style, elapsed,
+			ctx, this.width, this.height,
+			current, this.target, geom,
+			color, this.interpCtx.activeState,
+			this.interpCtx.stateTime, style, elapsed,
 			this.stateColors, this.emotionColors,
 			this.disconnected,
 			this.interpCtx.reducedMotion,
 			this.geom.emotionColorBlend,
 			this.debugOverlay,
-			this.accessoryPhysics,
+			incoming ? this.accessoryPhysics : this.change?.outgoingPhysics ?? null, 1, geom.bodyEnabled ? 0 : squash, featureAlpha,
 		);
 	}
 }

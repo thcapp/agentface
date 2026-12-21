@@ -8,10 +8,25 @@ Canvas2D face rendering engine. Zero dependencies.
 import { FaceRenderer } from "@agentface/renderer";
 
 const renderer = new FaceRenderer({ canvas: myCanvas });
+renderer.resize(myCanvas.clientWidth, myCanvas.clientHeight); // repeat on layout changes
 renderer.start();
 renderer.setState({ state: "thinking", emotion: "happy" });
 renderer.loadFace(faceDefinition); // from .face.json
 ```
+
+## Character changes
+
+`loadFace(definition)` cuts immediately. To animate a later change on a running, visible canvas:
+
+```ts
+renderer.loadFace(owl, { style: "trace", ms: 640 });
+```
+
+Use `"blend"` when switching from a full-screen face or changing bodies. Use `"trace"` to follow the outline between two heads. It samples each contour once on a small private canvas and falls back to Blend when the outline isn't available. Neither effect resets live speech. Going back during Trace retraces the displayed pose; an unrelated interruption fades from that frame rather than stacking more renderers.
+
+For a direct renderer, call `renderer.setReducedMotion(true)` when the viewer prefers reduced motion. Animated requests then use a short fade. The web component tracks the preference automatically. See [timings and fallbacks](../../protocol/v1/spec.md#live-appearance).
+
+From a repository checkout, run `bun run qa:transitions` for the browser checks or `bun --no-env-file scripts/qa-transition.ts /tmp/agentface-strips` to inspect Blend at three sizes.
 
 ## Optional bodies
 
