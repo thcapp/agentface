@@ -138,6 +138,17 @@ Messages can also set `intensity`, gaze (`lookAt`), `progress` and `text`, or bl
 
 Choose one by name, such as `<agent-face face="frog">`. Try all 32 in the [Expression Lab](https://agentface.app/lab), or hear the 31 voiced characters in the [Gallery](https://agentface.app/gallery).
 
+### Optional bodies
+
+<a href="https://agentface.app/builder?community=robot&amp;body=match"><img src=".github/bodies.png" width="100%" alt="Characters wearing Rover, Hoodie, Cub, Rocket, Overalls, Dino, Cloak and Bud, each with a different pose"></a>
+
+All 32 start as portraits. Set `body="match"` for the artist's suggested body and colors, or pick one of [12 bodies](packages/element/README.md#optional-bodies). [Try Robot in the Builder](https://agentface.app/builder?community=robot&body=match) and switch between Think, Speak and Cheer to see how the arms move. Use `body="none"` to hide a custom pack's built-in body.
+
+```html
+<agent-face face="robot" body="match"></agent-face>
+<agent-face face="frog" body="hoodie" outfit="snow"></agent-face>
+```
+
 Dress any of them with an outfit, such as `<agent-face face="frog" outfit="snow">`. There are six: `court`, `snow`, `magic`, `studio`, `sea` and `bloom`. In the [Builder](https://agentface.app/builder) you can also replace a drawn head with one of 23 plain shapes, from circle to cat, toast and sprout, and the features refit to it.
 
 A character is a single `.face.json` file holding its artwork, colors, motion and personality, so you can make one without writing code. Start from an existing face in the [Builder](https://agentface.app/builder), or read the [face pack guide](https://agentface.app/docs/face-pack-guide).
@@ -184,6 +195,7 @@ bun run typecheck      # all eight packages; output stays in .typecheck/
 bun run lint:ci        # reject new Biome findings in source, tests and scripts
 bun run qa:visual      # compare every character with its reference picture
 bun run qa:characters  # live poses and head fit; add --full to check every head/pose combination
+bun run qa:bodies      # check torso fit, Match, all cuts, small previews and reduced motion
 bun run qa:lip-sync    # exercise caller-owned audio and relay handoff
 bun run qa:viewers     # check reconnects, blocked playback and display scaling
 bun run qa:release     # pack twice and verify clean installs outside this checkout

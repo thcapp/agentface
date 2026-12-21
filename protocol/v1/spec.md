@@ -399,26 +399,35 @@ Optional sections:
 
 ### Head Layer
 
-Face packs may define an explicit head shape via `geometry.head`:
-- `geometry.head.shape` (`fullscreen | circle | rounded`) — default `fullscreen` (no visible head)
-- `geometry.head.width`, `geometry.head.height` — head dimensions as fraction of canvas
-- `geometry.head.verticalOffset` — vertical shift
-- `palette.head.fill`, `palette.head.stroke` — head colors
-
-Legacy alias: `geometry.shape` maps to `geometry.head.shape` for backward compatibility.
+`geometry.head.shape` takes precedence over the legacy `geometry.shape`. The default, `fullscreen`, leaves the features unframed. Choose a [fitted shape](../../packages/renderer/README.md#head-shapes-24) for a visible head, including when supplying `geometry.head.artwork`. Set `width`, `height` and `verticalPosition` on `geometry.head` in scene units. Plain heads use `palette.head.fill` and `palette.head.stroke`.
 
 ### Body Module (v1)
 
-Face packs may include an optional body layer via `geometry.body` and `palette.body`.
+**Suggest a body without enabling it.** Omit `geometry.body` and add a `bodyPreset` to `meta`. For example, this `meta` block offers a body only when the viewer selects `match`:
 
-Body v1 is intentionally simple (no rigging): torso/neck/shoulders/arms rendered as 2D primitives behind the face with subtle derived motion from existing signals (`breathe`, `tilt`, `lookAt`, `amplitude`).
+```json
+{
+  "name": "Seedling",
+  "bodyPreset": {
+    "shape": "bud", "fill": "#FF6284", "stroke": "#531B41", "accent": "#9ADF58",
+    "arms": "leaf", "spread": 0.14, "gesture": 0.75
+  }
+}
+```
 
-Core body fields:
-- `geometry.body.shape` (`capsule | trapezoid | roundedRect | blob`)
-- `geometry.body.neck`, `geometry.body.shoulders`, `geometry.body.arms`
-- `geometry.body.motion` (breath/tilt/weight-shift/sway/speaking-bob multipliers)
-- `geometry.body.constraints` (tilt/shift caps)
-- `palette.body` (`fill`, `stroke`, `neck`, `arms`, `shadow`, `shadowAlpha`)
+The preset requires `shape` and three `#RRGGBB` colors: `fill`, `stroke` and `accent`. Optional `arms` sets `geometry.body.arms.style`, `spread` sets `arms.spread` (0 to 1), and `gesture` sets `motion.gesture` (0 to 2). Omitted settings use the cut's defaults.
+
+**Define a body in the pack.** A `geometry.body` object enables the body unless `enabled` is `false`. Neither `palette.body` nor `meta.bodyPreset` enables one. The renderer draws the body behind the head.
+
+- `geometry.body.shape`: `capsule` (default), `trapezoid`, `roundedRect`, `blob`, `rover`, `rocket`, `hoodie`, `overalls`, `cub`, `dino`, `cloak` or `bud`. Leave `width` and `height` unset to size the cut from the head width.
+- `geometry.body.head`: fallback shape for a `fullscreen` portrait while this body is visible. It never overrides a fitted shape or activates hidden artwork.
+- `geometry.body.arms.style`: `none`, `line`, `arc`, `joint`, `sleeve`, `paw` or `leaf`. `spread` sets the resting reach from the shoulder.
+- `geometry.body.motion.gesture` scales arm movement driven by state, emotion and speech. `1` is normal; `0` stops the gestures without disabling torso motion.
+- `palette.body`: optional `#RRGGBB` overrides for `fill`, `stroke`, `accent`, `neck`, `arms` and `shadow`. `shadowAlpha` ranges from 0 to 1.
+
+See the [schema](face.schema.json) for `anchor`, `neck`, `shoulders`, other motion controls and `constraints`.
+
+**Fit an illustration.** Set `geometry.head.bodyFit` to, for example, `{"chin": 70, "portraitOnly": [0, 1]}`. `chin` is the required Y coordinate at the center of the underside of the head in artwork units (-100 to 110). The optional `portraitOnly` list hides those zero-based, top-level artwork layers only while a body is visible. Use distinct indices and leave at least one layer. [Robot](../../faces/community/robot.face.json) uses this to omit portrait details.
 
 ### Accessories
 

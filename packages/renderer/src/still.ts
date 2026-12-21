@@ -1,5 +1,7 @@
 import { createAnticipationState, createBlinkState, createMicroState } from "./blink.js";
+import { bodyBounds } from "./body-fit.js";
 import { drawFace } from "./draw.js";
+import { drawBody } from "./draw/body.js";
 import { browPosition, resolveBrowRenderer } from "./draw/brows.js";
 import { resolveFaceColor } from "./draw/color.js";
 import { computeEyeFrame } from "./draw/eyes.js";
@@ -10,10 +12,10 @@ import { hexToRGB } from "./math.js";
 import { validatePack } from "./pack-resolver.js";
 import type { CurrentState, FaceDefinition, FaceEmotion, FaceGeometry, FaceState, StyleVariant, TargetState } from "./types.js";
 
-export type StillFocus = "face" | "eyes" | "mouth" | "icon";
+export type StillFocus = "face" | "eyes" | "mouth" | "body" | "icon";
 
 export interface StillOptions {
-	/** Whole face, a simplified small icon, or a close-up of eyes or mouth. */
+	/** Whole face, an icon, a feature close-up, or an isolated body on transparency. */
 	focus?: StillFocus;
 	state?: FaceState;
 	emotion?: FaceEmotion;
@@ -123,6 +125,23 @@ export function renderFaceStill(canvas: HTMLCanvasElement, definition: FaceDefin
 	}
 	const { current, ctx: pose } = settle(target, geom);
 
+	if (focus === "body" && geom.bodyEnabled) {
+		// A swatch is a view of the cut, not a cropped portrait. Center the
+		// torso and keep its actual gesture, independent of head and costume.
+		current.tilt = current.lookX = 0;
+		current.bounce = 1;
+		const b = bodyBounds(geom, current.bodyPose);
+		const unit = Math.min(width / (b.maxX - b.minX), height / (b.maxY - b.minY)) / 1.14;
+		const cx = (width - (b.minX + b.maxX) * unit) / 2;
+		const cy = (height - (b.minY + b.maxY) * unit) / 2;
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, width, height);
+		drawBody(ctx, unit, cx, cy, 0, current, geom, true);
+		ctx.restore();
+		return;
+	}
+
 	const scale = Math.min(width, height) / LAYOUT_SIZE;
 	const w = width / scale;
 	const h = height / scale;
@@ -132,7 +151,6 @@ export function renderFaceStill(canvas: HTMLCanvasElement, definition: FaceDefin
 		const box = focus === "eyes"
 			? eyeBox(geom, current, target, scene.cx, scene.featureY, scene.featureUnit)
 			: mouthBox(geom, current, scene.cx, scene.featureY, scene.featureUnit);
-		// The margin also covers the head's tilt.
 		zoom = Math.max(1, Math.min(w / (box.right - box.left), h / (box.bottom - box.top)) / 1.25);
 		// Stay inside the drawn scene so its background always covers the canvas.
 		left = Math.max(0, Math.min(w - w / zoom, (box.left + box.right - w / zoom) / 2));

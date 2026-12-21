@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "hoodie", "fill": "#43E2D5", "stroke": "#211637", "accent": "#FE455A", "spread": 0.19},
     "name": "Side B",
     "author": "Agentface",
     "license": "MIT",
@@ -11,6 +12,7 @@
   "geometry": {
     "head": {
       "shape": "rounded",
+      "bodyFit": {"chin": 72, "portraitOnly": [0]},
       "artwork": {
         "mounts": {"top": -61, "bottom": 63},
         "screen": true,

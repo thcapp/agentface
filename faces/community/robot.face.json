@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "rover", "fill": "#FFB329", "stroke": "#152E39", "accent": "#81FFEA"},
     "name": "Robot",
     "author": "Agent Face",
     "description": "A yellow scout bot with a cherry antenna and a mint audio display."
@@ -10,6 +11,7 @@
   "geometry": {
     "head": {
       "shape": "rounded",
+      "bodyFit": {"chin": 70, "portraitOnly": [0, 1]},
       "artwork": {
         "mounts": {"top": -52, "bottom": 62},
         "screen": true,

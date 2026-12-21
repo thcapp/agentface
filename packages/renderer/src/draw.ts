@@ -120,7 +120,7 @@ export function drawFace(
 
 	const breathScale = 1 + c.breathe * G.breathAmt;
 	const breathY = c.breathe * unit * G.breathY;
-	drawBody(ctx, unit, cx, cy, breathY, c, G, activeState, stateTime, reducedMotion);
+	drawBody(ctx, unit, cx, cy, breathY, c, G, reducedMotion, outputScale);
 
 	// Head tilt + bounce
 	ctx.save();

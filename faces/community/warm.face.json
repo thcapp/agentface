@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "bud", "fill": "#179C97", "stroke": "#641F30", "accent": "#B0ED5A"},
     "name": "Warm",
     "author": "Agent Face",
     "description": "A little sunrise with tangerine rays and warm, freckled cheeks."
@@ -10,6 +11,7 @@
   "geometry": {
     "head": {
       "shape": "oval",
+      "bodyFit": {"chin": 70},
       "artwork": {
         "mounts": {"top": -64, "bottom": 65},
         "layers": [

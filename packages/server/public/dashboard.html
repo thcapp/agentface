@@ -409,7 +409,7 @@
 
   <script type="module" src="agent-face.js"></script>
   <script type="module">
-    import { HEAD_SHAPES, OUTFITS, dressFace, screenHeadFill } from "./agent-face.js";
+    import { BODY_LABELS, BODY_SHAPES, HEAD_SHAPES, OUTFITS, dressFace, parseBodyChoice, screenHeadFill, withBody } from "./agent-face.js";
     // ── Constants ──
     const SC = {
       idle: "#4FC3F7", thinking: "#CE93D8", speaking: "#4FC3F7",
@@ -500,13 +500,15 @@
     function saveLook(finished) {
       if (!canSave) return;
       var outfit = curAccessoryMode.startsWith("set:") ? curAccessoryMode.slice(4) : "";
-      var plain = curHeadMode === "pack" && curHeadShape === "pack" && curBodyMode === "pack" && curBodyShape === "pack"
+      var plain = curHeadMode === "pack" && curHeadShape === "pack" && curBody === "pack"
         && (curAccessoryMode === "pack" || outfit !== "");
       var config = {
         // An outfit is already part of a finished face.
         outfit: plain ? outfit : "",
         look: {
-          head: curHeadMode, headShape: curHeadShape, body: curBodyMode, bodyShape: curBodyShape,
+          // Older readers understand the two original fields.
+          head: curHeadMode, headShape: curHeadShape,
+          body: BODY_SHAPES.includes(curBody) ? "on" : curBody, bodyShape: BODY_SHAPES.includes(curBody) ? curBody : "pack",
           accessories: curAccessoryMode, target: curAccessoryTarget, enabled: Array.from(curAccessoryEnabled),
         },
       };
@@ -572,8 +574,7 @@
         }
         if (look.head) curHeadMode = look.head;
         if (look.headShape) curHeadShape = look.headShape;
-        if (look.body) curBodyMode = look.body;
-        if (look.bodyShape) curBodyShape = look.bodyShape;
+        curBody = bodyFromLook(look);
         if (look.accessories) curAccessoryMode = look.accessories;
         if (look.target) curAccessoryTarget = look.target;
         if (Array.isArray(look.enabled)) look.enabled.forEach(function(id) { curAccessoryEnabled.add(id); });
@@ -586,8 +587,15 @@
 
     let curHeadMode = "pack";
     let curHeadShape = "pack";
-    let curBodyMode = "pack";
-    let curBodyShape = "pack";
+    // "pack", "off" or "on" (the pack's own body), or a body shape.
+    let curBody = "pack";
+    // A hidden body stays hidden; otherwise a chosen shape shows.
+    function bodyFromLook(look) {
+      if (look.body === "off") return "off";
+      var shape = parseBodyChoice(look.bodyShape);
+      if (shape !== "pack" && shape !== "none") return shape;
+      return look.body === "on" ? "on" : "pack";
+    }
     let curAccessoryMode = "pack";
     let curAccessoryTarget = "";
     let baseAccessoryIds = [];
@@ -787,13 +795,16 @@
     }
 
     function applySelectionOverrides(baseDef) {
-      var def = cloneFaceDef(baseDef);
+      let def = cloneFaceDef(baseDef);
       if (!def.geometry || typeof def.geometry !== "object") def.geometry = {};
 
       if (curHeadMode !== "pack" || curHeadShape !== "pack") {
         var head = (def.geometry.head && typeof def.geometry.head === "object") ? def.geometry.head : {};
         // Drawn heads replace the plain shape, so they would hide this choice.
-        if (curHeadMode === "off" || curHeadShape !== "pack") delete head.artwork;
+        if (curHeadMode === "off" || curHeadShape !== "pack") {
+          delete head.artwork;
+          delete head.bodyFit;
+        }
         if (curHeadMode === "off") {
           head.shape = "fullscreen";
         } else if (curHeadMode === "on" && curHeadShape === "pack" && (!head.shape || head.shape === "fullscreen")) {
@@ -811,14 +822,14 @@
         def.geometry.head = head;
       }
 
-      if (curBodyMode !== "pack" || curBodyShape !== "pack") {
+      if (curHeadMode === "off" && def.geometry.body) delete def.geometry.body.head;
+      if (curBody === "on" && def.meta?.bodyPreset) {
+        def = withBody(def, "match", { roundHead: curHeadMode === "pack" && curHeadShape === "pack" });
+      } else if (curBody === "on") {
         var body = (def.geometry.body && typeof def.geometry.body === "object") ? def.geometry.body : {};
-        if (curBodyMode !== "pack") body.enabled = curBodyMode === "on";
-        if (curBodyShape !== "pack") {
-          body.shape = curBodyShape;
-          if (curBodyMode === "pack" && typeof body.enabled !== "boolean") body.enabled = true;
-        }
-        def.geometry.body = body;
+        def.geometry.body = { ...body, enabled: true };
+      } else if (curBody !== "pack") {
+        def = withBody(def, curBody === "off" ? "none" : curBody, { roundHead: curHeadMode === "pack" && curHeadShape === "pack" });
       }
 
       var packAccessories = Array.isArray(def.accessories) ? def.accessories : [];
@@ -1054,55 +1065,32 @@
       headShapeWidget.appendChild(headShapeSelect);
       ctrl.appendChild(headShapeWidget);
 
-      var bodyModeWidget = document.createElement("div");
-      bodyModeWidget.className = "footer-widget";
-      var bodyModeLabel = document.createElement("label");
-      bodyModeLabel.textContent = "Body";
-      var bodyModeSelect = document.createElement("select");
+      var bodyWidget = document.createElement("div");
+      bodyWidget.className = "footer-widget";
+      var bodyLabel = document.createElement("label");
+      bodyLabel.textContent = "Body";
+      var bodySelect = document.createElement("select");
+      bodySelect.setAttribute("aria-label", "Body");
       [
         { value: "pack", label: "Pack default" },
-        { value: "off", label: "Disabled" },
-        { value: "on", label: "Enabled" }
-      ].forEach(function(mode) {
+        { value: "off", label: "No body" },
+        { value: "on", label: "Match character" },
+        ...BODY_SHAPES.map(function(shape) { return { value: shape, label: BODY_LABELS[shape] }; })
+      ].forEach(function(choice) {
         var opt = document.createElement("option");
-        opt.value = mode.value;
-        opt.textContent = mode.label;
-        if (mode.value === curBodyMode) opt.selected = true;
-        bodyModeSelect.appendChild(opt);
+        opt.value = choice.value;
+        opt.textContent = choice.label;
+        if (choice.value === curBody) opt.selected = true;
+        bodySelect.appendChild(opt);
       });
-      bodyModeSelect.addEventListener("change", function() {
-        curBodyMode = bodyModeSelect.value;
+      bodySelect.addEventListener("change", function() {
+        curBody = bodySelect.value;
         applyFaceSelection(true);
       });
-      bodyModeWidget.appendChild(bodyModeLabel);
-      bodyModeWidget.appendChild(bodyModeSelect);
-      ctrl.appendChild(bodyModeWidget);
-
-      var bodyShapeWidget = document.createElement("div");
-      bodyShapeWidget.className = "footer-widget";
-      var bodyShapeLabel = document.createElement("label");
-      bodyShapeLabel.textContent = "Body Shape";
-      var bodyShapeSelect = document.createElement("select");
-      [
-        { value: "pack", label: "Pack default" },
-        { value: "capsule", label: "Capsule" },
-        { value: "blob", label: "Blob" },
-        { value: "trapezoid", label: "Trapezoid" },
-        { value: "roundedRect", label: "Rounded Rect" }
-      ].forEach(function(shape) {
-        var opt = document.createElement("option");
-        opt.value = shape.value;
-        opt.textContent = shape.label;
-        if (shape.value === curBodyShape) opt.selected = true;
-        bodyShapeSelect.appendChild(opt);
-      });
-      bodyShapeSelect.addEventListener("change", function() {
-        curBodyShape = bodyShapeSelect.value;
-        applyFaceSelection(true);
-      });
-      bodyShapeWidget.appendChild(bodyShapeLabel);
-      bodyShapeWidget.appendChild(bodyShapeSelect);
-      ctrl.appendChild(bodyShapeWidget);
+      bodyLabel.htmlFor = bodySelect.id = "body-choice";
+      bodyWidget.appendChild(bodyLabel);
+      bodyWidget.appendChild(bodySelect);
+      ctrl.appendChild(bodyWidget);
 
       var accessoryModeWidget = document.createElement("div");
       accessoryModeWidget.className = "footer-widget";

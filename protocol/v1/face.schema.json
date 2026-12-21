@@ -17,7 +17,21 @@
         "name": { "type": "string", "minLength": 1, "maxLength": 50 },
         "author": { "type": "string", "maxLength": 100 },
         "license": { "type": "string" },
-        "description": { "type": "string", "maxLength": 200 }
+        "description": { "type": "string", "maxLength": 200 },
+        "bodyPreset": {
+          "description": "Suggested costume for an explicit Match choice. Never enables itself.",
+          "type": "object",
+          "required": ["shape", "fill", "stroke", "accent"],
+          "properties": {
+            "shape": { "$ref": "#/properties/geometry/properties/body/properties/shape" },
+            "arms": { "$ref": "#/properties/geometry/properties/body/properties/arms/properties/style" },
+            "spread": { "$ref": "#/properties/geometry/properties/body/properties/arms/properties/spread" },
+            "gesture": { "$ref": "#/properties/geometry/properties/body/properties/motion/properties/gesture" },
+            "fill": { "$ref": "#/properties/palette/properties/body/properties/fill" },
+            "stroke": { "$ref": "#/properties/palette/properties/body/properties/stroke" },
+            "accent": { "$ref": "#/properties/palette/properties/body/properties/accent" }
+          }
+        }
       }
     },
 
@@ -33,6 +47,16 @@
         "head": {
           "type": "object",
           "properties": {
+            "bodyFit": {
+              "description": "Optional fit for an illustrated head. Top-level art layers in portraitOnly are hidden when the torso is on.",
+              "type": "object",
+              "required": ["chin"],
+              "properties": {
+                "chin": { "type": "number", "minimum": -100, "maximum": 110 },
+                "portraitOnly": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "minimum": 0, "maximum": 199 } }
+              },
+              "additionalProperties": false
+            },
             "artwork": {
               "description": "The pack's own head drawing, or \"none\" for a plain head shape.",
               "anyOf": [
@@ -267,6 +291,7 @@
           "type": "object",
           "properties": {
             "enabled": { "type": "boolean" },
+            "head": { "$ref": "#/properties/geometry/properties/head/properties/shape" },
             "anchor": {
               "type": "object",
               "properties": {
@@ -275,7 +300,7 @@
               },
               "additionalProperties": false
             },
-            "shape": { "type": "string", "enum": ["capsule", "trapezoid", "roundedRect", "blob"] },
+            "shape": { "type": "string", "enum": ["capsule", "trapezoid", "roundedRect", "blob", "rover", "rocket", "hoodie", "overalls", "cub", "dino", "cloak", "bud"] },
             "width": { "type": "number", "minimum": 0.05, "maximum": 1 },
             "height": { "type": "number", "minimum": 0.05, "maximum": 1 },
             "radius": { "type": "number", "minimum": 0, "maximum": 0.5 },
@@ -303,7 +328,7 @@
               "type": "object",
               "properties": {
                 "enabled": { "type": "boolean" },
-                "style": { "type": "string", "enum": ["none", "line", "arc"] },
+                "style": { "type": "string", "enum": ["none", "line", "arc", "joint", "sleeve", "paw", "leaf"] },
                 "spread": { "type": "number", "minimum": 0, "maximum": 1 },
                 "drop": { "type": "number", "minimum": -0.5, "maximum": 1 },
                 "bend": { "type": "number", "minimum": -0.5, "maximum": 0.5 },
@@ -319,7 +344,8 @@
                 "weightShift": { "type": "number", "minimum": 0, "maximum": 2 },
                 "idleSway": { "type": "number", "minimum": 0, "maximum": 2 },
                 "idleSwayRate": { "type": "number", "minimum": 0, "maximum": 8 },
-                "speakingBob": { "type": "number", "minimum": 0, "maximum": 2 }
+                "speakingBob": { "type": "number", "minimum": 0, "maximum": 2 },
+                "gesture": { "type": "number", "minimum": 0, "maximum": 2 }
               },
               "additionalProperties": false
             },
@@ -366,6 +392,7 @@
             "stroke": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
             "neck": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
             "arms": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
             "shadow": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
             "shadowAlpha": { "type": "number", "minimum": 0, "maximum": 1 }
           },

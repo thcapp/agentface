@@ -73,8 +73,17 @@ try {
 	equal(await note(view.page), "Saved");
 	await choose(view.page, "Head Shape", "rounded");
 	await choose(view.page, "Body", "on");
+	equal((await view.shown()).geometry.body.enabled, true, "showing the pack body enables it");
+	equal((await view.shown()).geometry.body.shape, (await view.shown()).meta.bodyPreset.shape, "use the character's matching cut");
+	equal((await view.shown()).palette.body.fill, (await view.shown()).meta.bodyPreset.fill, "use the matching fabric");
+	await choose(view.page, "Body", "off");
+	equal((await view.shown()).geometry.body, undefined, "hiding a body the pack never had adds nothing");
+	await choose(view.page, "Body", "rover");
 	await choose(view.page, "Accessories", "set:snow");
 	const chosen = await view.shown();
+	deepEqual(chosen.geometry.body, { enabled: true, shape: "rover" }, "a named body shows its kit");
+	const look = JSON.parse(view.writes.at(-1) ?? "{}").config?.look;
+	deepEqual([look?.body, look?.bodyShape], ["on", "rover"], "saved looks keep the fields older readers know");
 	equal(chosen.geometry.head.shape, "rounded");
 	equal(chosen.geometry.head.artwork, undefined, "a drawn head must not hide the chosen shape");
 	if (process.env.QA_SCREENSHOT) await view.page.screenshot({ path: process.env.QA_SCREENSHOT });

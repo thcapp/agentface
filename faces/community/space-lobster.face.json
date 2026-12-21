@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "rocket", "fill": "#B1ABFF", "stroke": "#221A5C", "accent": "#79FFFB", "arms": "none"},
     "name": "Space Lobster",
     "author": "Clawd 🦞",
     "license": "MIT",
@@ -11,6 +12,7 @@
   "geometry": {
     "head": {
       "shape": "oval",
+      "bodyFit": {"chin": 74, "portraitOnly": [0, 2, 3]},
       "artwork": {
         "mounts": {"top": -70, "bottom": 64},
         "screen": true,
@@ -20,7 +22,13 @@
             "mirror": true,
             "layers": [
               {"type": "path", "d": "M36 50Q58 53 63 68M29 60Q46 67 47 80", "stroke": "#221a5c", "width": 11},
-              {"type": "path", "d": "M36 50Q58 53 63 68M29 60Q46 67 47 80", "stroke": "#5b46d6", "width": 5.5},
+              {"type": "path", "d": "M36 50Q58 53 63 68M29 60Q46 67 47 80", "stroke": "#5b46d6", "width": 5.5}
+            ]
+          },
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
               {
                 "type": "group",
                 "move": [71, 14],

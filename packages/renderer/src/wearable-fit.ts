@@ -1,4 +1,5 @@
 import { browReach, featureFit, headHeight, headMounts } from "./head-fit.js";
+import { computeAutoBodyOffsetY } from "./body-fit.js";
 import type {
 	FaceGeometry,
 	WearableDefinition,
@@ -29,8 +30,10 @@ export function wearableFrame(g: FaceGeometry, a: WearableDefinition, features =
 	// hat above a very flat silhouette.
 	const height = headHeight(g.headShape, g.headH, !!g.headArt);
 	const span = g.headArt ? g.headW : Math.min(g.headW, height * 2);
-	const size = w * (a.scale ?? 1) * (floating ? span / 0.94 : 1);
-	const edge = floating && mount
+	const collar = !top && g.bodyEnabled;
+	const fitted = w * (floating ? span / 0.94 : 1);
+	const size = (a.scale ?? 1) * (collar ? Math.min(fitted, g.bodyW * w * 1.7) : fitted);
+	const edge = collar ? g.bodyAnchorY + computeAutoBodyOffsetY(g) - g.bodyH * .47 : floating && mount
 		? g.headY + height * mount[top ? 0 : 1] / 200
 		: top
 			? g.eyeY - 0.17

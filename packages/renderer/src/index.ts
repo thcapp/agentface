@@ -1,12 +1,17 @@
 export { OUTFITS, dressFace, screenHeadFill } from "./wardrobe.js";
 export { WEARABLES, type WearableDefinition, type WearableStyle } from "./types.js";
 export * from "./options.js";
+export { bodyPreset, effectiveHeadShape } from "./body-choice.js";
+export { resolveBody } from "./body.js";
+export { BODY_LABELS, hasBody, isHeadless, parseBodyChoice, withBody, withRoundHead, type BodyChoice } from "./body-choice.js";
 export type { ArtLayer, ArtNumber, ArtPaint, ArtPair, CharacterArt } from "./character-art.js";
 export type {
 	AccessoryDefinition,
 	AccessoryLayer,
 	AccessoryPhysicsState,
 	AccessoryType,
+	BodyArmStyle,
+	BodyShape,
 	BrowRenderer,
 	CurrentState,
 	DecorationType,
@@ -303,6 +308,7 @@ export class FaceRenderer {
 		// Preserve the live input envelope, blink and breathing phases while a
 		// draft is edited. No pack-specific expression or lip shape crosses over.
 		const fresh = createCurrentState();
+		if (this.geom.bodyEnabled) fresh.bodyPose = this.current.bodyPose;
 		const keep = (key: "amplitude" | "mouthOpen" | "lidTop" | "breathe" | "pulse") =>
 			Number.isFinite(this.current[key]) ? this.current[key] : fresh[key];
 		this.current = { ...fresh, amplitude: keep("amplitude"), mouthOpen: keep("mouthOpen"), lidTop: keep("lidTop"), breathe: keep("breathe"), pulse: keep("pulse") };

@@ -1363,8 +1363,8 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
-/** Half of one drawing cannot be mixed with half of another, so these are taken whole. */
-const WHOLE_FIELDS = new Set(["artwork"]);
+/** Attachment points and layer indices only make sense on their original drawing. */
+const WHOLE_FIELDS = new Set(["artwork", "bodyFit"]);
 
 /**
  * Blend every field the parents have that `target` does not set yet. This keeps new pack
@@ -1545,6 +1545,7 @@ export function interpolatePacks(a: FaceDefinition, b: FaceDefinition, t: number
 		$version: "1.0.0",
 		meta: {
 			name: source.meta.name,
+			...(source.meta.bodyPreset && { bodyPreset: structuredClone(source.meta.bodyPreset) }),
 			...(author !== undefined && { author }),
 			...(license !== undefined && { license }),
 			description: `Interpolation between ${a.meta.name} and ${b.meta.name} at t=${t.toFixed(2)}`,

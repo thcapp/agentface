@@ -1,3 +1,4 @@
+import { isHeadless } from "./body-choice.js";
 import { compileArt } from "./character-art.js";
 import { contrastRatio } from "./face-generator.js";
 import type { AccessoryDefinition, FaceDefinition, WearableStyle } from "./types.js";
@@ -147,7 +148,7 @@ export function dressFace(face: FaceDefinition, id: string): FaceDefinition {
 			lineWidth: 0.012,
 			lensAlpha: 0.075,
 			followEyes: 0.24,
-			color: art?.screen ? "#ffd689" : extra === "round" ? "#bc7721" : "#271935",
+			color: art?.screen && !isHeadless(copy) ? "#ffd689" : extra === "round" ? "#bc7721" : "#271935",
 			stateOverrides: { listening: { lensAlpha: 0.16 } },
 			emotionOverrides: { excited: { color: "#bf2a50" } },
 		});

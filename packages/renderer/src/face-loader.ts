@@ -1,11 +1,11 @@
+import { bodyGeometry, resolveBody } from "./body.js";
+import { effectiveHeadShape, isHeadless } from "./body-choice.js";
 import { ACCESSORY_NUMBERS, PHYSICS_NUMBERS } from "./accessory-physics.js";
 import { compileArt } from "./character-art.js";
 import { fitAntennaRoots } from "./wearable-fit.js";
 import { specularSizeErrors } from "./specular-size.js";
 import {
 	ACCESSORY_LAYERS,
-	BODY_ARM_STYLES,
-	BODY_SHAPES,
 	BROW_RENDERERS,
 	DECORATION_TYPES,
 	EYELASH_STYLES,
@@ -274,12 +274,34 @@ export function prepareFaceParts(def: FaceDefinition) {
 	if (mouth.opticalSizing !== undefined && typeof mouth.opticalSizing !== "boolean") {
 		throw new Error("[agentface] geometry.mouth.opticalSizing must be true or false.");
 	}
-	const legacyShape = shape === undefined ? undefined : normalizeHeadShape(shape);
-	const headShape = head?.shape === undefined ? legacyShape : normalizeHeadShape(head.shape);
+	if (shape !== undefined) normalizeHeadShape(shape);
+	if (head?.shape !== undefined) normalizeHeadShape(head.shape);
+	const headShape = effectiveHeadShape(def);
 	const art = head?.artwork;
+	const headArt = art === undefined || art === "none" ? null : compileArt(art);
+	const fit = head?.bodyFit;
+	if (fit !== undefined) {
+		if (!fit || !Number.isFinite(fit.chin) || fit.chin < -100 || fit.chin > 110) {
+			throw new Error("[agentface] geometry.head.bodyFit.chin must be between -100 and 110.");
+		}
+		const ids = fit.portraitOnly;
+		if (ids !== undefined) {
+			if (!Array.isArray(ids) || ids.length > 199 || new Set(ids).size !== ids.length
+				|| ids.some(i => !Number.isInteger(i) || i < 0 || i >= 200)
+				|| (headArt && (ids.length >= headArt.layers.length || ids.some(i => i >= headArt.layers.length)))) {
+				throw new Error("[agentface] geometry.head.bodyFit.portraitOnly must list top-level artwork layer indices, leaving at least one layer.");
+			}
+			if (headArt && def.geometry.body && def.geometry.body.enabled !== false) {
+				const hide = new Set(ids);
+				headArt.layers = headArt.layers.filter((_, i) => !hide.has(i));
+			}
+		}
+	}
 	return {
 		headShape,
-		headArt: art === undefined || art === "none" ? null : compileArt(art),
+		// A temporary silhouette must not revive a drawing hidden by "fullscreen".
+		// Still compile it above so invalid imported layers fail at intake.
+		headArt: isHeadless(def) ? null : headArt,
 		eyeStyle: normalizeEyeStyle(eyes.style),
 		accessories: normalizeAccessories(def.accessories),
 	};
@@ -340,6 +362,7 @@ export function createDefaultGeometry(): FaceGeometry {
 	return {
 		headShape: "fullscreen",
 		headArt: null,
+		headChin: undefined,
 		headW: 0.82,
 		headH: 0.82,
 		headY: 0,
@@ -378,36 +401,7 @@ export function createDefaultGeometry(): FaceGeometry {
 			browMin: -1, browMax: 1,
 			blushAlpha: 0.2, blushSize: 0.6,
 			noseStyle: "none", noseSize: 0.5, noseVerticalPosition: 0, noseColor: "",
-			bodyEnabled: false,
-			bodyAnchorX: 0,
-			bodyAnchorY: 0.26,
-			bodyShape: "capsule",
-			bodyW: 0.34,
-			bodyH: 0.3,
-			bodyRadius: 0.08,
-			bodyNeckEnabled: true,
-			bodyNeckW: 0.1,
-			bodyNeckH: 0.05,
-			bodyNeckOffsetY: -0.18,
-			bodyShouldersEnabled: true,
-			bodyShouldersW: 0.44,
-			bodyShouldersSlope: 0.08,
-			bodyShouldersThick: 0.06,
-			bodyArmsEnabled: true,
-			bodyArmsStyle: "arc",
-			bodyArmsSpread: 0.22,
-			bodyArmsDrop: 0.12,
-			bodyArmsBend: 0.1,
-			bodyArmsThick: 0.028,
-			bodyMotionBreathFollow: 0.75,
-			bodyMotionTiltFollow: 0.55,
-			bodyMotionWeightShift: 0.4,
-			bodyMotionIdleSway: 0.2,
-			bodyMotionIdleSwayRate: 0.8,
-			bodyMotionSpeakingBob: 0.25,
-			bodyMaxTilt: 0.05,
-			bodyMaxShiftX: 0.06,
-			bodyMaxShiftY: 0.05,
+		...bodyGeometry(),
 			breathAmt: 0.02, breathY: 0.012, headSway: 0.01,
 			colorSpeedDefault: 0.04, colorSpeedAlert: 0.15, colorSpeedSleeping: 0.02,
 			lerpAmplitude: 0.35, lerpLookAt: 0.04, lerpMouth: 0.3, lerpHappiness: 0.12, lerpConfusion: 0.2,
@@ -429,12 +423,6 @@ export function createDefaultGeometry(): FaceGeometry {
 			headStrokeColor: null,
 			specularColor: "#FFFFFF",
 			blushColor: "#FF8A80",
-			bodyFillColor: "#1F2937",
-			bodyStrokeColor: "#111111",
-			bodyNeckColor: "#111111",
-			bodyArmsColor: "#111111",
-			bodyShadowColor: "#000000",
-			bodyShadowAlpha: 0.16,
 			emotionColorBlend: 0.5,
 			animSpeed: 1.0, animRange: 1.0, warmthBias: 0, microFreqMult: 1.0, playMult: 1.0,
 			mouthRenderer: "fill",
@@ -514,12 +502,7 @@ export function applyFaceDefinition(
 	const mouthRecord = m as Record<string, unknown>;
 	const paletteRecord = p as Record<string, unknown>;
 	const headRecord = (g as Record<string, unknown>).head;
-	const bodyRecord = (g as Record<string, unknown>).body;
 	const headPaletteRecord = paletteRecord.head;
-	const bodyPaletteRecord = paletteRecord.body;
-	let bodyStrokeExplicit = false;
-	let bodyNeckExplicit = false;
-	let bodyArmsExplicit = false;
 
 	if ("highlight" in eyesRecord) {
 		throw new Error("[agentface] geometry.eyes.highlight has been removed. Use geometry.eyes.specular.");
@@ -537,8 +520,9 @@ export function applyFaceDefinition(
 
 	// Head geometry (legacy geometry.shape + new geometry.head.*)
 	const parts = prepareFaceParts(def);
-	if (parts.headShape !== undefined) geom.headShape = parts.headShape;
+	geom.headShape = parts.headShape;
 	geom.headArt = parts.headArt;
+	geom.headChin = parts.headArt ? g.head?.bodyFit?.chin : undefined;
 	geom.eyeStyle = parts.eyeStyle;
 	geom.accessories = parts.accessories;
 	if (headRecord && typeof headRecord === "object") {
@@ -669,56 +653,7 @@ export function applyFaceDefinition(
 	const nosePaletteColor = paletteRecord.nose;
 	if (typeof nosePaletteColor === "string") geom.noseColor = nosePaletteColor;
 
-	if (bodyRecord && typeof bodyRecord === "object") {
-		const body = bodyRecord as Record<string, unknown>;
-		geom.bodyEnabled = typeof body.enabled === "boolean" ? body.enabled : true;
-		if (isRecord(body.anchor)) {
-			setNumber("bodyAnchorX", body.anchor.x);
-			setNumber("bodyAnchorY", body.anchor.y);
-		}
-		if (isOption(BODY_SHAPES, body.shape)) {
-			geom.bodyShape = body.shape;
-		}
-		setNumber("bodyW", body.width);
-		setNumber("bodyH", body.height);
-		setNumber("bodyRadius", body.radius);
-		if (isRecord(body.neck)) {
-			if (typeof body.neck.enabled === "boolean") geom.bodyNeckEnabled = body.neck.enabled;
-			setNumber("bodyNeckW", body.neck.width);
-			setNumber("bodyNeckH", body.neck.height);
-			setNumber("bodyNeckOffsetY", body.neck.offsetY);
-		}
-		if (isRecord(body.shoulders)) {
-			if (typeof body.shoulders.enabled === "boolean") geom.bodyShouldersEnabled = body.shoulders.enabled;
-			setNumber("bodyShouldersW", body.shoulders.width);
-			setNumber("bodyShouldersSlope", body.shoulders.slope);
-			setNumber("bodyShouldersThick", body.shoulders.thickness);
-		}
-		if (isRecord(body.arms)) {
-			if (typeof body.arms.enabled === "boolean") geom.bodyArmsEnabled = body.arms.enabled;
-			if (isOption(BODY_ARM_STYLES, body.arms.style)) {
-				geom.bodyArmsStyle = body.arms.style;
-			}
-			setNumber("bodyArmsSpread", body.arms.spread);
-			setNumber("bodyArmsDrop", body.arms.drop);
-			setNumber("bodyArmsBend", body.arms.bend);
-			setNumber("bodyArmsThick", body.arms.thickness);
-		}
-		if (geom.bodyArmsStyle === "none") geom.bodyArmsEnabled = false;
-		if (isRecord(body.motion)) {
-			setNumber("bodyMotionBreathFollow", body.motion.breathFollow);
-			setNumber("bodyMotionTiltFollow", body.motion.tiltFollow);
-			setNumber("bodyMotionWeightShift", body.motion.weightShift);
-			setNumber("bodyMotionIdleSway", body.motion.idleSway);
-			setNumber("bodyMotionIdleSwayRate", body.motion.idleSwayRate);
-			setNumber("bodyMotionSpeakingBob", body.motion.speakingBob);
-		}
-		if (isRecord(body.constraints)) {
-			setNumber("bodyMaxTilt", body.constraints.maxTilt);
-			setNumber("bodyMaxShiftX", body.constraints.maxShiftX);
-			setNumber("bodyMaxShiftY", body.constraints.maxShiftY);
-		}
-	}
+	if (g.body || p.body) Object.assign(geom, resolveBody(def));
 
 	// Animation
 	if (a) {
@@ -784,24 +719,6 @@ export function applyFaceDefinition(
 	}
 	if (p.specular) geom.specularColor = p.specular;
 	if (p.blush) geom.blushColor = p.blush;
-	if (bodyPaletteRecord && typeof bodyPaletteRecord === "object") {
-		const bodyPalette = bodyPaletteRecord as Record<string, unknown>;
-		if (typeof bodyPalette.fill === "string") geom.bodyFillColor = bodyPalette.fill;
-		if (typeof bodyPalette.stroke === "string") {
-			geom.bodyStrokeColor = bodyPalette.stroke;
-			bodyStrokeExplicit = true;
-		}
-		if (typeof bodyPalette.neck === "string") {
-			geom.bodyNeckColor = bodyPalette.neck;
-			bodyNeckExplicit = true;
-		}
-		if (typeof bodyPalette.arms === "string") {
-			geom.bodyArmsColor = bodyPalette.arms;
-			bodyArmsExplicit = true;
-		}
-		if (typeof bodyPalette.shadow === "string") geom.bodyShadowColor = bodyPalette.shadow;
-		setNumber("bodyShadowAlpha", bodyPalette.shadowAlpha);
-	}
 	// Keep feature-follow defaults unless explicitly overridden.
 	if (!(eyesRecord.pupil && typeof (eyesRecord.pupil as Record<string, unknown>).color === "string")) {
 		geom.pupilColor = geom.featureColor;
@@ -812,9 +729,6 @@ export function applyFaceDefinition(
 	if (!geom.headStrokeColor && geom.headStrokeW > 0) {
 		geom.headStrokeColor = geom.featureColor;
 	}
-	if (!bodyStrokeExplicit) geom.bodyStrokeColor = geom.featureColor;
-	if (!bodyNeckExplicit) geom.bodyNeckColor = geom.featureColor;
-	if (!bodyArmsExplicit) geom.bodyArmsColor = geom.featureColor;
 	if (paletteRecord.emotionColorBlend !== undefined) {
 		geom.emotionColorBlend = paletteRecord.emotionColorBlend as number;
 	}

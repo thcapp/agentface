@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "rocket", "fill": "#F741A5", "stroke": "#220F40", "accent": "#72FFFB"},
     "name": "Cyberpunk",
     "author": "Agent Face",
     "description": "A neon alley cat with a glass visor and a voice made of light."
@@ -10,6 +11,7 @@
   "geometry": {
     "head": {
       "shape": "oval",
+      "bodyFit": {"chin": 78},
       "artwork": {
         "mounts": {"top": -50, "bottom": 71},
         "screen": true,

@@ -1,5 +1,6 @@
 import type { AnticipationState, BlinkState, MicroState } from "./blink.js";
 import { triggerAnticipation, updateAnticipation, updateBlink, updateMicro } from "./blink.js";
+import { updateBodyPose } from "./body-motion.js";
 import { inkMotion } from "./ink-motion.js";
 import { updateStorybook } from "./storybook.js";
 import { pupilVisible } from "./draw/pupils.js";
@@ -295,6 +296,7 @@ export function interpolate(
 
 	// Smooth continuous values
 	current.amplitude = dlerp(current.amplitude, target.amplitude, geom.lerpAmplitude * geom.animSpeed, dt);
+	if (geom.bodyEnabled) updateBodyPose(current, target, geom, dt, ctx.reducedMotion);
 	let lookXTarget = target.lookX;
 	let lookYTarget = target.lookY;
 	// Match inkMotion: a directed gaze persists until both axes return to center.

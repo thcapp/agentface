@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "rover", "fill": "#FE4978", "stroke": "#271E3C", "accent": "#D8F685"},
     "name": "Retro",
     "author": "Agent Face",
     "description": "A handheld with a pea-green screen, raspberry buttons and a pixel smile."
@@ -10,6 +11,7 @@
   "geometry": {
     "head": {
       "shape": "rounded",
+      "bodyFit": {"chin": 97},
       "artwork": {
         "mounts": {"top": -86, "bottom": 89},
         "layers": [

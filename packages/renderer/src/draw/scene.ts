@@ -2,7 +2,7 @@ import { computeAntennaRestPoint } from "../accessory-physics.js";
 import { featureFit, headHeight } from "../head-fit.js";
 import type { AntennaAccessoryDefinition, CurrentState, FaceGeometry } from "../types.js";
 import { wearableFrame } from "../wearable-fit.js";
-import { computeAutoBodyOffsetY, featureBottomY } from "./body.js";
+import { bodyLayout, featureBottomY } from "../body-fit.js";
 import { lensHeight, maxRimStroke } from "./frames.js";
 import { clamp } from "./shared.js";
 
@@ -114,48 +114,9 @@ function estimateSceneBounds(geom: FaceGeometry, reach: SceneBounds, fit: Return
 	}
 
 	if (geom.bodyEnabled) {
-		const bodyOffsetY = computeAutoBodyOffsetY(geom);
-		const bx = geom.bodyAnchorX;
-		const by = geom.bodyAnchorY + bodyOffsetY;
-		const bw = Math.max(0.05, geom.bodyW);
-		const bh = Math.max(0.05, geom.bodyH);
-
-		includeSceneBounds(bounds, bx - bw * 0.5, bx + bw * 0.5, by - bh * 0.5, by + bh * 0.5);
-
-		if (geom.bodyShouldersEnabled) {
-			const sw = Math.max(0, geom.bodyShouldersW);
-			const st = Math.max(0, geom.bodyShouldersThick);
-			const ss = Math.abs(geom.bodyShouldersSlope);
-			const sy = by - bh * 0.5 + st * 0.2;
-			includeSceneBounds(bounds, bx - sw * 0.5, bx + sw * 0.5, sy - ss, sy + ss + st);
-		}
-		if (geom.bodyNeckEnabled) {
-			const nw = Math.max(0, geom.bodyNeckW);
-			const nh = Math.max(0, geom.bodyNeckH);
-			const ny = by + geom.bodyNeckOffsetY;
-			includeSceneBounds(bounds, bx - nw * 0.5, bx + nw * 0.5, ny - nh * 0.5, ny + nh * 0.5);
-		}
-		if (geom.bodyArmsEnabled && geom.bodyArmsStyle !== "none") {
-			const spread = Math.max(0, geom.bodyArmsSpread);
-			const bend = Math.abs(geom.bodyArmsBend);
-			const drop = geom.bodyArmsDrop;
-			const tipX = bw * 0.42 + spread + bend * 0.25 + geom.bodyArmsThick;
-			const tipY = -bh * 0.24 + drop + bend * 0.2 + geom.bodyArmsThick;
-			includeSceneBounds(
-				bounds,
-				bx - tipX,
-				bx + tipX,
-				by + Math.min(-bh * 0.24, tipY) - geom.bodyArmsThick,
-				by + Math.max(-bh * 0.24, tipY) + geom.bodyArmsThick,
-			);
-		}
-
-		const motionPadX = Math.max(geom.bodyMaxShiftX, Math.abs(geom.bodyMotionWeightShift) * 0.08 + Math.abs(geom.bodyMotionIdleSway) * 0.02);
-		const motionPadY = Math.max(
-			geom.bodyMaxShiftY,
-			Math.abs(geom.breathY) * Math.max(1, geom.bodyMotionBreathFollow) + Math.abs(geom.bodyMotionSpeakingBob) * 0.03 + Math.abs(geom.bodyMotionIdleSway) * 0.02,
-		);
-		includeSceneBounds(bounds, bounds.minX - motionPadX, bounds.maxX + motionPadX, bounds.minY - motionPadY, bounds.maxY + motionPadY);
+		const { bounds: body, reach: motion } = bodyLayout(geom);
+		includeSceneBounds(bounds, body.minX, body.maxX, body.minY, body.maxY);
+		includeSceneBounds(reach, motion.minX, motion.maxX, motion.minY, motion.maxY);
 	}
 
 	for (const accessory of geom.accessories) {

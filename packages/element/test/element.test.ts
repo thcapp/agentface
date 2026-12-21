@@ -797,3 +797,66 @@ test("appearance applies the selected face, ignoring unsafe references", () => {
 	P.applyAppearance.call(el, { pack: "classic" });
 	expect(attrs.has("outfit")).toBe(false);
 });
+
+describe("body attribute", () => {
+	function bodyScreen() {
+		const attrs = new Map<string, string>();
+		const loaded: Array<{ geometry: { body?: { enabled?: boolean; shape?: string; head?: string }; head?: { shape?: string } }; accessories?: unknown[] }> = [];
+		const pack = structuredClone(BUILTIN_FACES.default);
+		const el = Object.assign(Object.create(P), {
+			faceLoadRequestId: 0,
+			faceDefCache: new Map(),
+			renderer: { loadFace: (def: (typeof loaded)[number]) => loaded.push(def) },
+			getAttribute: (k: string) => attrs.get(k) ?? null,
+			setAttribute(k: string, v: string) {
+				const old = attrs.get(k);
+				attrs.set(k, v);
+				el.attributeChangedCallback(k, old, v);
+			},
+			removeAttribute(k: string) {
+				const old = attrs.get(k);
+				if (attrs.delete(k)) el.attributeChangedCallback(k, old, null);
+			},
+		});
+		el.applyDefinition(pack);
+		return { el, pack, loaded };
+	}
+
+	test("a named shape shows that body, and removing it restores the pack untouched", () => {
+		const { el, pack, loaded } = bodyScreen();
+		const before = JSON.stringify(pack);
+		el.setAttribute("body", "rover");
+		expect(loaded.at(-1)?.geometry.body).toEqual({ enabled: true, shape: "rover", head: "circle" });
+		el.removeAttribute("body");
+		expect(loaded.at(-1)).toBe(pack);
+		expect(JSON.stringify(pack)).toBe(before);
+	});
+
+	test("none hides a pack's body and an unknown value keeps it", () => {
+		const { el, pack, loaded } = bodyScreen();
+		pack.geometry.body = { shape: "blob" };
+		el.setAttribute("body", "none");
+		expect(loaded.at(-1)?.geometry.body).toEqual({ shape: "blob", enabled: false });
+		el.setAttribute("body", "Blob");
+		expect(loaded.at(-1)).toBe(pack);
+	});
+
+	test("the round head belongs to the kit and can be switched off", () => {
+		const { el, loaded } = bodyScreen();
+		el.setAttribute("body", "capsule");
+		expect(loaded.at(-1)?.geometry.head?.shape ?? "fullscreen").toBe("fullscreen");
+		expect(loaded.at(-1)?.geometry.body?.head).toBe("circle");
+		el.setAttribute("round-head", "");
+		expect(loaded.at(-1)?.geometry.body?.head).toBe("circle");
+		el.setAttribute("round-head", "false");
+		expect(loaded.at(-1)?.geometry.body?.head).toBeUndefined();
+	});
+
+	test("an outfit dresses the chosen body, not the pack's", () => {
+		const { el, loaded } = bodyScreen();
+		el.setAttribute("body", "hoodie");
+		el.setAttribute("outfit", "snow");
+		expect(loaded.at(-1)?.geometry.body).toEqual({ enabled: true, shape: "hoodie", head: "circle" });
+		expect(loaded.at(-1)?.accessories?.length).toBeGreaterThan(0);
+	});
+});

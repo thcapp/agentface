@@ -79,6 +79,8 @@ export interface CurrentState {
 	squint: number;
 	mouthWidth: number;
 	mouthAsymmetry: number;
+	/** Smoothed separately from the head. The arms lead a phrase and settle after it. */
+	bodyPose?: { left: number; right: number; voice: number; sleep: number; sway: number };
 	/** Continuous Storybook controls: pursed lips, visible teeth and spoken emphasis. */
 	lipRound?: number;
 	lipTeeth?: number;
@@ -243,6 +245,7 @@ export interface FaceGeometry {
 	headShape: HeadShape;
 	/** Compiled head drawing from the pack, if it has one. */
 	headArt: CompiledArt | null;
+	headChin?: number;
 	headW: number;
 	headH: number;
 	headY: number;
@@ -338,6 +341,7 @@ export interface FaceGeometry {
 	bodyMotionIdleSway: number;
 	bodyMotionIdleSwayRate: number;
 	bodyMotionSpeakingBob: number;
+	bodyMotionGesture: number;
 	bodyMaxTilt: number;
 	bodyMaxShiftX: number;
 	bodyMaxShiftY: number;
@@ -384,6 +388,7 @@ export interface FaceGeometry {
 	specularColor: string;
 	blushColor: string;
 	bodyFillColor: string;
+	bodyAccentColor: string;
 	bodyStrokeColor: string;
 	bodyNeckColor: string;
 	bodyArmsColor: string;
@@ -445,6 +450,11 @@ export interface FaceDefinition {
 		author?: string;
 		license?: string;
 		description?: string;
+		/** An optional matching cut. Does not participate in rendering until selected. */
+		bodyPreset?: {
+			shape: BodyShape; fill: string; stroke: string; accent: string;
+			arms?: BodyArmStyle; spread?: number; gesture?: number;
+		};
 	};
 	geometry: {
 		/** Legacy alias for geometry.head.shape. */
@@ -453,6 +463,8 @@ export interface FaceDefinition {
 			shape?: HeadShape;
 			/** The pack's own head drawing, or "none" for a plain head shape. */
 			artwork?: "none" | CharacterArt;
+			/** Center of the chin in art space; omit portrait props when a body is attached. */
+			bodyFit?: { chin: number; portraitOnly?: number[] };
 			width?: number;
 			height?: number;
 			verticalPosition?: number;
@@ -557,6 +569,8 @@ export interface FaceDefinition {
 				y?: number;
 			};
 			shape?: BodyShape;
+			/** Optional silhouette for a fullscreen face only while this body is on. */
+			head?: HeadShape;
 			width?: number;
 			height?: number;
 			radius?: number;
@@ -587,6 +601,7 @@ export interface FaceDefinition {
 				idleSway?: number;
 				idleSwayRate?: number;
 				speakingBob?: number;
+				gesture?: number;
 			};
 			constraints?: {
 				maxTilt?: number;
@@ -611,6 +626,7 @@ export interface FaceDefinition {
 		nose?: string;
 		body?: {
 			fill?: string;
+			accent?: string;
 			stroke?: string;
 			neck?: string;
 			arms?: string;

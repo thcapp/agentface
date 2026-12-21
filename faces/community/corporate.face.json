@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "overalls", "fill": "#202D57", "stroke": "#23213B", "accent": "#FFCE73"},
     "name": "Corporate",
     "author": "Agent Face",
     "description": "Folded stationery, tortoiseshell specs and a tie for the nine-to-five."
@@ -10,6 +11,7 @@
   "geometry": {
     "head": {
       "shape": "rounded",
+      "bodyFit": {"chin": 79},
       "artwork": {
         "mounts": {"top": -81, "bottom": 72},
         "layers": [

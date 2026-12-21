@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "cloak", "fill": "#8952D7", "stroke": "#28122E", "accent": "#BFE44E"},
     "name": "Halloween",
     "author": "Agent Face",
     "description": "A ribbed jack-o'-lantern with a crooked stem and a single fang."
@@ -10,6 +11,7 @@
   "geometry": {
     "head": {
       "shape": "oval",
+      "bodyFit": {"chin": 90},
       "artwork": {
         "mounts": {"top": -63, "bottom": 77},
         "layers": [

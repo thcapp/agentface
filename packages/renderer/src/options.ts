@@ -16,8 +16,11 @@ export const HEAD_SHAPES = [
 	"fullscreen", "circle", "rounded", "oval", "squircle", "hexagon", "diamond", "egg", "pill", "shield", "cloud", "octagon",
 	"heart", "star", "flower", "drop", "ghost", "cat", "bear", "bunny", "bubble", "toast", "gem", "sprout",
 ] as const;
-export const BODY_SHAPES = ["capsule", "trapezoid", "roundedRect", "blob"] as const;
-export const BODY_ARM_STYLES = ["none", "line", "arc"] as const;
+export const BODY_SHAPES = [
+	"capsule", "trapezoid", "roundedRect", "blob",
+	"rover", "rocket", "hoodie", "overalls", "cub", "dino", "cloak", "bud",
+] as const;
+export const BODY_ARM_STYLES = ["none", "line", "arc", "joint", "sleeve", "paw", "leaf"] as const;
 export const DECORATION_TYPES = ["freckles", "tears", "sweat", "scar", "stripes", "sparkles", "bandaid", "hearts", "stars", "lines"] as const;
 export const ACCESSORY_LAYERS = ["back", "mid", "front", "overlay"] as const;
 

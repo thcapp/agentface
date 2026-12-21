@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { bodyBounds } from "../src/body-fit.js";
 import { drawBody } from "../src/draw/body.js";
 import { drawDecorations } from "../src/draw/decorations.js";
 import { drawMouth } from "../src/draw/mouth.js";
@@ -18,6 +19,14 @@ const TARGET: TargetState = {
 };
 
 type Point = [number, number];
+
+const originalPath = globalThis.Path2D;
+beforeAll(() => {
+	// Bun has no SVG rasterizer. Charge each painted torso its full artboard
+	// below. qa:bodies exercises the individual paths on real canvases.
+	globalThis.Path2D = class { addPath() {} } as unknown as typeof Path2D;
+});
+afterAll(() => { globalThis.Path2D = originalPath; });
 
 /** Records painted points, sampling curves, so layout can be checked without a browser. */
 function recorder() {
@@ -52,6 +61,8 @@ function recorder() {
 		translate(x: number, y: number) { multiply(1, 0, 0, 1, x, y); },
 		rotate(r: number) { multiply(Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0); },
 		scale(x: number, y: number) { multiply(x, 0, 0, y, 0, 0); },
+		transform: multiply,
+		createLinearGradient() { return { addColorStop() {} }; },
 		beginPath() { path = []; },
 		closePath() {},
 		moveTo: add,
@@ -66,10 +77,11 @@ function recorder() {
 		roundRect(x: number, y: number, w: number, h: number) { add(x, y); add(x + w, y + h); },
 		arc(x: number, y: number, r: number) { ellipse(x, y, r, r); },
 		ellipse,
-		fill() { painted.push(...path); },
-		stroke() {
-			const r = ctx.lineWidth / 2;
-			for (const [x, y] of path) painted.push([x - r, y - r], [x + r, y + r]);
+		fill(shape?: Path2D) { if (!shape) painted.push(...path); },
+		stroke(shape?: Path2D) {
+			if (shape) return;
+			const r = ctx.lineWidth / 2 * Math.max(Math.hypot(matrix[0], matrix[1]), Math.hypot(matrix[2], matrix[3]));
+			for (const [x, y] of path) painted.push([x - r, y], [x + r, y], [x, y - r], [x, y + r]);
 		},
 	};
 	const range = (axis: 0 | 1) => {
@@ -113,21 +125,22 @@ test("a body stays below an open, moving mouth when there is no head to cover it
 			const current = Object.assign({ ...CURRENT }, { mouthOpen: geom.mouthOpenMax, amplitude: 1, happiness, tilt, breathe: -1 });
 			const breathY = -unit * geom.breathY;
 			const body = recorder(), mouth = recorder();
-			drawBody(body.ctx, unit, cx, cy, breathY, current, geom, "reacting", 0, false);
+			drawBody(body.ctx, unit, cx, cy, breathY, current, geom, false);
+			const torsoTop = cy + unit * bodyBounds(geom).minY;
 			mouth.ctx.translate(cx, cy);
 			mouth.ctx.rotate(tilt);
 			mouth.ctx.scale(1.06, 1.06);
 			mouth.ctx.translate(-cx, -cy);
 			drawMouth(mouth.ctx, current, geom, TARGET, "reacting", unit, cx, cy + unit * geom.mouthY + breathY);
-			expect(mouth.y().max).toBeLessThan(body.y().min);
+			expect(mouth.y().max).toBeLessThan(Math.min(torsoTop, body.y().min));
 		}
 	}
 });
 
 test("shoulders fall away evenly on both sides", () => {
-	const geom = Object.assign(createDefaultGeometry(), { bodyEnabled: true, bodyShape: "capsule", bodyShadowAlpha: 0, bodyNeckEnabled: false, bodyArmsEnabled: false });
+	const geom = Object.assign(createDefaultGeometry(), { bodyEnabled: true, bodyShape: "capsule", bodyShadowAlpha: 0, bodyNeckEnabled: false, bodyArmsEnabled: false, bodyShouldersW: .48 });
 	const r = recorder();
-	drawBody(r.ctx, 400, 0, 0, 0, CURRENT, geom, "idle", 0, true);
+	drawBody(r.ctx, 400, 0, 0, 0, CURRENT, geom, true);
 	const edge = (x: number) => r.painted.filter(p => Math.abs(p[0] - x) < 1e-6).map(p => p[1]).sort((a, b) => a - b);
 	const { min, max } = r.x();
 	expect(min).toBeCloseTo(-max, 6);

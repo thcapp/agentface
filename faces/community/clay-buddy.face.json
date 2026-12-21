@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "cub", "fill": "#D35A37", "stroke": "#63222C", "accent": "#35C1B0"},
     "name": "Clay Buddy",
     "author": "Agent Face",
     "description": "A terracotta bear with a honey muzzle and thumbprint ears."
@@ -10,6 +11,7 @@
   "geometry": {
     "head": {
       "shape": "oval",
+      "bodyFit": {"chin": 86},
       "artwork": {
         "mounts": {"top": -62, "bottom": 77},
         "layers": [

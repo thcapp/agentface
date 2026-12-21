@@ -13,6 +13,37 @@ renderer.setState({ state: "thinking", emotion: "happy" });
 renderer.loadFace(faceDefinition); // from .face.json
 ```
 
+## Optional bodies
+
+`withBody` returns a copy. Apply each choice to the original definition, not the previous result:
+
+```ts
+import { parseBodyChoice, withBody } from "@agentface/renderer";
+
+function chooseBody(value: string) {
+  renderer.loadFace(withBody(faceDefinition, parseBodyChoice(value)));
+}
+
+chooseBody("match"); // or "cloak" for a named cut, "none" to hide, "pack" to restore
+```
+
+A named cut or a matching preset replaces `geometry.body` and `palette.body`. Without a preset, `match` keeps the pack unchanged. For a fullscreen portrait, a new cut sets `geometry.body.head` to `"circle"`. The circle disappears when the body is hidden. Use `withBody(faceDefinition, "cloak", { roundHead: false })` to keep bare features. `pack` respects the original fallback by default.
+
+- Build a picker with `BODY_SHAPES` and `BODY_LABELS`. `parseBodyChoice` maps `off` to `none` and unknown values to `pack`.
+- `bodyPreset(face)` returns the validated suggestion or `undefined`. `hasBody(face)` checks visibility. `resolveBody(face)` reads the resulting dimensions, colors and motion defaults without writing them back.
+- `isHeadless(face)` tests for a fullscreen portrait, ignoring body fallbacks. `effectiveHeadShape(face)` includes the active fallback. `withRoundHead(face)` instead gives a fullscreen portrait a plain round head on a copy, independent of any body.
+
+For example, to recolor a cut and reduce its arm gestures before loading it:
+
+```ts
+const custom = withBody(faceDefinition, "hoodie");
+custom.palette.body = { fill: "#217F72", stroke: "#112A34", accent: "#FFD358" };
+if (custom.geometry.body) custom.geometry.body.motion = { gesture: 0.5 };
+renderer.loadFace(custom);
+```
+
+See the [pack fields and illustrated head fit hints](../../protocol/v1/spec.md#body-module-v1) to offer a matching body without enabling it.
+
 ## Architecture
 
 ```

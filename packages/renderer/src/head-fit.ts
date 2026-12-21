@@ -17,25 +17,25 @@ const profiles: Record<Exclude<HeadShape, "fullscreen">, Profile> = {
 	oval:     { span: 78, top: -73, bottom: 76, mounts: [-89, 89] },
 	rounded:  { span: 86, top: -82, bottom: 82, mounts: [-92, 91] },
 	squircle: { span: 86, top: -82, bottom: 82, mounts: [-91, 91] },
-	hexagon:  { span: 82, top: -54, bottom: 68, mounts: [-82, 79] },
-	diamond:  { span: 53, top: -45, bottom: 54, mounts: [-73, 76] },
+	hexagon:  { span: 82, top: -54, bottom: 68, mounts: [-82, 79], chin: 96 },
+	diamond:  { span: 53, top: -45, bottom: 54, mounts: [-73, 76], chin: 91 },
 	egg:      { span: 66, top: -50, bottom: 82, mounts: [-82, 89] },
 	pill:     { span: 80, top: -74, bottom: 76, mounts: [-90, 90] },
-	shield:   { span: 79, top: -67, bottom: 60, mounts: [-85, 78] },
+	shield:   { span: 79, top: -67, bottom: 60, mounts: [-85, 78], chin: 97 },
 	cloud:    { span: 70, top: -33, bottom: 64, mounts: [-56, 69], chin: 76 },
 	octagon:  { span: 82, top: -72, bottom: 81, mounts: [-91, 91] },
-	heart:    { span: 72, top: -57, bottom: 45, mounts: [-72, 75] },
+	heart:    { span: 72, top: -57, bottom: 45, mounts: [-72, 75], chin: 95 },
 	star:     { span: 59, top: -40, bottom: 60, mounts: [-68, 69], chin: 70 },
-	flower:   { span: 64, top: -58, bottom: 60, mounts: [-76, 82] },
+	flower:   { span: 64, top: -58, bottom: 60, mounts: [-76, 82], chin: 98 },
 	drop:     { span: 64, top: -20, bottom: 82, mounts: [-56, 88] },
-	ghost:    { span: 75, top: -64, bottom: 64, mounts: [-86, 79] },
+	ghost:    { span: 75, top: -64, bottom: 64, mounts: [-86, 79], chin: 95 },
 	cat:      { span: 78, top: -55, bottom: 70, mounts: [-64, 83], chin: 92 },
-	bear:     { span: 79, top: -56, bottom: 74, mounts: [-70, 88] },
+	bear:     { span: 79, top: -56, bottom: 74, mounts: [-70, 88], chin: 97 },
 	bunny:    { span: 71, top: -22, bottom: 79, mounts: [-42, 91] },
 	bubble:   { span: 81, top: -71, bottom: 53, mounts: [-82, 60], chin: 70 },
-	toast:    { span: 70, top: -74, bottom: 80, mounts: [-88, 86] },
-	gem:      { span: 63, top: -65, bottom: 34, mounts: [-73, 69] },
-	sprout:   { span: 77, top: -32, bottom: 76, mounts: [-43, 88] },
+	toast:    { span: 70, top: -74, bottom: 80, mounts: [-88, 86], chin: 95 },
+	gem:      { span: 63, top: -65, bottom: 34, mounts: [-73, 69], chin: 95 },
+	sprout:   { span: 77, top: -32, bottom: 76, mounts: [-43, 88], chin: 97 },
 };
 
 export function headMounts(shape: HeadShape) {
@@ -44,7 +44,8 @@ export function headMounts(shape: HeadShape) {
 
 /** The neck meets the center of the underside, not a lower point off to the side. */
 export function headBottom(g: FaceGeometry) {
-	const chin = g.headArt || g.headShape === "fullscreen" ? 100 : (profiles[g.headShape].chin ?? 100);
+	const chin = g.headArt ? (g.headChin ?? clamp(g.headArt.mounts[1] + 7, 0, 100))
+		: g.headShape === "fullscreen" ? 100 : (profiles[g.headShape].chin ?? 100);
 	return g.headY + headHeight(g.headShape, g.headH, !!g.headArt) * chin / 200;
 }
 

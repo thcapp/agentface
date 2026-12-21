@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "bud", "fill": "#FF879C", "stroke": "#20433E", "accent": "#96D355"},
     "name": "Zen",
     "author": "Agent Face",
     "description": "A sprouting garden stone with a slow breath and a quiet smile."
@@ -10,6 +11,7 @@
   "geometry": {
     "head": {
       "shape": "oval",
+      "bodyFit": {"chin": 61, "portraitOnly": [0, 1, 2, 3]},
       "artwork": {
         "mounts": {"top": -50, "bottom": 54},
         "layers": [

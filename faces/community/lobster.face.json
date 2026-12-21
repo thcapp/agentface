@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "dino", "fill": "#E8302A", "stroke": "#5A0F22", "accent": "#FF9763", "arms": "none"},
     "name": "Lobster",
     "author": "Agentface",
     "license": "MIT",
@@ -11,6 +12,7 @@
   "geometry": {
     "head": {
       "shape": "oval",
+      "bodyFit": {"chin": 57, "portraitOnly": [0, 1, 3, 4]},
       "artwork": {
         "mounts": {"top": -62, "bottom": 53},
         "layers": [
@@ -20,7 +22,13 @@
             "mirror": true,
             "layers": [
               {"type": "path", "d": "M36 50Q58 53 63 68M29 60Q46 67 47 80", "stroke": "#5a0f22", "width": 11},
-              {"type": "path", "d": "M36 50Q58 53 63 68M29 60Q46 67 47 80", "stroke": "#b81d2b", "width": 5.5},
+              {"type": "path", "d": "M36 50Q58 53 63 68M29 60Q46 67 47 80", "stroke": "#b81d2b", "width": 5.5}
+            ]
+          },
+          {
+            "type": "group",
+            "mirror": true,
+            "layers": [
               {
                 "type": "group",
                 "move": [71, 14],

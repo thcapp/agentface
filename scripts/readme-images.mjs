@@ -21,6 +21,17 @@ const sheets = {
 		columns: 8,
 		tiles: definitions.map((definition, i) => ({ definition, emotion: moods[i % moods.length] })),
 	},
+	"bodies.png": {
+		columns: 8,
+		tiles: [
+			["robot", "reacting", "excited"], ["tape", "listening", "happy"],
+			["red-panda", "idle", "proud"], ["orbit", "puzzled", "confused"],
+			["classic", "thinking", "playful"], ["frog", "reacting", "happy"],
+			["owl", "idle", "skeptical"], ["peach", "listening", "happy"],
+		].map(([id, state, emotion]) => ({
+			definition: definitions[entries.findIndex(pack => pack.id === id)], state, emotion, body: "match",
+		})),
+	},
 	"expressions.png": {
 		columns: 6,
 		labels: true,
@@ -44,7 +55,7 @@ try {
 	await page.goto("http://readme.test/");
 	for (const [file, sheet] of Object.entries(sheets)) {
 		const png = await page.evaluate(async ({ columns, labels, tiles }) => {
-			const { renderFaceStill } = await import("http://readme.test/open-face.js");
+			const { renderFaceStill, withBody } = await import("http://readme.test/open-face.js");
 			const width = 1600;
 			const gap = 12;
 			const size = Math.floor((width - gap * (columns - 1)) / columns);
@@ -55,10 +66,10 @@ try {
 			const ctx = sheet.getContext("2d");
 			const tile = document.createElement("canvas");
 			tile.width = tile.height = size;
-			tiles.forEach(({ definition, state, emotion }, i) => {
+			tiles.forEach(({ definition, state, emotion, body }, i) => {
 				const x = (i % columns) * (size + gap);
 				const y = Math.floor(i / columns) * row;
-				renderFaceStill(tile, definition, { state, emotion });
+				renderFaceStill(tile, body ? withBody(definition, body) : definition, { state, emotion });
 				ctx.save();
 				ctx.beginPath();
 				ctx.roundRect(x, y, size, size, size * 0.1);

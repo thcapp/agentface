@@ -42,7 +42,7 @@ export function resolveFaceColor(
 	return mixColor(first, second, emotionBlend);
 }
 
-function mixColor(a: string, b: string, t: number): string {
+export function mixColor(a: string, b: string, t: number): string {
 	const [ar, ag, ab] = hexToRGB(a);
 	const [br, bg, bb] = hexToRGB(b);
 	return rgbToHex(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t);

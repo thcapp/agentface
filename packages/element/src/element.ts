@@ -1,4 +1,4 @@
-import { dressFace, FaceRenderer, STATES, EMOTIONS } from "@agentface/renderer";
+import { dressFace, FaceRenderer, parseBodyChoice, STATES, EMOTIONS, withBody } from "@agentface/renderer";
 import type { FaceDefinition, FaceEmotion, FaceState, StateUpdate, StyleVariant, Viseme } from "@agentface/renderer";
 import { parsePackRef } from "@agentface/renderer/pack-resolver";
 import { BUILTIN_FACES } from "./builtin-faces.js";
@@ -83,7 +83,7 @@ function observeDensity(notify: () => void): () => void {
 
 export class OpenFaceElement extends HTMLElement {
 	static get observedAttributes() {
-		return ["state", "emotion", "amplitude", "look-x", "look-y", "color", "face", "outfit", "server", "style-variant", "shape", "audio-enabled", "volume", "debug-overlay", "tts", "tts-voice", "tts-rate", "tts-pitch"];
+		return ["state", "emotion", "amplitude", "look-x", "look-y", "color", "face", "outfit", "body", "round-head", "server", "style-variant", "shape", "audio-enabled", "volume", "debug-overlay", "tts", "tts-voice", "tts-rate", "tts-pitch"];
 	}
 
 	private renderer: FaceRenderer | null = null;
@@ -248,7 +248,7 @@ export class OpenFaceElement extends HTMLElement {
 		const face = this.selectedFace;
 		if (typeof face === "string") this.loadFace(face);
 		else if (face) this.applyDefinition(face);
-		else if (this.getAttribute("outfit")) this.loadFace("default");
+		else if (this.getAttribute("outfit") || this.getAttribute("body")) this.loadFace("default");
 	}
 
 	disconnectedCallback() {
@@ -308,6 +308,8 @@ export class OpenFaceElement extends HTMLElement {
 				this.renderer?.setState({ color: newVal || null });
 				break;
 			case "outfit":
+			case "body":
+			case "round-head":
 				if (this.renderer && this.baseDefinition) this.applyDefinition(this.baseDefinition);
 				else if (this.renderer && !this.getAttribute("face")) this.loadFace("default");
 				break;
@@ -450,8 +452,13 @@ export class OpenFaceElement extends HTMLElement {
 	}
 
 	private applyDefinition(def: FaceDefinition): void {
+		// Choices apply to a copy, so removing an attribute restores the pack exactly.
+		const choice = parseBodyChoice(this.getAttribute("body"));
+		const flag = this.getAttribute("round-head");
+		const roundHead = flag === null ? undefined : flag !== "false";
+		const dressed = choice === "pack" && flag === null ? def : withBody(def, choice, { roundHead });
 		const outfit = this.getAttribute("outfit");
-		this.renderer?.loadFace(outfit ? dressFace(def, outfit) : def);
+		this.renderer?.loadFace(outfit ? dressFace(dressed, outfit) : dressed);
 		this.baseDefinition = def;
 	}
 

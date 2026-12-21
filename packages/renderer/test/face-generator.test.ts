@@ -377,6 +377,20 @@ describe("interpolatePacks", () => {
 		expect(validatePack(interpolatePacks(axolotl, robot, 0.6)).ok).toBe(true);
 	});
 
+	test("a blend keeps the drawing's own chin, portrait layers and matched costume", () => {
+		const a = community("lobster");
+		const b = community("robot");
+		for (const t of [.25, .49, .5, .75]) {
+			const artist = t < .5 ? a : b;
+			const child = interpolatePacks(a, b, t);
+			expect(child.geometry.head?.bodyFit).toEqual(artist.geometry.head?.bodyFit);
+			expect(child.geometry.head?.bodyFit).not.toBe(artist.geometry.head?.bodyFit);
+			expect(child.meta.bodyPreset).toEqual(artist.meta.bodyPreset);
+			expect(child.meta.bodyPreset).not.toBe(artist.meta.bodyPreset);
+			expect(validatePack(child).ok).toBe(true);
+		}
+	});
+
 	test("artwork brings its own author and license through blending and evolution", () => {
 		const a = community("lobster");
 		const b = community("robot");

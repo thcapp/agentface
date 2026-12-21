@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "overalls", "fill": "#2C6187", "stroke": "#262039", "accent": "#FFBC63"},
     "name": "First Cup",
     "author": "Agentface",
     "license": "MIT",
@@ -11,6 +12,7 @@
   "geometry": {
     "head": {
       "shape": "oval",
+      "bodyFit": {"chin": 72, "portraitOnly": [2, 3, 4]},
       "artwork": {
         "mounts": {"top": -34, "bottom": 70},
         "layers": [

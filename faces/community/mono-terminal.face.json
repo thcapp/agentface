@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "rover", "fill": "#37CEA3", "stroke": "#021820", "accent": "#C1FFDE", "spread": 0.2},
     "name": "Mono Terminal",
     "author": "Agent Face",
     "description": "A phosphor-green command window with scanlines and a blinking gaze."
@@ -10,6 +11,7 @@
   "geometry": {
     "head": {
       "shape": "rounded",
+      "bodyFit": {"chin": 79},
       "artwork": {
         "mounts": {"top": -65, "bottom": 70},
         "screen": true,

@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "overalls", "fill": "#4141A6", "stroke": "#1A1429", "accent": "#FFB638"},
     "name": "Face",
     "author": "Agent Face",
     "license": "MIT",

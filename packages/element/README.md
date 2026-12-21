@@ -52,6 +52,20 @@ original `__OPEN_FACE_BUILD__` and `OPEN_FACE_BUILD` names still work.
 </script>
 ```
 
+### Optional bodies
+
+```html
+<agent-face face="robot" body="match"></agent-face>
+<agent-face face="default" body="rocket"></agent-face>
+<agent-face face="default" body="rocket" round-head="false"></agent-face>
+```
+
+- Omit `body` or use `pack` to keep the pack's own settings. `none` hides the body.
+- `match` uses [`meta.bodyPreset`](../../protocol/v1/spec.md#body-module-v1). Without a preset the pack stays as it is.
+- Choose a cut by name for its standard proportions and colors: `rover`, `rocket`, `hoodie`, `overalls`, `cub`, `dino`, `cloak`, `bud`, `capsule`, `trapezoid`, `roundedRect` or `blob`.
+
+On a fullscreen portrait, a named cut or a matched preset adds a temporary circle. The last example keeps the features unframed instead. Neither choice replaces a fitted head. Remove `body` and `round-head` to restore the pack's body and head settings.
+
 ## Attributes
 
 | Attribute | Description |
@@ -62,6 +76,8 @@ original `__OPEN_FACE_BUILD__` and `OPEN_FACE_BUILD` names still work.
 | `look-x` / `look-y` | Gaze direction (-1 to 1) |
 | `color` | Override face color (hex) |
 | `face` | Face pack ID (module first, page fallback) |
+| `body` | [Body choice](#optional-bodies): `pack` (default), `match`, a cut name, or `none` (`off` also works) |
+| `round-head` | With a visible body and no authored head, request a circle even in `pack` mode. Set to `"false"` to suppress the fallback |
 | `outfit` | Dress the face: `court`, `snow`, `magic`, `studio`, `sea` or `bloom`. Remove the attribute to undress |
 | `server` | WebSocket URL for live connection |
 | `style-variant` | classic, gradient, or minimal |

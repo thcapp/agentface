@@ -3,6 +3,7 @@
   "$type": "face",
   "$version": "1.0.0",
   "meta": {
+    "bodyPreset": {"shape": "cub", "fill": "#FFBCD0", "stroke": "#57243E", "accent": "#EA315F"},
     "name": "Kawaii",
     "author": "Agent Face",
     "description": "Candy-pink bunny with a cherry bow and ears that move as it talks."
@@ -10,6 +11,7 @@
   "geometry": {
     "head": {
       "shape": "oval",
+      "bodyFit": {"chin": 90},
       "artwork": {
         "mounts": {"top": -44, "bottom": 80},
         "layers": [

@@ -16,6 +16,8 @@
  * recoverable; the wrong face presented as the right one is not.
  */
 
+import { bodyErrors } from "./body-validation.js";
+import { bodyPreset } from "./body-choice.js";
 import { prepareFaceParts } from "./face-loader.js";
 import { PUPIL_SHAPES } from "./options.js";
 import { specularSizeErrors } from "./specular-size.js";
@@ -72,6 +74,7 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 	}
 
 	const geometry = input.geometry;
+	errors.push(...bodyErrors(isRecord(geometry) ? geometry.body : undefined, isRecord(palette) ? palette.body : undefined));
 	if (!isRecord(geometry)) {
 		errors.push("geometry is required");
 	} else {
@@ -105,6 +108,9 @@ export function validatePack(input: unknown): { ok: true; pack: FaceDefinition }
 
 	if (errors.length) return { ok: false, errors };
 	const pack = input as unknown as FaceDefinition;
+	if (pack.meta.bodyPreset !== undefined && !bodyPreset(pack)) {
+		return { ok: false, errors: ["meta.bodyPreset needs a body shape and fill, stroke and accent colors. Optional: arms style, spread (0-1), gesture (0-2)."] };
+	}
 	try {
 		prepareFaceParts(pack);
 	} catch (err) {
