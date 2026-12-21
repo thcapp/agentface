@@ -115,6 +115,11 @@ try {
 	await cloud.call("PUT", "/alice/api/config", { key, body: { config: { pack: { kind: "snapshot", pack: { ...PACK, meta: { name: "Mine" } } } } } });
 	view = await open(dashboard("alice", key));
 	equal((await view.shown()).meta.name, "Mine");
+	const custom = await view.shown();
+	await choose(view.page, "Body", "hoodie");
+	equal((await view.shown()).geometry.body.shape, "hoodie");
+	await choose(view.page, "Body", "on");
+	deepEqual(await view.shown(), custom, "Match preserves a custom face without a body recommendation");
 	await choose(view.page, "Accessories", "glasses");
 	const edited = await view.shown();
 	await view.close();

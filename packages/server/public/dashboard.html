@@ -823,13 +823,9 @@
       }
 
       if (curHeadMode === "off" && def.geometry.body) delete def.geometry.body.head;
-      if (curBody === "on" && def.meta?.bodyPreset) {
-        def = withBody(def, "match", { roundHead: curHeadMode === "pack" && curHeadShape === "pack" });
-      } else if (curBody === "on") {
-        var body = (def.geometry.body && typeof def.geometry.body === "object") ? def.geometry.body : {};
-        def.geometry.body = { ...body, enabled: true };
-      } else if (curBody !== "pack") {
-        def = withBody(def, curBody === "off" ? "none" : curBody, { roundHead: curHeadMode === "pack" && curHeadShape === "pack" });
+      if (curBody !== "pack") {
+        var choice = curBody === "on" ? "match" : curBody === "off" ? "none" : curBody;
+        def = withBody(def, choice, { roundHead: curHeadMode === "pack" && curHeadShape === "pack" });
       }
 
       var packAccessories = Array.isArray(def.accessories) ? def.accessories : [];
