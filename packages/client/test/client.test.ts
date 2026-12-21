@@ -233,3 +233,16 @@ test("OpenFaceClient is still exported as the same client", () => {
 	expect(OpenFaceClient).toBe(AgentFaceClient);
 	expect(new OpenFaceClient("http://localhost:9999")).toBeInstanceOf(AgentFaceClient);
 });
+
+test("a refused update says which fields were wrong", async () => {
+	setupFetch({ error: "Nothing the face can use", ignored: ["state"] }, 400);
+	const client = new AgentFaceClient("http://localhost:9999");
+	await expect(client.setState({ state: "talking" })).rejects.toThrow("Nothing the face can use: state");
+});
+
+test("fields the face ignored come back to the caller", async () => {
+	setupFetch({ ok: true, ignored: ["mood"] });
+	const client = new AgentFaceClient("http://localhost:9999");
+	const { ignored } = await client.setState({ state: "thinking" });
+	expect(ignored).toEqual(["mood"]);
+});

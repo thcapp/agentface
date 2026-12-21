@@ -197,6 +197,16 @@ finalColor = lerp(stateColor, emotionColor, emotionColorBlend * intensity)
 
 Auth: `Authorization: Bearer <key>` header when `FACE_API_KEY` is set.
 
+#### Fields the face cannot use
+
+`/api/state` and `/api/speak` apply every field they understand and name the rest, so a typo does not pass silently:
+
+```json
+{ "ok": true, "ignored": ["mood"], "state": { "state": "thinking" } }
+```
+
+`ignored` lists up to ten names, never values, and is absent when everything was used. Numbers out of range are clamped, not ignored. An `/api/state` update in which nothing is usable changes nothing and returns 400 with `{"error": "Nothing the face can use", "ignored": ["state"]}`. An empty object is still accepted and keeps the face awake. Over the agent socket, the same names arrive as an `error` message.
+
 #### Audio Endpoints
 
 **POST /api/audio** accepts two formats:
@@ -250,7 +260,7 @@ Agent auth: `?token=<key>` query parameter.
 | `audio-done` | `seq` (int) | End of audio stream — viewer should play remaining buffer then stop |
 | `audio-seq` | `seq` (int), `expectAudio` (bool) | New speech started — viewer should flush old audio queue |
 | `pong` | — | Keepalive response |
-| `error` | `message` (string) | Error notification (e.g., rate limited) |
+| `error` | `message` (string), optionally `ignored` (names) | Error notification (e.g., rate limited, or fields the face cannot use) |
 
 One message per line (state excerpt and a private-voice sequence):
 

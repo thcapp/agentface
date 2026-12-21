@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createDefaultState, mergeState, publicState, VALID_STATES, VALID_EMOTIONS } from "../src/state.js";
+import { createDefaultState, isUseless, mergeState, readUpdate, publicState, VALID_STATES, VALID_EMOTIONS } from "../src/state.js";
 
 test("the published schema covers WebSocket state snapshots and speech boundaries", async () => {
 	const schema = await Bun.file(new URL("../../../protocol/v1/state.schema.json", import.meta.url)).json();
@@ -348,5 +348,44 @@ describe("malformed values", () => {
 		const s = createDefaultState();
 		mergeState(s, { color: ["#FF0000"] });
 		expect(s.color).toBeNull();
+	});
+});
+
+describe("fields the face cannot use", () => {
+	test("a good update names none, whatever valid fields it has", () => {
+		expect(readUpdate({
+			type: "state", _ts: 5, state: "working", emotion: "happy", emotionSecondary: "sad", emotionBlend: 0.5, intensity: 2, amplitude: 0,
+			progress: null, lookAt: { x: 0.2 }, color: null, text: null, textDuration: 100, detail: "Reading", winkLeft: 1, winkRight: 0,
+		}).ignored).toEqual([]);
+		expect(readUpdate({}).ignored).toEqual([]);
+	});
+
+	test("typos and impossible values are named, and the rest still applies", () => {
+		const s = createDefaultState();
+		const update = { state: "talking", mood: "happy", emotion: "sad", intensity: "high", color: "red", lookAt: { x: 0.5, y: "up", z: 1 } };
+		expect(readUpdate(update).ignored).toEqual(["state", "intensity", "color", "lookAt.y", "lookAt.z", "mood"]);
+		mergeState(s, update);
+		expect(s).toMatchObject({ state: "idle", emotion: "sad", intensity: 1, color: null, lookAt: { x: 0.5, y: 0 } });
+	});
+
+	test("names that every object has are still unknown fields", () => {
+		expect(readUpdate(JSON.parse('{"constructor":1,"toString":2,"__proto__":3}')).ignored).toEqual(["constructor", "toString", "__proto__"]);
+	});
+
+	test("only an update with nothing usable is empty", () => {
+		expect(isUseless(readUpdate({ state: "talking" }))).toBe(true);
+		expect(isUseless(readUpdate({ mood: "happy" }))).toBe(true);
+		expect(isUseless(readUpdate({ lookAt: { z: 1 } }))).toBe(true);
+		expect(isUseless(readUpdate({ mood: "happy", emotion: "happy" }))).toBe(false);
+		expect(isUseless(readUpdate({ type: "reset", mood: "happy" }))).toBe(false);
+		// An empty update still keeps a face awake.
+		expect(isUseless(readUpdate({}))).toBe(false);
+	});
+
+	test("the list stays short and never repeats a value", () => {
+		const { ignored } = readUpdate({ ["x".repeat(500)]: "my secret", ...Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`k${i}`, "my secret"])) });
+		expect(ignored).toHaveLength(10);
+		expect(ignored[0]).toHaveLength(40);
+		expect(ignored.join()).not.toContain("secret");
 	});
 });

@@ -18,7 +18,7 @@ import {
 	base64DurationMs, binaryDurationMs, encodeBase64, nextAudioSeq, readAudioSeq,
 } from "./audio.js";
 import { DEFAULT_CHAT_TIMEOUT_MS, DEFAULT_MAX_CHAT_CHARS, relayChat } from "./gateway.js";
-import { clearEphemeral, createDefaultState, holdsWithoutTimeout, mergeState, publicState, rest } from "./state.js";
+import { clearEphemeral, createDefaultState, holdsWithoutTimeout, isUseless, mergeState, publicState, readUpdate, rest } from "./state.js";
 import type { FaceStateData } from "./state.js";
 import { decodeBase64, viewerAudio, viewerHistory, viewerState } from "./sharing.js";
 
@@ -296,8 +296,11 @@ export const server = Bun.serve<WsData>({
 					if (!configure && showTemporarily(data)) return Response.json({ ok: true }, { headers });
 					return Response.json({ error: "Invalid appearance" }, { status: 400, headers });
 				}
+				const update = readUpdate(data);
+				const ignored = update.ignored.length ? { ignored: update.ignored } : {};
+				if (isUseless(update)) return Response.json({ error: "Nothing the face can use", ...ignored }, { status: 400, headers });
 				handleStateUpdate(data);
-				return Response.json({ ok: true, state: publicState(currentState) }, { headers });
+				return Response.json({ ok: true, ...ignored, state: publicState(currentState) }, { headers });
 			} catch {
 				errorCount++;
 				return Response.json({ error: "Invalid JSON" }, { status: 400, headers });
@@ -410,7 +413,8 @@ export const server = Bun.serve<WsData>({
 				for (const ws of viewers) ws.send(seqMsg);
 				handleStateUpdate(data, "http", audioSeq);
 				log("SPEAK", `seq=${audioSeq} chars=${typeof data.text === "string" ? data.text.length : 0}`);
-				return Response.json({ ok: true, seq: audioSeq, state: publicState(currentState) }, { headers });
+				const { ignored } = readUpdate(data, true);
+				return Response.json({ ok: true, seq: audioSeq, ...(ignored.length && { ignored }), state: publicState(currentState) }, { headers });
 			} catch {
 				return Response.json({ error: "Invalid request" }, { status: 400, headers });
 			}
@@ -537,7 +541,11 @@ export const server = Bun.serve<WsData>({
 						if (!showTemporarily(data)) ws.send(JSON.stringify({ type: "error", message: "Invalid appearance" }));
 						return;
 					}
-					handleStateUpdate(data, "socket");
+					const update = readUpdate(data);
+					if (update.ignored.length) {
+						ws.send(JSON.stringify({ type: "error", message: `Ignored: ${update.ignored.join(", ")}`, ignored: update.ignored }));
+					}
+					if (!isUseless(update)) handleStateUpdate(data, "socket");
 				} catch {
 					errorCount++;
 				}

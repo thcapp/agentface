@@ -1,6 +1,6 @@
 // Audio relay rules shared by the Bun server and the edge relay.
 
-import { VALID_STATES } from "./state.js";
+import { releaseDelay, VALID_STATES } from "./state.js";
 
 export const DEFAULT_MAX_AUDIO_BYTES = 1024 * 1024;
 export const DEFAULT_MAX_AUDIO_B64_CHARS = 2 * 1024 * 1024;
@@ -132,9 +132,8 @@ export class PlaybackClock {
 			return;
 		}
 		this.restart();
-		const ms = update.releaseAfterMs;
-		if (update.state === "speaking" && update.type !== "reset" && typeof ms === "number" && ms >= 1 && ms <= 30_000) {
-			const delay = Math.ceil(ms);
+		const delay = releaseDelay(update.releaseAfterMs);
+		if (update.state === "speaking" && update.type !== "reset" && delay !== null) {
 			this.release = { seq, at: Date.now() + delay };
 			if (update.expectAudio !== false) this.release.audioGraceMs = delay;
 		}

@@ -39,8 +39,13 @@ export interface SpeakOptions extends Omit<StateUpdate, "type" | "text"> {
 	expectAudio?: boolean;
 }
 
-export interface SpeakResult {
+export interface StateResult {
 	ok: boolean;
+	/** Fields the face could not use, such as a misspelled name. Absent when all were fine. */
+	ignored?: string[];
+}
+
+export interface SpeakResult extends StateResult {
 	/** Identifies this line. Pass it to sendAudio() and audioDone(). */
 	seq: number;
 }
@@ -65,9 +70,8 @@ export class AgentFaceClient {
 	}
 
 	/** Push a partial state update. Fire-and-forget friendly. */
-	async setState(update: StateUpdate): Promise<{ ok: boolean }> {
-		const res = await this.post("/api/state", update);
-		return res as { ok: boolean };
+	async setState(update: StateUpdate): Promise<StateResult> {
+		return await this.post("/api/state", update) as StateResult;
 	}
 
 	/** Reset face to defaults. */
@@ -138,7 +142,9 @@ export class AgentFaceClient {
 				signal: controller.signal,
 			});
 			if (!res.ok) {
-				throw new Error(`Agentface API error: ${res.status} ${res.statusText}`);
+				const { error, ignored } = await res.json().catch(() => ({})) as { error?: string; ignored?: string[] };
+				const reason = error ? ` (${error}${ignored?.length ? `: ${ignored.join(", ")}` : ""})` : "";
+				throw new Error(`Agentface API error: ${res.status} ${res.statusText}${reason}`);
 			}
 			return await res.json();
 		} finally {

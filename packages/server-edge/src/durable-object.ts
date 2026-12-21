@@ -9,7 +9,7 @@ import {
 	base64DurationMs, binaryDurationMs, encodeBase64, nextAudioSeq, readAudioSeq,
 } from "@agentface/server/audio";
 import { relayChat } from "@agentface/server/gateway";
-import { clearEphemeral, holdsWithoutTimeout, mergeState, publicState, rest } from "@agentface/server/state";
+import { clearEphemeral, holdsWithoutTimeout, isUseless, mergeState, publicState, readUpdate, rest } from "@agentface/server/state";
 import { parseHold, remaining } from "@agentface/server/appearance";
 import { characters, savedAppearance } from "./appearance.js";
 import { loadRecord, changeRecord, checkKey, claimHandler, needsKey, providedKey, publicFace, readClaim, type ClaimRead, type RecordChange } from "./face-record.js";
@@ -171,13 +171,16 @@ export class FaceRoom implements DurableObject {
 					const ok = await this.hold(data);
 					return Response.json(ok ? { ok } : { error: "Invalid appearance" }, { status: ok ? 200 : 400, headers: corsHeaders() });
 				}
+				const update = readUpdate(data);
+				const ignored = update.ignored.length ? { ignored: update.ignored } : {};
+				if (isUseless(update)) return Response.json({ error: "Nothing the face can use", ...ignored }, { status: 400, headers: corsHeaders() });
 				this.live.playback.control(data);
 				mergeState(this.live.current, data);
 				this.live.ledBy("http");
 				this.resetIdleDeadline();
 				this.broadcast();
 				await this.live.save();
-				return Response.json({ ok: true, state: publicState(this.live.current) }, { headers: corsHeaders() });
+				return Response.json({ ok: true, ...ignored, state: publicState(this.live.current) }, { headers: corsHeaders() });
 			} catch {
 				return Response.json({ error: "Invalid JSON" }, { status: 400, headers: corsHeaders() });
 			}
@@ -267,7 +270,8 @@ export class FaceRoom implements DurableObject {
 				// Keep the sequence and its text together, before any await or later line.
 				this.broadcastToViewers(JSON.stringify({ type: "audio-seq", seq, expectAudio }));
 				this.broadcast();
-				const response = Response.json({ ok: true, seq, state: publicState(this.live.current) }, { headers: corsHeaders() });
+				const { ignored } = readUpdate(data, true);
+				const response = Response.json({ ok: true, seq, ...(ignored.length && { ignored }), state: publicState(this.live.current) }, { headers: corsHeaders() });
 				await this.live.save();
 				return response;
 			} catch {
@@ -378,6 +382,11 @@ export class FaceRoom implements DurableObject {
 				}
 				return;
 			}
+			const update = readUpdate(data);
+			if (update.ignored.length) {
+				ws.send(JSON.stringify({ type: "error", message: `Ignored: ${update.ignored.join(", ")}`, ignored: update.ignored }));
+			}
+			if (isUseless(update)) return;
 			// Agent message — merge state
 			this.live.playback.control(data);
 			mergeState(this.live.current, data);

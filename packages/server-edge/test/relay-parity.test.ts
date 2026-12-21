@@ -152,6 +152,24 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 			await relay.messages();
 		});
 
+		test("a typo is named, and only an update with nothing usable is refused", async () => {
+			const relay = open();
+			const mixed = await relay.post("/api/state", { state: "thinking", mood: "happy" });
+			expect(mixed.status).toBe(200);
+			expect(await mixed.json()).toMatchObject({ ok: true, ignored: ["mood"], state: { state: "thinking" } });
+			const useless = await relay.post("/api/state", { state: "talking" });
+			expect(useless.status).toBe(400);
+			expect(await useless.json()).toEqual({ error: "Nothing the face can use", ignored: ["state"] });
+			const line = await relay.post("/api/speak", { text: "Hi", mood: "happy", expectAudio: false, releaseAfterMs: 60_000 });
+			expect(line.status).toBe(200);
+			expect(await line.json()).toMatchObject({ ok: true, ignored: ["releaseAfterMs", "mood"] });
+			const clean = await (await relay.post("/api/speak", { text: "Hi", expectAudio: false, releaseAfterMs: 80 })).json();
+			expect(clean).not.toHaveProperty("ignored");
+			expect((await relay.messages()).filter(m => m.type === "state").map(m => m.state)).toEqual(["thinking", "speaking", "speaking"]);
+			await relay.post("/api/state", { type: "reset" });
+			await relay.messages();
+		});
+
 		test("a finished line keeps its whole mood", async () => {
 			const relay = open();
 			const mood = { emotion: "sad", emotionSecondary: "surprised", emotionBlend: 0.6, intensity: 0.4 };
@@ -371,4 +389,30 @@ test("timing out to idle clears the second emotion, blend and strength too", asy
 	expect((await relay.messages()).filter(m => m.type === "state").at(-1)).toMatchObject({
 		state: "idle", emotion: "neutral", emotionSecondary: "neutral", emotionBlend: 0, intensity: 1,
 	});
+});
+
+test("a socket sender is told which fields were ignored", async () => {
+	const agent = new WebSocket(`${base.replace("http:", "ws:")}/ws/agent`);
+	const heard: unknown[] = [];
+	agent.onmessage = event => { heard.push(JSON.parse(event.data)); };
+	await new Promise<void>(resolve => { agent.onopen = () => resolve(); });
+	agent.send(JSON.stringify({ state: "listening" }));
+	agent.send(JSON.stringify({ state: "listening", mood: "happy" }));
+	agent.send(JSON.stringify({ state: "talking" }));
+	await Bun.sleep(60);
+	const hosted: unknown[] = [];
+	const socket = { send: (message: string) => { hosted.push(JSON.parse(message)); } };
+	const { room } = fakeRoom({ FACE_API_KEY: "test-key" }, { agent: [socket] });
+	const receive = (update: unknown) => room.webSocketMessage(socket as unknown as WebSocket, JSON.stringify(update));
+	await receive({ state: "listening" });
+	await receive({ state: "listening", mood: "happy" });
+	await receive({ state: "talking" });
+	const expected = [
+		{ type: "error", message: "Ignored: mood", ignored: ["mood"] },
+		{ type: "error", message: "Ignored: state", ignored: ["state"] },
+	];
+	expect(heard).toEqual(expected);
+	expect(hosted).toEqual(expected);
+	await new Promise<void>(resolve => { agent.onclose = () => resolve(); agent.close(); });
+	await selfHosted().post("/api/state", { type: "reset" });
 });
