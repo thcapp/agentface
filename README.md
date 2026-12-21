@@ -62,6 +62,8 @@ Open [Face in a browser](http://127.0.0.1:9999/?face=classic). For a second view
 http://127.0.0.1:9999/?face=classic&bg=transparent&audio=0&captions=0
 ```
 
+Add `&body=match` to the OBS URL to dress just that screen. Face gets overalls; switch to Robot and it gets a rover suit. Or use `&body=hoodie` to keep the same cut across characters.
+
 Send this from another terminal. Both views should start thinking:
 
 ```bash

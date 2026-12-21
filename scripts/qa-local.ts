@@ -3,7 +3,10 @@
 import { equal, ok, deepEqual } from "node:assert/strict";
 import { chromium, type Page } from "playwright";
 
-type Face = HTMLElement & { connected: boolean; state: string; emotion: string };
+type Face = HTMLElement & {
+	connected: boolean; state: string; emotion: string;
+	renderer: { geom: { bodyEnabled: boolean; bodyShape: string } };
+};
 
 for (const key of Object.keys(process.env)) {
 	if (key.startsWith("FACE_") || key.startsWith("OPENCLAW_")) delete process.env[key];
@@ -25,6 +28,10 @@ const look = (tab: Page, name: string) => tab.waitForFunction(
 	name => document.querySelector("agent-face")?.getAttribute("loaded-face") === name,
 	name, { timeout: 5000 },
 );
+const body = (tab: Page) => tab.locator("agent-face").evaluate(el => {
+	const { bodyEnabled, bodyShape } = (el as Face).renderer.geom;
+	return bodyEnabled ? bodyShape : null;
+});
 const toggle = async (tab: Page, connect: boolean) => {
 	await tab.locator("agent-face").evaluate((face, address) => {
 		if (address) face.setAttribute("server", address);
@@ -43,7 +50,9 @@ try {
 		await tab.waitForFunction(() => (document.querySelector("agent-face") as Face).connected);
 		return tab;
 	};
-	const [screen, obs] = await Promise.all([launch(""), launch("&bg=transparent&audio=0&captions=0")]);
+	const [screen, obs] = await Promise.all([launch(""), launch("&bg=transparent&audio=0&captions=0&body=match")]);
+	equal(await body(screen), null);
+	equal(await body(obs), "overalls");
 	equal(await obs.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), "rgba(0, 0, 0, 0)");
 	await post({ state: "thinking", emotion: "skeptical" });
 	for (const tab of [screen, obs]) {
@@ -56,15 +65,18 @@ try {
 	await obs.locator("agent-face").evaluate(face => face.setAttribute("outfit", "snow"));
 	await hold("owl", 10);
 	await Promise.all([look(screen, "owl"), look(obs, "owl")]);
+	equal(await body(obs), "cloak");
 	await toggle(obs, false);
 	await toggle(obs, true);
 	await hold("frog");
 	await Promise.all([look(screen, "frog"), look(obs, "frog")]);
+	equal(await body(obs), "dino");
 	await toggle(obs, false);
 	await look(screen, "classic");
 	await look(obs, "frog");
 	await toggle(obs, true);
 	await look(obs, "classic");
+	equal(await body(obs), "overalls");
 	equal(await obs.locator("agent-face").getAttribute("outfit"), "snow");
 	await hold("owl");
 	await look(obs, "owl");
@@ -75,9 +87,11 @@ try {
 	await post({ state: "waiting" });
 	await obs.waitForFunction(() => (document.querySelector("agent-face") as Face).state === "waiting");
 	await look(obs, "robot");
+	equal(await body(screen), null);
+	equal(await body(obs), "rover");
 	ok(!await obs.locator("agent-face").getAttribute("outfit"));
 	deepEqual(errors, []);
-	console.log("PASS two local screens, transparent OBS, overlapping holds, reconnect and permanent choice");
+	console.log("PASS two local screens, transparent OBS with matching bodies, overlapping holds, reconnect and permanent choice");
 } finally {
 	await browser.close();
 	server.stop(true);

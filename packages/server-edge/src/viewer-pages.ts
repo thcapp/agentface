@@ -62,6 +62,8 @@ ${opts.notice && !opts.overlay ? `<div id="face-notice" role="status">${escapeHt
     ${opts.overlay && opts.notice ? `console.warn("[agentface]", ${embedJson(opts.notice)});` : ""}
 
     // Configure the source before the deferred module upgrades the element.
+    const body = params.get("body");
+    if (body) face.setAttribute("body", body);
     const off = key => ["0", "false", "off", "no"].includes(params.get(key)?.toLowerCase());
     let enabled = params.has("tts") && !off("tts") && !off("audio");
     if (${!!opts.overlay}) {

@@ -30,6 +30,8 @@
 
     const pack = params.get("face") || params.get("pack") || prefs.get("face", "");
     if (pack) face.setAttribute("face", pack);
+    const body = params.get("body");
+    if (body) face.setAttribute("body", body);
 
     const bg = params.get("bg");
     const style = bg === "transparent" || bg === "chroma" ? "minimal"

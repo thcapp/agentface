@@ -42,6 +42,9 @@ Once the live hostname is configured, paste `https://live.agentface.app/alice` i
 | `?bg=face` | Paint the face's own background, for a full-screen display. |
 | `?bg=chroma` | Solid green (`#00ff00`) for a capture that cannot preserve transparency. |
 | `?bg=transparent` | Transparent, the default. |
+| `?body=match` | Use each character's suggested body on this screen only, including temporary changes. |
+| `?body=hoodie` | Keep a fixed cut across characters. Replace `hoodie` with any body shape ID. |
+| `?body=none` | Show just the portrait. Omit `body` to keep the saved design. |
 | `?audio=1` | Play the agent's streamed audio. |
 | `?tts=1` | Play streamed audio, with browser speech as a fallback for text. Supports `tts-voice`, `tts-rate` and `tts-pitch`. |
 | `?audio=0` | Mute both, even with `tts=1`. |

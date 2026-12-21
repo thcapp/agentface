@@ -21,6 +21,11 @@ Streamed speech still moves the mouth. Use `bg=chroma` for green or `bg=face` to
 restore the face's background. The normal viewer keeps its sound and captions;
 `audio=0` also overrides browser speech (`tts=1`) and any saved speech preference.
 
+Append `&body=match` to show the character's suggested body, `&body=hoodie`
+for a fixed cut or `&body=none` for a portrait. This only affects that viewer.
+Match follows temporary character changes and the return to your original face.
+Omit `body` to use the pack as drawn.
+
 ## Routes
 
 | Method | Path | Description |

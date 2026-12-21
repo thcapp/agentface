@@ -79,7 +79,10 @@ function tone() {
 	return wav.toString("base64");
 }
 
-type Face = HTMLElement & { connected: boolean; amplitude: number; state: string };
+type Face = HTMLElement & {
+	connected: boolean; amplitude: number; state: string;
+	renderer: { geom: { bodyEnabled: boolean; bodyShape: string } };
+};
 async function checkVoice(page: Page, socket: WebSocketRoute, audible: boolean) {
 	await page.evaluate(() => {
 		const face = document.querySelector("agent-face") as Face;
@@ -189,6 +192,13 @@ try {
 		return sockets[before];
 	}
 
+	const expectBody = async (value: string | null) => {
+		await page.waitForFunction(expected => {
+			const geom = document.querySelector<Face>("agent-face")?.renderer?.geom;
+			return geom && (geom.bodyEnabled ? geom.bodyShape : null) === expected;
+		}, value);
+		await checkClear(page);
+	};
 	const first = await visit(live + "milo");
 	equal(first.url(), "wss://live.agentface.app/milo/ws/viewer");
 	await checkVoice(page, first, false);
@@ -234,6 +244,19 @@ try {
 	await visit(live + "guest?bg=transparent");
 	equal(await page.locator("#face-pack-data").count(), 1);
 	await checkClear(page);
+	const gallery = await visit(`${live}guest?body=match`);
+	await expectBody("cub");
+	equal(gallery.url(), "wss://live.agentface.app/guest/ws/viewer");
+	equal(await face.getAttribute("volume"), "0");
+	const pinned = await visit(`${live}milo?body=hoodie`);
+	await expectBody("hoodie");
+	pinned.send(JSON.stringify({ type: "appearance", pack: "robot" }));
+	await page.locator('agent-face[loaded-face="robot"]').waitFor();
+	await expectBody("hoodie");
+	await visit(`${live}milo?body=not-a-cut`);
+	await page.locator('agent-face[loaded-face="classic"]').waitFor();
+	await expectBody(null);
+	console.log("PASS display-only matched and fixed bodies, inline packs and unknown body fallback");
 
 	const missing = await visit(live + "missing");
 	equal(await page.locator("#face-notice").count(), 0);
