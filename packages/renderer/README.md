@@ -79,11 +79,13 @@ Set via `geometry.eyes.pupil.shape`: circle, slit, star, heart, diamond, cross, 
 
 Set via `geometry.eyes.specular.shape`: circle, star, crescent, dual, line, cross, ring, none.
 
-### Mouth Shapes (13)
+### Mouth Shapes (14)
 
-Set via `geometry.mouth.style`: curve, cat, slit, zigzag, pixel, circle, fang, storybook, equalizer, smirk, wave, none, grill.
+Set via `geometry.mouth.style`: curve, cat, slit, zigzag, pixel, circle, fang, storybook, equalizer, smirk, wave, none, grill, readout.
 
 The grill opens with speech and cuts slots through the active line or fill color. Narrow renders use three slots instead of five.
+
+`readout` switches between an expressive line, three thinking lights, four working lights and a speech meter. Use `palette.mouthStroke` for the LEDs. `equalizer` keeps its bars in every pose. For a phosphor smile instead, set `storybook` with an explicit `palette.mouthFill`. Omit that color for painted teeth and tongue.
 
 ### Authoring an expressive face
 
@@ -94,9 +96,11 @@ The grill opens with speech and cuts slots through the active line or fill color
 - To speak, drive `amplitude` in Speaking or call `renderer.setArticulation(true)` over another awake action. Listening and sleeping do not articulate. Storybook replaces the resting jaw with the speech gesture, not the emotion. Physical mouth constraints still apply. Supply optional local timing with `renderer.setViseme(shape)`; see the [element example](../element/README.md#timed-speech). No recording or phoneme model is bundled in the renderer.
 
 
-### Head Shapes (12)
+### Head Shapes (24)
 
-Set via `geometry.head.shape`: fullscreen, circle, rounded, oval, squircle, hexagon, diamond, egg, pill, shield, cloud, octagon.
+Set via `geometry.head.shape`: fullscreen, circle, rounded, oval, squircle, hexagon, diamond, egg, pill, shield, cloud, octagon, heart, star, flower, drop, ghost, cat, bear, bunny, bubble, toast, gem, sprout.
+
+`fullscreen` leaves the face unbounded. A plain shape fits the features, glasses and expression range together without resizing on each blink. Its width and height set the box; oval and pill use 77% and 64% of its height respectively. Hats mount at the crown and neckwear and bodies follow the chin. Illustrated heads keep their own authored proportions and mounts. To replace an illustration with a shape, set `geometry.head.artwork` to `"none"`.
 
 ### Brow Styles (9)
 
@@ -187,11 +191,15 @@ Micro-expressions and automatic glances are temporary gaze offsets. They do not 
 
 ### Character Frame And Transparency
 
+An antenna with `followHead: true` uses the fitted crown (or the first enabled hat) as its origin. Its anchor X scales with the head width, and Y is an offset in scene units. Bloom uses this so that dressing and then changing the head gives the same placement as dressing last. Omit the flag for fixed scene coordinates.
+
 Accessory physics and drawing use the same `computeSceneFrame()` scale and shake-adjusted origin. For antennas the frame includes the reach of all segments, strokes and tips across the authored angle, curve, curl and tip-size overrides. That envelope stays fixed through expression changes: an alert pose does not zoom the character out. The rendered base follows the current head even between physics ticks.
 
 Framed characters limit alert shake to the available side clearance. The original unbounded fullscreen face keeps its full shake. Very small icons use a proportional inset instead of losing 12 pixels on each side. Custom artwork, unusually strong physics and body motion still need a transparent-background check; these estimates are not an arbitrary-path clipping guarantee.
 
 Canvas contexts are created with alpha support so `setStyle("minimal")` works after an opaque style. Opaque styles still paint the full background.
+
+For plain heads, the head offset moves the fitted facial features with the silhouette. Hats reserve raised-brow space and glasses reserve the lens stroke and full gaze travel. The renderer can float state cues beside a crowded outline. Custom artwork retains its own authored feature coordinates. Use `bun run qa:characters --full` to test all bundled features on all fitted shapes in every state/emotion pairing. The shorter default run checks a subset of poses and includes Studio/Magic rim contacts at 96 and 256 px.
 
 From the repository root, `bun run qa:characters` builds current sources in a temporary directory and runs Chromium checks for every manifest pack across states/emotions, antenna attachment after resize, and transparency switching at device pixel ratios 1 and 2. For both Lobsters it also inspects the roots and tips painted by `<agent-face>` at 60 and 144 Hz, including the first alert frames after resize. It prints the artifact directory containing JSON results and contact sheets. These checks establish rendering contracts; the images still need art direction and visual review.
 
@@ -220,7 +228,8 @@ A pack can set `palette.emotionColorBlend` from 0 (state only) to 1 (full emotio
 ## Key Features
 
 - 16 eye styles, 10 pupil shapes, 8 specular shapes with per-style containment math
-- 13 mouth styles, including amplitude-driven Equalizer and timing-aware Storybook
+- 14 mouth styles, including Readout, amplitude-driven Equalizer and timing-aware Storybook
+- 23 fitted head silhouettes plus the original fullscreen face
 - Saccade-aware gaze (large jumps snap, small adjustments drift)
 - Anticipation (50-120ms pre-movement before state transitions)
 - Two-tier micro-saccades (barely-visible jitter + deliberate glances)

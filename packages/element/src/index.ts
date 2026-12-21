@@ -2,7 +2,7 @@ export {
 	ACCESSORY_LAYERS, BODY_ARM_STYLES, BODY_SHAPES, BROW_RENDERERS, DECORATION_TYPES,
 	DEFAULT_EMOTION_COLORS, DEFAULT_STATE_COLORS, EMOTIONS, EYE_STYLES, EYELASH_STYLES,
 	EYELID_RENDERERS, HEAD_SHAPES, MOUTH_RENDERERS, MOUTH_STYLES, NOSE_STYLES, OUTFITS,
-	PUPIL_SHAPES, SPECULAR_SHAPES, STATES, VISEMES, WEARABLES, dressFace, renderFaceStill, validatePack,
+	PUPIL_SHAPES, SPECULAR_SHAPES, STATES, VISEMES, WEARABLES, dressFace, renderFaceStill, screenHeadFill, validatePack,
 } from "@agentface/renderer";
 export { OpenFaceElement } from "./element.js";
 export { DISPLAY_SHAPES, shapePoints, shapeRadii, type DisplayShape } from "./shapes.js";

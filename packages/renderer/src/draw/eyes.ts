@@ -72,12 +72,7 @@ export function computeEyeFrame(
 	return { side, unit, ink, mark, browLift, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH };
 }
 
-/** Room beside an ink eye that state cues keep clear of. */
-export function inkTravel(g: FaceGeometry, unit = 1): number {
-	return unit * Math.min(0.05, g.eyeSpacing * 0.24, g.eyeW * 1.1) * (g.pupilEnabled ? 0.3 : 1);
-}
-
-export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: CurrentState, G: FaceGeometry): void {
+export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: CurrentState, G: FaceGeometry, pixel = 0): void {
 	const { side, ex, eyeY, ew, eh, openH, bottomH, effectiveLid, baseEyeW, baseEyeH, ink } = eye;
 
 	// Per-eye overrides (heterochromia, mixed styles)
@@ -93,6 +88,7 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 	const eyeStroke = G.eyeStrokeColor || G.featureColor;
 
 	const slope = side < 0 ? c.eyeSlopeL : c.eyeSlopeR;
+	const lidInk = Math.min(ew * 0.54, pixel * 0.92);
 	const pill = eyeStyle === "pill" && effectiveLid > 0.08;
 	if (ink || pill) {
 		// Keep the highlight, pupil and closing lid in the same local frame.
@@ -122,7 +118,7 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 		ctx.fill();
 		if (closing > 0) {
 			ctx.lineJoin = "round";
-			ctx.lineWidth = ew * 0.29 * G.inkScale * closing;
+			ctx.lineWidth = Math.max(lidInk, ew * 0.29 * G.inkScale) * closing;
 			ctx.strokeStyle = eyeStroke;
 			ctx.stroke();
 		}
@@ -216,8 +212,9 @@ export function drawEye(ctx: CanvasRenderingContext2D, eye: EyeFrame, c: Current
 		const slopeAmt = slope * eh * 0.4;
 		ctx.beginPath();
 		ctx.moveTo(ex - ew, eyeY + slopeAmt * side);
-		ctx.quadraticCurveTo(ex, eyeY + eh * 0.3, ex + ew, eyeY - slopeAmt * side);
-		ctx.lineWidth = ew * 0.15;
+		// Collapse a capsule to its rounded centerline rather than switching to a hairline arc.
+		ctx.quadraticCurveTo(ex, eyeY + (eyeStyle === "pill" ? 0 : eh * 0.3), ex + ew, eyeY - slopeAmt * side);
+		ctx.lineWidth = Math.max(lidInk, ew * (eyeStyle === "pill" ? 0.32 : 0.15));
 		ctx.lineCap = "round";
 		ctx.strokeStyle = eyeStroke;
 		ctx.stroke();

@@ -68,7 +68,7 @@ export function drawFace(
 	const c = current;
 	const G = geom;
 	const scene = computeSceneFrame(w, h, G);
-	const unit = scene.unit;
+	const { unit, featureUnit, featureY } = scene;
 	const cx = sceneCenterX(scene, c, stateTime, reducedMotion);
 	const cy = scene.cy;
 
@@ -130,13 +130,15 @@ export function drawFace(
 	ctx.translate(-cx, -cy);
 
 	// Eyes
-	const baseEyeW = unit * G.eyeW;
-	const baseEyeH = unit * G.eyeH * breathScale;
-	const eyeSpacing = unit * G.eyeSpacing;
-	const eyeY = cy + unit * G.eyeY + breathY;
+	const baseEyeW = featureUnit * G.eyeW;
+	const baseEyeH = featureUnit * G.eyeH * breathScale;
+	const eyeSpacing = featureUnit * G.eyeSpacing;
+	const eyeY = featureY + featureUnit * G.eyeY + breathY;
 	const accessoryContext: AccessoryDrawContext = {
 		ctx,
 		unit,
+		fit: scene.fit,
+		featureUnit,
 		cx,
 		cy,
 		breathY,
@@ -156,29 +158,32 @@ export function drawFace(
 	drawHeadLayer(c, ctx, unit, cx, cy, breathY, G, headFillHex);
 
 	for (let side = -1; side <= 1; side += 2) {
-		const eye = computeEyeFrame(side, c, unit, cx, eyeY, eyeSpacing, baseEyeW, baseEyeH, G);
-		drawEye(ctx, eye, c, G);
+		const eye = computeEyeFrame(side, c, featureUnit, cx, eyeY, eyeSpacing, baseEyeW, baseEyeH, G);
+		drawEye(ctx, eye, c, G, 1 / outputScale);
 		drawBlush(ctx, eye, c, G);
 		const browY = drawBrow(ctx, eye, c, G, target, activeState);
 		if (debugOverlay && browY !== null) drawDebugOverlay(ctx, eye.ex, eye.eyeY, eye.ew, eye.openH, eye.bottomH, browY);
 		if (!eye.ink && !eye.mark && G.eyelashStyle !== "none" && eye.effectiveLid > 0.08) {
-			drawEyelash(ctx, G.eyelashStyle, eye.ex, eye.eyeY, eye.ew, eye.openH, side, G.eyeStrokeColor || G.featureColor, unit);
+			drawEyelash(ctx, G.eyelashStyle, eye.ex, eye.eyeY, eye.ew, eye.openH, side, G.eyeStrokeColor || G.featureColor, featureUnit);
 		}
 	}
 	drawAccessoriesLayer("mid", accessoryContext);
 
-	const mouthCY = cy + unit * G.mouthY + breathY;
+	const mouthCY = featureY + featureUnit * G.mouthY + breathY;
 	if (G.noseStyle !== "none") {
-		const noseY = (eyeY + mouthCY) / 2 + unit * G.noseVerticalPosition;
-		drawNose(ctx, G.noseStyle, cx, noseY, G.noseSize, G.noseColor || G.featureColor, unit);
+		const noseY = (eyeY + mouthCY) / 2 + featureUnit * G.noseVerticalPosition;
+		drawNose(ctx, G.noseStyle, cx, noseY, G.noseSize, G.noseColor || G.featureColor, featureUnit);
 	}
 	// Live layout is in CSS pixels; stills transform a fixed layout onto the output.
-	const mouthPixel = G.mouthStyle === "grill" || (G.mouthOpticalSizing && Math.min(w, h) * outputScale < 160) ? 1 / outputScale : 0;
-	drawMouth(ctx, c, G, target, activeState, unit, cx, mouthCY, mouthPixel);
-	drawDecorations(ctx, { unit, cx, eyeY, eyeSpacing, eyeW: baseEyeW, mouthCY }, G.decorations);
+	const compact = G.mouthOpticalSizing && Math.min(w, h) * outputScale < 160;
+	const fittedSmile = G.mouthStyle === "storybook" && featureUnit < unit;
+	const mouthPixel = G.mouthStyle === "grill" || G.mouthStyle === "readout" || compact || fittedSmile ? 1 / outputScale : 0;
+	drawMouth(ctx, c, G, target, activeState, featureUnit, cx, mouthCY, mouthPixel);
+	drawDecorations(ctx, { unit: featureUnit, cx, eyeY, eyeSpacing, eyeW: baseEyeW, mouthCY }, G.decorations);
 	drawAccessoriesLayer("front", accessoryContext);
 	drawAccessoriesLayer("overlay", accessoryContext);
-	drawStateIndicators(ctx, c, G, activeState, stateTime, unit, cx, cy, breathY, (w - scene.cx) / unit, reducedMotion);
+	drawStateIndicators(ctx, c, G, activeState, stateTime, featureUnit, cx, featureY, breathY,
+		(w - scene.cx) / featureUnit, reducedMotion, target.articulating, scene.fit, 1 / outputScale);
 
 	// Alert flash (gated on reduced-motion for photosensitivity)
 	if (activeState === "alert" && G.eyeStyle !== "ink" && stateTime < 0.3 && !reducedMotion) {

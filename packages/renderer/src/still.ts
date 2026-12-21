@@ -1,6 +1,6 @@
 import { createAnticipationState, createBlinkState, createMicroState } from "./blink.js";
 import { drawFace } from "./draw.js";
-import { resolveBrowRenderer } from "./draw/brows.js";
+import { browPosition, resolveBrowRenderer } from "./draw/brows.js";
 import { resolveFaceColor } from "./draw/color.js";
 import { computeEyeFrame } from "./draw/eyes.js";
 import { computeSceneFrame } from "./draw/scene.js";
@@ -60,7 +60,7 @@ function eyeBox(geom: FaceGeometry, current: CurrentState, target: TargetState, 
 		include(eye.ex - eye.ew, eye.ex + eye.ew, eye.eyeY - eye.eh, eye.eyeY + eye.eh);
 		if (hasBrows) {
 			const raised = side === -1 ? current.browLeft : current.browRight;
-			const browY = eye.eyeY - eye.eh * geom.browVert - raised * unit * geom.browRange - eye.browLift;
+			const browY = browPosition(eye, current, geom);
 			const reach = eye.baseEyeW * geom.browThick + unit * 0.02 + Math.max(0, raised) * unit * geom.browCurve;
 			include(eye.ex - eye.ew, eye.ex + eye.ew, browY - reach, browY + reach);
 		}
@@ -130,8 +130,8 @@ export function renderFaceStill(canvas: HTMLCanvasElement, definition: FaceDefin
 	if (focus === "eyes" || focus === "mouth") {
 		const scene = computeSceneFrame(w, h, geom);
 		const box = focus === "eyes"
-			? eyeBox(geom, current, target, scene.cx, scene.cy, scene.unit)
-			: mouthBox(geom, current, scene.cx, scene.cy, scene.unit);
+			? eyeBox(geom, current, target, scene.cx, scene.featureY, scene.featureUnit)
+			: mouthBox(geom, current, scene.cx, scene.featureY, scene.featureUnit);
 		// The margin also covers the head's tilt.
 		zoom = Math.max(1, Math.min(w / (box.right - box.left), h / (box.bottom - box.top)) / 1.25);
 		// Stay inside the drawn scene so its background always covers the canvas.

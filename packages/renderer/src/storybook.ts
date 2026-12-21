@@ -43,7 +43,7 @@ export function updateStorybook(
 		// A timed closure can occur during quite a loud /m/. In the absence of
 		// timing, use the envelope alone; never guess a vowel with a clock.
 		const energy = Math.sqrt(opening);
-		const idle = state === "speaking" ? g.speakBase : 0;
+		const idle = g.speakBase;
 		jaw = idle + (0.95 - idle) * (opening * 0.54 + energy * 0.46);
 		round *= 0.38;
 		teeth = 0.24;

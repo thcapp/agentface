@@ -89,11 +89,47 @@ describe("interpolate", () => {
 		a.target.amplitude = b.target.amplitude = 0;
 		a.step();
 		b.step();
-		expect(a.current.mouthOpen).toBeCloseTo(b.current.mouthOpen, 5);
+		expect(a.current.mouthOpen).toBeCloseTo(a.geom.speakBase, 5);
 		a.target.articulating = false;
 		a.step();
 		b.step();
 		expect(a.current.mouthOpen).toBeCloseTo(b.current.mouthOpen, 5);
+	});
+
+	test("pauses and quiet syllables stay on the audio envelope until articulation ends", () => {
+		for (const emotion of ["sad", "excited", "neutral"] as const) {
+			const { target, geom, current, step } = fixture();
+			geom.speakBase = 0;
+			geom.mouthOpenMax = 0.8;
+			target.state = "reacting";
+			target.emotion = emotion;
+			step();
+			const rest = current.mouthOpen;
+			target.articulating = true;
+			for (const amplitude of [1, 0.7, 0.3, 0.04, 0.01, 0]) {
+				target.amplitude = amplitude;
+				step();
+				expect(current.mouthOpen).toBeCloseTo(0.8 * amplitude, 5);
+			}
+			target.articulating = false;
+			step();
+			expect(current.mouthOpen).toBeCloseTo(rest, 5);
+		}
+	});
+
+	test("Storybook respects the speaking floor even on a held action, except on a closed consonant", () => {
+		const { target, geom, current, step } = fixture();
+		geom.mouthStyle = "storybook";
+		geom.speakBase = 0.1;
+		target.state = "alert";
+		target.articulating = true;
+		target.amplitude = 0;
+		step();
+		expect(current.mouthOpen).toBeCloseTo(0.1, 5);
+		target.viseme = "closed";
+		target.amplitude = 0.8;
+		step();
+		expect(current.mouthOpen).toBeCloseTo(0, 5);
 	});
 
 	test("changing actions interpolates from the displayed expression, not a neutral frame", () => {

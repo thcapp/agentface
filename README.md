@@ -181,6 +181,7 @@ bun run test           # unit tests
 bun run typecheck      # all eight packages; output stays in .typecheck/
 bun run lint:ci        # reject new Biome findings in source, tests and scripts
 bun run qa:visual      # compare every character with its reference picture
+bun run qa:characters  # live poses and head fit; add --full to check every head/pose combination
 bun run qa:lip-sync    # exercise caller-owned audio and relay handoff
 bun run qa:viewers     # check reconnects, blocked playback and display scaling
 bun run qa:release     # pack twice and verify clean installs outside this checkout

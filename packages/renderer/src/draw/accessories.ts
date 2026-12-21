@@ -13,11 +13,15 @@ import type {
 	TargetState,
 } from "../types.js";
 import { drawWearable, wearableFrame } from "../wearables.js";
+import { lensHeight } from "./frames.js";
+import type { SceneFrame } from "./scene.js";
 import { clamp } from "./shared.js";
 
 export interface AccessoryDrawContext {
 	ctx: CanvasRenderingContext2D;
+	fit: SceneFrame["fit"];
 	unit: number;
+	featureUnit: number;
 	cx: number;
 	cy: number;
 	breathY: number;
@@ -110,15 +114,15 @@ function drawAntennaAccessory(accessory: Extract<AccessoryDefinition, { type: "a
 }
 
 function drawGlassesAccessory(accessory: Extract<AccessoryDefinition, { type: "glasses" }>, ac: AccessoryDrawContext): void {
-	const { ctx, unit, eyeSpacing, eyeY, baseEyeW, baseEyeH, current, target, activeState, geom } = ac;
+	const { ctx, featureUnit: unit, eyeSpacing, eyeY, baseEyeW, baseEyeH, current, target, activeState, geom } = ac;
 	const patch = resolveAccessoryPatch(accessory, activeState, target);
 	const color = patch.color || accessory.color || geom.featureColor;
 	const follow = clamp(accessory.followEyes ?? 0.5, 0, 1);
 	const lensAlpha = clamp(patch.lensAlpha ?? accessory.lensAlpha ?? 0, 0, 1);
 	const frameW = unit * (accessory.frameWidth ?? geom.eyeW * 2.15);
-	const frameH = unit * (accessory.frameHeight ?? geom.eyeH * 1.7);
+	const frameH = unit * lensHeight(geom, accessory);
 	const bridgeW = unit * (accessory.bridgeWidth ?? 0.03);
-	const lineW = Math.max(1, unit * (patch.lineWidth ?? accessory.lineWidth ?? 0.01));
+	const lineW = Math.max(Math.min(1, frameW * 0.22, frameH * 0.22), unit * (patch.lineWidth ?? accessory.lineWidth ?? 0.01));
 	const eyeFollowX = current.lookX * baseEyeW * 0.2 * follow;
 	const eyeFollowY = current.lookY * baseEyeH * 0.2 * follow;
 	const center = ac.cx + unit * accessory.anchor.x + eyeFollowX;
@@ -179,7 +183,7 @@ export function drawAccessoriesLayer(layer: AccessoryLayer, ac: AccessoryDrawCon
 		else if (accessory.type === "glasses") drawGlassesAccessory(accessory, ac);
 		else if (accessory.type === "wearable") {
 			const patch = resolveAccessoryPatch(accessory, ac.activeState, ac.target);
-			drawWearable(ac.ctx, wearableFrame(ac.geom, accessory), accessory, ac.current,
+			drawWearable(ac.ctx, wearableFrame(ac.geom, accessory, ac.fit), accessory, ac.current,
 				ac.cx, ac.cy + ac.breathY, ac.unit, patch.color);
 		}
 	}

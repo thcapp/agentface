@@ -2,8 +2,28 @@ import { describe, expect, test } from "bun:test";
 import { computeSceneFrame, computeSpecularCenter, resolveBrowRenderer, resolveFaceColor, resolveMouthRenderer } from "../src/draw.js";
 import { createDefaultGeometry } from "../src/face-loader.js";
 import { createTargetState } from "../src/interpolation.js";
+import { computeAutoBodyOffsetY } from "../src/draw/body.js";
+import { headBottom } from "../src/head-fit.js";
 
 describe("computeSceneFrame", () => {
+	test("head edits translate the whole expression and the neck still meets a raised chin", () => {
+		const g = createDefaultGeometry();
+		g.headShape = "pill";
+		g.headW = 0.82;
+		g.headH = 0.82;
+		g.bodyEnabled = true;
+		g.bodyNeckEnabled = true;
+		const start = computeSceneFrame(448, 448, g);
+		for (const y of [-0.4, -0.12, 0.12, 0.4]) {
+			g.headY = y;
+			const next = computeSceneFrame(448, 448, g);
+			expect(next.fit.y - start.fit.y).toBeCloseTo(y, 6);
+			expect(next.fit.scale).toBeCloseTo(start.fit.scale, 6);
+			const neck = g.bodyAnchorY + computeAutoBodyOffsetY(g) + g.bodyNeckOffsetY - g.bodyNeckH / 2;
+			expect(neck).toBeLessThan(headBottom(g));
+		}
+	});
+
 	test("keeps fullscreen packs at base scale when no bounded layers exist", () => {
 		const geom = createDefaultGeometry();
 		geom.headShape = "fullscreen";

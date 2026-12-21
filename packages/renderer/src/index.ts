@@ -1,4 +1,4 @@
-export { OUTFITS, dressFace } from "./wardrobe.js";
+export { OUTFITS, dressFace, screenHeadFill } from "./wardrobe.js";
 export { WEARABLES, type WearableDefinition, type WearableStyle } from "./types.js";
 export * from "./options.js";
 export type { ArtLayer, ArtNumber, ArtPaint, ArtPair, CharacterArt } from "./character-art.js";

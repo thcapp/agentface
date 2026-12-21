@@ -409,7 +409,7 @@
 
   <script type="module" src="agent-face.js"></script>
   <script type="module">
-    import { OUTFITS, dressFace } from "./agent-face.js";
+    import { HEAD_SHAPES, OUTFITS, dressFace, screenHeadFill } from "./agent-face.js";
     // ── Constants ──
     const SC = {
       idle: "#4FC3F7", thinking: "#CE93D8", speaking: "#4FC3F7",
@@ -704,7 +704,8 @@
         id: "global-antenna",
         type: "antenna",
         layer: "front",
-        anchor: { x: 0.18, y: -0.24 },
+        followHead: true,
+        anchor: { x: 0.18, y: 0.025 },
         segments: 6,
         segmentLength: 0.065,
         restAngle: 42,
@@ -800,6 +801,8 @@
         }
         if (curHeadShape !== "pack" && curHeadMode !== "off") head.shape = curHeadShape;
         if (head.shape && head.shape !== "fullscreen") {
+          var glass = !head.artwork && screenHeadFill(baseDef);
+          if (glass) def.palette.head = { ...def.palette.head, fill: glass };
           if (typeof head.width !== "number") head.width = 0.86;
           if (typeof head.height !== "number") head.height = 0.86;
           if (typeof head.verticalPosition !== "number") head.verticalPosition = 0;
@@ -1008,6 +1011,7 @@
       var headModeLabel = document.createElement("label");
       headModeLabel.textContent = "Head";
       var headModeSelect = document.createElement("select");
+      headModeSelect.setAttribute("aria-label", "Head mode");
       [
         { value: "pack", label: "Pack default" },
         { value: "off", label: "Disabled" },
@@ -1021,6 +1025,7 @@
       });
       headModeSelect.addEventListener("change", function() {
         curHeadMode = headModeSelect.value;
+        headShapeSelect.disabled = curHeadMode === "off";
         applyFaceSelection(true);
       });
       headModeWidget.appendChild(headModeLabel);
@@ -1032,16 +1037,13 @@
       var headShapeLabel = document.createElement("label");
       headShapeLabel.textContent = "Head Shape";
       var headShapeSelect = document.createElement("select");
-      [
-        { value: "pack", label: "Pack default" },
-        { value: "fullscreen", label: "Fullscreen (none)" },
-        { value: "circle", label: "Circle" },
-        { value: "rounded", label: "Rounded" }
-      ].forEach(function(shape) {
+      headShapeSelect.setAttribute("aria-label", "Head shape");
+      headShapeSelect.disabled = curHeadMode === "off";
+      ["pack", ...HEAD_SHAPES].forEach(function(shape) {
         var opt = document.createElement("option");
-        opt.value = shape.value;
-        opt.textContent = shape.label;
-        if (shape.value === curHeadShape) opt.selected = true;
+        opt.value = shape;
+        opt.textContent = shape === "pack" ? "Pack default" : shape === "fullscreen" ? "No head" : shape[0].toUpperCase() + shape.slice(1);
+        opt.selected = shape === curHeadShape;
         headShapeSelect.appendChild(opt);
       });
       headShapeSelect.addEventListener("change", function() {

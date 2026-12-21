@@ -1,5 +1,6 @@
 import { ACCESSORY_NUMBERS, PHYSICS_NUMBERS } from "./accessory-physics.js";
 import { compileArt } from "./character-art.js";
+import { fitAntennaRoots } from "./wearables.js";
 import { specularSizeErrors } from "./specular-size.js";
 import {
 	ACCESSORY_LAYERS,
@@ -116,6 +117,9 @@ function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 	}
 
 	if (type === "antenna") {
+		if (raw.followHead !== undefined && typeof raw.followHead !== "boolean") {
+			throw new Error(`[agentface] accessories[${index}].followHead must be a boolean.`);
+		}
 		if (typeof raw.segments !== "number" || !Number.isInteger(raw.segments)) {
 			throw new Error(`[agentface] accessories[${index}].segments must be an integer.`);
 		}
@@ -157,6 +161,7 @@ function normalizeAccessory(raw: unknown, index: number): AccessoryDefinition {
 		return {
 			...common,
 			type: "antenna",
+			followHead: raw.followHead === true,
 			segments,
 			segmentLength: raw.segmentLength,
 			restAngle: raw.restAngle,
@@ -832,6 +837,7 @@ export function applyFaceDefinition(
 	geom.stateOverrides = def.states ? { ...def.states } : {};
 	geom.emotionOverrides = def.emotionDeltas ? { ...(def.emotionDeltas as Record<string, Record<string, unknown>>) } : {};
 	geom.decorations = normalizeDecorations(def.decorations);
+	fitAntennaRoots(geom);
 }
 
 /** Create default state colors. */

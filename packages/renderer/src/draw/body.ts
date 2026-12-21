@@ -1,4 +1,5 @@
 import { softLimit } from "../math.js";
+import { headBottom } from "../head-fit.js";
 import type { CurrentState, FaceGeometry, FaceState } from "../types.js";
 import { clamp, pathRoundedRect } from "./shared.js";
 
@@ -27,10 +28,13 @@ export function computeAutoBodyOffsetY(geom: FaceGeometry): number {
 		// There is no chin to hide behind. Leave room for tilt, bounce and breathing.
 		return Math.max(0, featureBottomY(geom) + 0.06 - (geom.bodyAnchorY + bodyTopY(geom)));
 	}
-	const headBottom = geom.headY + Math.max(0.05, geom.headH) * 0.5;
 	const bodyTop = geom.bodyAnchorY - Math.max(0.05, geom.bodyH) * 0.5;
 	const desiredOverlap = geom.bodyNeckEnabled ? 0.03 : 0.018;
-	return Math.max(0, headBottom - desiredOverlap - bodyTop);
+	const chin = headBottom(geom) - desiredOverlap;
+	// Bring a distant neck up to the chin, but respect intentional spacing
+	// while the neck still connects the two silhouettes.
+	const neckTop = geom.bodyAnchorY + bodyTopY(geom);
+	return chin < neckTop ? chin - neckTop : Math.max(0, chin - bodyTop);
 }
 
 export function drawBody(

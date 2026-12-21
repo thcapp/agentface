@@ -1,6 +1,8 @@
 import { drawExpressiveMouth } from "../expressive-mouth.js";
+import { mouthRoom } from "./frames.js";
+import { drawReadout } from "./readout.js";
 import type { CurrentState, FaceEmotion, FaceGeometry, FaceState, MouthStyle, TargetState } from "../types.js";
-import { pathRoundedRect } from "./shared.js";
+import { clamp, pathRoundedRect } from "./shared.js";
 
 /**
  * Draw the mouth path for a given style.
@@ -9,24 +11,10 @@ import { pathRoundedRect } from "./shared.js";
  */
 function drawMouthShape(
 	ctx: CanvasRenderingContext2D,
-	style: Exclude<MouthStyle, "curve" | "none" | "storybook" | "equalizer" | "grill">,
-	mx: number, my: number, mw: number, open: number,
+	style: Exclude<MouthStyle, "curve" | "cat" | "none" | "storybook" | "equalizer" | "grill" | "readout">,
+	mx: number, my: number, mw: number, open: number, smile: number, ceiling: number,
 ): void {
 	switch (style) {
-		case "cat": {
-			// W-shaped cat mouth (3 humps)
-			ctx.moveTo(mx - mw, my);
-			ctx.lineTo(mx - mw * 0.3, my + open * 0.5);
-			ctx.lineTo(mx, my - open * 0.2);
-			ctx.lineTo(mx + mw * 0.3, my + open * 0.5);
-			ctx.lineTo(mx + mw, my);
-			if (open > 0.02) {
-				ctx.lineTo(mx + mw * 0.3, my + open * 0.8);
-				ctx.lineTo(mx, my + open * 0.3);
-				ctx.lineTo(mx - mw * 0.3, my + open * 0.8);
-			}
-			break;
-		}
 		case "slit": {
 			// Thin horizontal line, minimal opening
 			ctx.moveTo(mx - mw, my);
@@ -50,10 +38,14 @@ function drawMouthShape(
 		}
 		case "pixel": {
 			const step = mw * 0.4;
-			const h = Math.max(open * 0.55, mw * 0.18);
+			const h = Math.max(open * 0.82, mw * 0.18);
+			const stepY = Math.round(Math.max(-2, Math.min(2, 0.8 + smile * 4))) * step * 0.5;
+			const center = Math.max(my, ceiling + Math.max(stepY + mw * 0.09, h / 2));
 			for (let i = -2; i <= 2; i++) {
-				const y = my - (Math.abs(i) === 2 ? step * 0.5 : 0);
-				ctx.rect(mx + (i - 0.42) * step, y - h / 2, step * 0.84, h);
+				const side = Math.abs(i) === 2;
+				const bar = side ? mw * 0.18 : h;
+				const y = center - (side ? stepY : 0);
+				ctx.rect(mx + (i - 0.42) * step, y - bar / 2, step * 0.84, bar);
 			}
 			break;
 		}
@@ -64,13 +56,17 @@ function drawMouthShape(
 			break;
 		}
 		case "fang": {
-			// Cut a notch out of the top edge so the tooth reads at thumbnail size.
+			// Both edges follow the mood. Split the top parabola at x/w = .18
+			// and .42 so the tooth stays attached and inside even on a frown.
+			const lift = mw * clamp(0.065 + smile * 0.76, -0.38, 0.24) - open * 0.1;
+			const gap = mw * 0.22 + open * 0.5;
+			const edge = (u: number) => my + lift * (1 - u * u);
 			ctx.moveTo(mx - mw, my);
-			ctx.quadraticCurveTo(mx - mw * 0.5, my + mw * 0.12, mx + mw * 0.18, my + mw * 0.1);
-			ctx.lineTo(mx + mw * 0.31, my + mw * 0.26);
-			ctx.lineTo(mx + mw * 0.42, my + mw * 0.07);
-			ctx.lineTo(mx + mw, my);
-			ctx.quadraticCurveTo(mx, my + open + mw * 0.6, mx - mw, my);
+			ctx.quadraticCurveTo(mx - mw * 0.41, my + lift * 1.18, mx + mw * 0.18, edge(0.18));
+			ctx.lineTo(mx + mw * 0.31, edge(0.31) + Math.min(mw * 0.18, gap * 0.67));
+			ctx.lineTo(mx + mw * 0.42, edge(0.42));
+			ctx.quadraticCurveTo(mx + mw * 0.71, my + lift * 0.58, mx + mw, my);
+			ctx.quadraticCurveTo(mx, my + (lift + gap) * 2, mx - mw, my);
 			break;
 		}
 		case "smirk": {
@@ -147,8 +143,11 @@ export function drawMouth(
 
 	const lx = cx - mouthW * 0.85;
 	const rx = cx + mouthW * 0.85;
-	const ly = mouthCY + smileOffset + asymL;
-	const ry = mouthCY + smileOffset + asymR;
+	const corners = G.mouthStyle === "curve"
+		? Math.max(smileOffset, unit * (0.014 - mouthRoom(G)) + Math.abs(asymL))
+		: smileOffset;
+	const ly = mouthCY + corners + asymL;
+	const ry = mouthCY + corners + asymR;
 
 	// Per-feature mouth colors (fall back to shared featureColor)
 	const mouthFill = G.mouthFillColor || G.featureColor;
@@ -164,7 +163,9 @@ export function drawMouth(
 	const useLineMouth = mouthRenderer === "line";
 	const mStyle = G.mouthStyle;
 
-	if (mStyle === "grill") {
+	if (mStyle === "readout") {
+		drawReadout(ctx, c, target.articulating ? "speaking" : activeState, cx, mouthCY, unit, mouthW, mouthStroke, pixel);
+	} else if (mStyle === "grill") {
 		// Punch slots through one housing so the head paint shows through, even over artwork.
 		const w = mouthW * 0.85;
 		const h = Math.min(w * 0.32, unit * 0.034) + Math.min(w * 0.48, unit * 0.06) * openness;
@@ -184,21 +185,49 @@ export function drawMouth(
 		ctx.fill("evenodd");
 		ctx.restore();
 	} else if (mStyle === "storybook" || mStyle === "equalizer") {
-		let room = Number.POSITIVE_INFINITY;
-		if (mStyle === "storybook") {
-			for (const a of G.accessories) {
-				if (a.type !== "glasses" || a.enabled === false) continue;
-				const frame = G.eyeY + a.anchor.y + (a.frameHeight ?? G.eyeH * 1.7);
-				const travel = G.eyeH * 0.2 * (a.followEyes ?? 0.5);
-				room = Math.min(room, G.mouthY - frame - travel - (a.lineWidth ?? 0.01) / 2 - 0.034);
-			}
+		drawExpressiveMouth(
+			ctx, mStyle, c, cx, mouthCY, unit, mouthW, useLineMouth, mouthStroke, G.inkScale, mouthRoom(G), pixel / unit, G.mouthFillColor,
+		);
+	} else if (mStyle === "cat") {
+		// The two cheek arcs meet at the nose. The inner halves are also the
+		// roof of the opening, so neither a smile nor a frown detaches the jaw.
+		const w = mouthW * 0.85;
+		const y = mouthCY - smileOffset * 0.15;
+		const arc = w * Math.max(-0.24, Math.min(0.42, 0.19 + smile * 0.54));
+		const stroke = Math.max(Math.min(unit * 0.012, w * 0.23), pixel * 0.95);
+		ctx.save();
+		ctx.translate(cx, y);
+		ctx.rotate(asym * 0.2);
+		ctx.lineWidth = stroke;
+		ctx.lineCap = ctx.lineJoin = "round";
+		ctx.strokeStyle = mouthStroke;
+		ctx.beginPath();
+		ctx.moveTo(-w, 0);
+		ctx.quadraticCurveTo(-w / 2, arc * 2, 0, 0);
+		ctx.quadraticCurveTo(w / 2, arc * 2, w, 0);
+		ctx.stroke();
+		if (!useLineMouth && openness > 0) {
+			// Match both roof quadratics at zero. As the jaw opens, ease the
+			// center cusp into a round lip, never crossing the roof on a frown.
+			const round = Math.min(1, openness * 4);
+			const bottom = Math.max(arc, 0) * round + Math.min(unit * 0.1125, w * 1.5) * openness;
+			const shoulder = arc + Math.max(0, bottom - arc) * round;
+			ctx.beginPath();
+			ctx.moveTo(-w / 2, arc);
+			ctx.quadraticCurveTo(-w / 4, arc, 0, 0);
+			ctx.quadraticCurveTo(w / 4, arc, w / 2, arc);
+			ctx.quadraticCurveTo(w / 4, shoulder, 0, bottom);
+			ctx.quadraticCurveTo(-w / 4, shoulder, -w / 2, arc);
+			ctx.fillStyle = mouthFill;
+			ctx.fill();
 		}
-		drawExpressiveMouth(ctx, mStyle, c, cx, mouthCY, unit, mouthW, useLineMouth, mouthStroke, G.inkScale, room, pixel / unit);
+		ctx.restore();
 	} else if (mStyle !== "curve" && mStyle !== "none") {
 		// Non-default mouth shapes — use drawMouthShape helper
 		const mouthOpenPx = openness * unit * 0.14 + unit * 0.016;
 		ctx.beginPath();
-		drawMouthShape(ctx, mStyle, cx, mouthCY + smileOffset, mouthW * 0.85, mouthOpenPx);
+		const ceiling = mouthCY - unit * (mouthRoom(G) - (useLineMouth ? 0.017 : 0.008));
+		drawMouthShape(ctx, mStyle, cx, mouthCY + smileOffset, mouthW * 0.85, mouthOpenPx, smile, ceiling);
 		if (useLineMouth) {
 			const lineW = unit * (0.01 + openness * 0.015);
 			ctx.lineWidth = lineW;
@@ -233,19 +262,17 @@ export function drawMouth(
 		ctx.stroke();
 	} else {
 		// FILL MODE — filled bezier shape (default curve)
-		const smileThickness = Math.abs(smile) * unit * 0.012;
-		const baseThickness = unit * 0.016;
-		const mH = baseThickness + smileThickness + openness * unit * 0.14;
-
-		const topCpLY = mouthCY + smileCurve - mH * 0.15 + wavyAmt * 0.8;
-		const topCpRY = mouthCY + smileCurve - mH * 0.15 - wavyAmt * 0.8;
-		const botCpRY = mouthCY + mH * 1.6 - wavyAmt * 0.5;
-		const botCpLY = mouthCY + mH * 1.6 + wavyAmt * 0.5;
+		// Matching x controls and a positive gap give a separation of
+		// 3*t*(1-t)*gap. A wide smile can no longer invert the two curves.
+		const gap = Math.max(unit * 0.022, pixel * 1.3) + openness * Math.min(unit * 0.215, mouthW * 2.25);
+		const mid = mouthCY + smileCurve * 0.76 - gap * 0.18;
+		const topCpLY = mid + wavyAmt * 0.68;
+		const topCpRY = mid - wavyAmt * 0.68;
 
 		ctx.beginPath();
 		ctx.moveTo(lx, ly);
 		ctx.bezierCurveTo(cx - mouthW * 0.3, topCpLY, cx + mouthW * 0.3, topCpRY, rx, ry);
-		ctx.bezierCurveTo(cx + mouthW * 0.3, botCpRY, cx - mouthW * 0.3, botCpLY, lx, ly);
+		ctx.bezierCurveTo(cx + mouthW * 0.3, topCpRY + gap, cx - mouthW * 0.3, topCpLY + gap, lx, ly);
 		ctx.closePath();
 		ctx.fillStyle = mouthFill;
 		ctx.fill();

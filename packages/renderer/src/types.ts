@@ -181,6 +181,8 @@ interface AccessoryDefinitionBase {
 
 export interface AntennaAccessoryDefinition extends AccessoryDefinitionBase {
 	type: "antenna";
+	/** Offset from the fitted crown or headwear instead of the scene origin. */
+	followHead?: boolean;
 	segments: number;
 	segmentLength: number;
 	/** Outward tilt in degrees from vertical-up (positive tilts away from center). */

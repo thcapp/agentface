@@ -223,15 +223,15 @@
       "mouth": 0,
       "happiness": -0.61,
       "confusion": 0.33,
-      "mouthWidth": -0.37,
-      "mouthAsym": 0.44,
-      "lid": 0.91,
+      "mouthWidth": -0.35,
+      "mouthAsym": 0.3,
+      "lid": 0.93,
       "brows": [
         -0.15,
         0.41
       ],
       "tilt": -0.038,
-      "mouthRound": 0.66
+      "mouthRound": 0.58
     },
     "working": {
       "mouth": 0.03,
@@ -254,16 +254,17 @@
       ]
     },
     "listening": {
-      "mouth": 0.17,
-      "happiness": -0.02,
-      "mouthWidth": -0.18,
-      "mouthRound": 0.66,
+      "mouth": 0.22,
+      "happiness": 0.015,
+      "mouthWidth": -0.08,
+      "mouthRound": 0.27,
       "lid": 1,
       "brows": [
         0.4,
         0.28
       ],
-      "tilt": 0.068
+      "tilt": 0.068,
+      "mouthTeeth": 0.52
     },
     "reacting": {
       "mouth": 0.85,
@@ -301,39 +302,41 @@
     },
     "sleeping": {
       "mouth": 0,
-      "happiness": -0.15,
+      "happiness": -0.11,
       "mouthWidth": -0.44,
       "lid": 0,
       "brows": [
         -0.2,
         -0.2
       ],
-      "tilt": 0.042
+      "tilt": 0.042,
+      "mouthRound": 0.36
     },
     "waiting": {
       "mouth": 0.03,
-      "happiness": -0.16,
+      "happiness": -0.05,
       "mouthWidth": -0.22,
-      "mouthAsym": -0.39,
+      "mouthAsym": -0.38,
       "lid": 0.86,
       "brows": [
         0.17,
         0.08
       ],
       "tilt": -0.022,
-      "mouthRound": 0.21
+      "mouthRound": 0.31
     },
     "loading": {
       "mouth": 0,
       "happiness": -0.25,
       "lid": 0.65,
-      "mouthWidth": -0.37,
+      "mouthWidth": -0.41,
       "brows": [
         -0.24,
         0.07
       ],
       "tilt": 0.018,
-      "mouthRound": 0.39
+      "mouthRound": 0.45,
+      "mouthAsym": 0.18
     }
   },
   "emotionDeltas": {
@@ -362,12 +365,14 @@
       "mouthMult": 0.67,
       "mouthWidth": -0.33,
       "eyeScale": [
-        -0.06,
-        -0.06
+        0.035,
+        0.035
       ],
-      "slopeL": -0.44,
-      "slopeR": -0.44,
-      "lidMult": 1
+      "slopeL": -0.285,
+      "slopeR": -0.285,
+      "lidMult": 1,
+      "mouthRound": 0.18,
+      "mouthAsym": -0.065
     },
     "confused": {
       "confusion": 1,
@@ -408,8 +413,8 @@
       ],
       "lidMult": 1,
       "tilt": 0.033,
-      "slopeL": -0.24,
-      "slopeR": -0.34,
+      "slopeL": -0.19,
+      "slopeR": -0.21,
       "mouthWidth": -0.48,
       "mouthMax": 0.5,
       "mouthRound": 0.32,
@@ -461,11 +466,11 @@
         -0.62,
         -0.62
       ],
-      "mouthMin": 0.33,
+      "mouthMin": 0.36,
       "mouthMax": 0.44,
-      "mouthWidth": -0.12,
-      "mouthRound": -0.65,
-      "mouthTeeth": 0.89,
+      "mouthWidth": -0.28,
+      "mouthRound": 0.045,
+      "mouthTeeth": 0.73,
       "lidMult": 0.91
     },
     "skeptical": {
@@ -479,16 +484,16 @@
       ],
       "happiness": -0.58,
       "tilt": -0.04,
-      "mouthAsym": 0.39,
-      "mouthWidth": -0.21,
+      "mouthAsym": 0.49,
+      "mouthWidth": -0.29,
       "mouthMax": 0.31,
-      "mouthRound": -0.21,
+      "mouthRound": 0.36,
       "confusion": 0.07,
       "slopeL": 0.35,
       "slopeR": -0.15
     },
     "determined": {
-      "happiness": -0.405,
+      "happiness": -0.24,
       "brows": [
         -0.41,
         -0.41
@@ -500,7 +505,8 @@
       "mouthMax": 0.27,
       "mouthTeeth": 0.64,
       "mouthRound": -0.48,
-      "tilt": 0.006
+      "tilt": 0.006,
+      "mouthAsym": -0.2
     },
     "embarrassed": {
       "happiness": 0.02,

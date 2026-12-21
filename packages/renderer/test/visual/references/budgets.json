@@ -1,6 +1,6 @@
 {
 	"default": {
-		"draws": 14,
+		"draws": 12,
 		"gradients": 0
 	},
 	"classic": {
@@ -8,195 +8,195 @@
 		"gradients": 2
 	},
 	"colorblind": {
-		"draws": 25,
+		"draws": 36,
 		"gradients": 0
 	},
 	"corporate": {
-		"draws": 24,
+		"draws": 41,
 		"gradients": 0
 	},
 	"cyberpunk": {
-		"draws": 26,
-		"gradients": 1
+		"draws": 37,
+		"gradients": 0
 	},
 	"halloween": {
-		"draws": 23,
-		"gradients": 5
+		"draws": 34,
+		"gradients": 0
 	},
 	"kawaii": {
-		"draws": 24,
-		"gradients": 1
+		"draws": 33,
+		"gradients": 0
 	},
 	"lobster": {
-		"draws": 46,
-		"gradients": 1
+		"draws": 64,
+		"gradients": 0
 	},
 	"space-lobster": {
-		"draws": 51,
-		"gradients": 3
+		"draws": 77,
+		"gradients": 0
 	},
 	"retro": {
-		"draws": 21,
-		"gradients": 1
+		"draws": 49,
+		"gradients": 0
 	},
 	"robot": {
-		"draws": 35,
+		"draws": 65,
 		"gradients": 0
 	},
 	"warm": {
-		"draws": 44,
-		"gradients": 1
+		"draws": 59,
+		"gradients": 2
 	},
 	"zen": {
-		"draws": 17,
-		"gradients": 1
+		"draws": 28,
+		"gradients": 0
 	},
 	"sticker": {
-		"draws": 15,
-		"gradients": 1
+		"draws": 34,
+		"gradients": 2
 	},
 	"mono-terminal": {
-		"draws": 38,
+		"draws": 44,
 		"gradients": 0
 	},
 	"clay-buddy": {
-		"draws": 26,
-		"gradients": 4
+		"draws": 44,
+		"gradients": 0
 	},
 	"axolotl": {
-		"draws": 33,
+		"draws": 41,
 		"gradients": 0
 	},
 	"red-panda": {
-		"draws": 24,
-		"gradients": 1
+		"draws": 30,
+		"gradients": 0
 	},
 	"flapjack": {
-		"draws": 21,
-		"gradients": 1
+		"draws": 24,
+		"gradients": 0
 	},
 	"frog": {
-		"draws": 23,
+		"draws": 29,
 		"gradients": 0
 	},
 	"owl": {
-		"draws": 25,
-		"gradients": 1
+		"draws": 27,
+		"gradients": 0
 	},
 	"orbit": {
-		"draws": 20,
-		"gradients": 1
+		"draws": 27,
+		"gradients": 0
 	},
 	"storm": {
-		"draws": 18,
-		"gradients": 1
+		"draws": 25,
+		"gradients": 0
 	},
 	"ember": {
-		"draws": 13,
-		"gradients": 2
+		"draws": 21,
+		"gradients": 0
 	},
 	"wisp": {
-		"draws": 16,
-		"gradients": 1
-	},
-	"toadstool": {
-		"draws": 16,
-		"gradients": 2
-	},
-	"peach": {
-		"draws": 22,
-		"gradients": 1
-	},
-	"latte": {
-		"draws": 22,
-		"gradients": 1
-	},
-	"onigiri": {
-		"draws": 21,
-		"gradients": 1
-	},
-	"tape": {
-		"draws": 45,
-		"gradients": 0
-	},
-	"television": {
-		"draws": 32,
-		"gradients": 0
-	},
-	"cactus": {
-		"draws": 42,
-		"gradients": 0
-	},
-	"default--court": {
-		"draws": 35,
-		"gradients": 0
-	},
-	"default--snow": {
-		"draws": 32,
-		"gradients": 0
-	},
-	"default--magic": {
 		"draws": 33,
 		"gradients": 0
 	},
-	"default--studio": {
-		"draws": 32,
+	"toadstool": {
+		"draws": 21,
 		"gradients": 0
 	},
-	"default--sea": {
+	"peach": {
+		"draws": 26,
+		"gradients": 0
+	},
+	"latte": {
+		"draws": 29,
+		"gradients": 0
+	},
+	"onigiri": {
+		"draws": 26,
+		"gradients": 0
+	},
+	"tape": {
+		"draws": 73,
+		"gradients": 0
+	},
+	"television": {
+		"draws": 66,
+		"gradients": 0
+	},
+	"cactus": {
+		"draws": 73,
+		"gradients": 2
+	},
+	"default--court": {
+		"draws": 33,
+		"gradients": 0
+	},
+	"default--snow": {
+		"draws": 30,
+		"gradients": 0
+	},
+	"default--magic": {
 		"draws": 31,
 		"gradients": 0
 	},
+	"default--studio": {
+		"draws": 30,
+		"gradients": 0
+	},
+	"default--sea": {
+		"draws": 29,
+		"gradients": 0
+	},
 	"default--bloom": {
-		"draws": 71,
+		"draws": 69,
 		"gradients": 0
 	},
 	"robot--court": {
-		"draws": 56,
+		"draws": 86,
 		"gradients": 0
 	},
 	"robot--snow": {
-		"draws": 53,
+		"draws": 83,
 		"gradients": 0
 	},
 	"robot--magic": {
-		"draws": 54,
+		"draws": 84,
 		"gradients": 0
 	},
 	"robot--studio": {
-		"draws": 53,
+		"draws": 83,
 		"gradients": 0
 	},
 	"robot--sea": {
-		"draws": 52,
+		"draws": 82,
 		"gradients": 0
 	},
 	"robot--bloom": {
-		"draws": 92,
+		"draws": 122,
 		"gradients": 0
 	},
 	"axolotl--court": {
-		"draws": 54,
+		"draws": 62,
 		"gradients": 0
 	},
 	"axolotl--snow": {
-		"draws": 51,
+		"draws": 59,
 		"gradients": 0
 	},
 	"axolotl--magic": {
-		"draws": 52,
+		"draws": 60,
 		"gradients": 0
 	},
 	"axolotl--studio": {
-		"draws": 51,
+		"draws": 59,
 		"gradients": 0
 	},
 	"axolotl--sea": {
-		"draws": 50,
+		"draws": 58,
 		"gradients": 0
 	},
 	"axolotl--bloom": {
-		"draws": 90,
+		"draws": 98,
 		"gradients": 0
 	}
 }

@@ -59,6 +59,16 @@ try {
 	const key = await claim("alice");
 	let view = await open(dashboard("alice", key));
 	equal(view.writes.length, 0, "opening the dashboard must not save anything");
+	await choose(view.page, "Face", "robot");
+	const robot = await view.shown();
+	await choose(view.page, "Head Shape", "sprout");
+	const plain = await view.shown();
+	equal(plain.geometry.head.shape, "sprout");
+	equal(plain.geometry.head.artwork, undefined);
+	equal(plain.palette.feature, robot.palette.feature);
+	equal(plain.palette.head.fill, "#18283C");
+	await choose(view.page, "Head Shape", "pack");
+	deepEqual(await view.shown(), robot, "switching back restores the original artwork and casing color");
 	await choose(view.page, "Face", "cactus");
 	equal(await note(view.page), "Saved");
 	await choose(view.page, "Head Shape", "rounded");

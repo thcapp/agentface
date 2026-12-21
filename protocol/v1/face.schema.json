@@ -27,7 +27,7 @@
       "properties": {
         "shape": {
           "type": "string",
-          "enum": ["fullscreen", "circle", "rounded", "oval", "squircle", "hexagon", "diamond", "egg", "pill", "shield", "cloud", "octagon"],
+          "enum": ["fullscreen", "circle", "rounded", "oval", "squircle", "hexagon", "diamond", "egg", "pill", "shield", "cloud", "octagon", "heart", "star", "flower", "drop", "ghost", "cat", "bear", "bunny", "bubble", "toast", "gem", "sprout"],
           "default": "fullscreen"
         },
         "head": {
@@ -42,7 +42,7 @@
             },
             "shape": {
               "type": "string",
-              "enum": ["fullscreen", "circle", "rounded", "oval", "squircle", "hexagon", "diamond", "egg", "pill", "shield", "cloud", "octagon"]
+              "enum": ["fullscreen", "circle", "rounded", "oval", "squircle", "hexagon", "diamond", "egg", "pill", "shield", "cloud", "octagon", "heart", "star", "flower", "drop", "ghost", "cat", "bear", "bunny", "bubble", "toast", "gem", "sprout"]
             },
             "width": { "type": "number", "minimum": 0.05, "maximum": 1.5 },
             "height": { "type": "number", "minimum": 0.05, "maximum": 1.5 },
@@ -173,7 +173,7 @@
             "verticalPosition": { "type": "number" },
             "style": {
               "type": "string",
-              "enum": ["curve", "cat", "slit", "zigzag", "pixel", "circle", "fang", "storybook", "equalizer", "smirk", "wave", "none", "grill"]
+              "enum": ["curve", "cat", "slit", "zigzag", "pixel", "circle", "fang", "storybook", "equalizer", "smirk", "wave", "none", "grill", "readout"]
             },
             "speakingBase": { "type": "number" },
             "opticalSizing": { "type": "boolean", "default": false, "description": "Strengthen curve strokes and simplify equalizer bars on small faces." },
@@ -525,6 +525,7 @@
             "then": {
               "required": ["segments", "segmentLength"],
               "properties": {
+                "followHead": { "type": "boolean", "default": false, "description": "Fit the antenna to the crown or hat. X follows head width; Y offsets the fitted mount in scene units." },
                 "segments": { "type": "integer", "minimum": 2, "maximum": 8 },
                 "segmentLength": { "type": "number", "minimum": 0.01, "maximum": 0.15 },
                 "restAngle": { "type": "number", "minimum": -85, "maximum": 85 },

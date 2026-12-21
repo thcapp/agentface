@@ -14,53 +14,66 @@
       "artwork": {
         "mounts": {"top": -48, "bottom": 77},
         "layers": [
-          {"type": "path", "d": "M0 -42Q-1 -76 16 -89", "stroke": "#703429", "width": 6},
-          {
-            "type": "group",
-            "move": [0, -51],
-            "rotate": {"lookY": 0.06, "amplitude": -0.08},
-            "layers": [
-              {"type": "path", "d": "M0 0Q-41 8 -67 -38Q-8 -54 0 0", "fill": "#60ac52", "stroke": "#2e553d"},
-              {"type": "path", "d": "M-47 -30L-12 -9", "stroke": "#bfe874"}
-            ]
-          },
           {
             "type": "path",
-            "d": "M0 -44C58 -84 101 -20 74 31Q53 72 0 87Q-52 72 -74 31C-101 -20 -58 -84 0 -44",
-            "fill": {"from": -55, "to": 87, "colors": ["#ffdc8e", "base", "#f14d69"]},
-            "stroke": "#8e3044",
-            "width": 4
+            "d": "M-9 -40Q-7 -75 11 -88C17 -93 24 -84 18 -81Q2 -69 -2 -39Z",
+            "fill": "#ad6343",
+            "stroke": "#65302b",
+            "width": 3.8
           },
-          {"type": "path", "d": "M0 -44Q11 -34 11 -20", "stroke": "#ef705d", "width": 4},
-          {"type": "ellipse", "at": [-47, -29], "radius": [12, 6], "angle": -0.55, "fill": "#fff3bf"},
+          {
+            "type": "group",
+            "move": [-5, -44],
+            "rotate": {"value": -0.04, "lookX": 0.13, "lookY": -0.05, "breathe": 0.035, "amplitude": 0.02},
+            "layers": [
+              {
+                "type": "path",
+                "d": "M0 0C-40 14 -51 -25 -76 -33C-39 -55 -4 -42 0 0Z",
+                "fill": "#218653",
+                "stroke": "#204839",
+                "width": 4.2
+              },
+              {"type": "path", "d": "M-70 -33Q-34 -38 -6 -4C-13 -48 -45 -46 -70 -33Z", "fill": "#96d54f"},
+              {"type": "path", "d": "M-10 -9Q-24 -29 -54 -31Q-36 -24 -17 -9Z", "fill": "#d6f183"}
+            ]
+          },
+          {"type": "path", "d": "M-6 -42C26 -71 73 -59 82 -15C94 48 38 73 12 84Q4 89 -5 85C-39 72 -89 49 -84 -9C-80 -55 -42 -73 -6 -42Z", "fill": "#db375a"},
+          {
+            "type": "path",
+            "d": "M-6 -42C22 -66 68 -57 74 -14Q81 49 4 79C-32 68 -89 49 -84 -9C-80 -55 -42 -73 -6 -42Z",
+            "fill": {"focus": [-44, -34], "center": [-7, -8], "radius": 88, "colors": ["#ffde88", "base", "#fc586f"]}
+          },
+          {"type": "path", "d": "M-6 -42Q20 -66 50 -50Q16 -55 9 -20Q3 -37 -6 -42", "fill": "#ffcc7f"},
+          {"type": "path", "d": "M-9 -42Q10 -29 9 -12Q14 -31 -5 -44Z", "fill": "#a73744"},
+          {"type": "path", "d": "M-6 -42C26 -71 73 -59 82 -15C94 48 38 73 12 84Q4 89 -5 85C-39 72 -89 49 -84 -9C-80 -55 -42 -73 -6 -42Z", "stroke": "#792337", "width": 4.4},
+          {"type": "path", "d": "M-73 -9Q-71 -37 -47 -43C-34 -46 -32 -37 -43 -34Q-61 -28 -73 -9M-73 1a3 4 0 1 0 6 0a3 4 0 1 0 -6 0", "fill": "#fff4c2"},
           {
             "type": "group",
             "mirror": true,
             "layers": [
-              {"type": "ellipse", "at": [50, 28], "radius": [14, 9], "fill": "#ff6373"},
-              {"type": "ellipse", "at": [46, 26], "radius": [2, 2], "fill": "#fff6dc"},
-              {"type": "ellipse", "at": [54, 29], "radius": [2, 2], "fill": "#fff6dc"}
+              {"type": "ellipse", "at": [51, 27], "radius": [14, 8], "angle": -0.29, "fill": "#ed435c"}
             ]
-          }
+          },
+          {"type": "path", "d": "M45 27h1M54 24h1M-45 27h-1M-54 24h-1", "stroke": "#fff4c2", "width": 4}
         ]
       },
       "width": 0.94,
       "height": 0.94
     },
     "eyes": {
-      "style": "crescent",
-      "baseWidth": 0.048,
-      "baseHeight": 0.066,
-      "spacing": 0.144,
-      "verticalPosition": 0.025,
+      "style": "ink",
+      "baseWidth": 0.033,
+      "baseHeight": 0.097,
+      "spacing": 0.141,
+      "verticalPosition": -0.022,
       "constraints": {
         "scaleMin": 0.76,
         "scaleMax": 1.22
       },
       "specular": {
-        "enabled": false,
+        "enabled": true,
         "shape": "circle",
-        "size": 0.245,
+        "size": 0.22,
         "shiftX": 0.34,
         "shiftY": 0.3,
         "lookFollow": 0.08
@@ -70,12 +83,15 @@
         "color": "#251436",
         "size": 0.54,
         "lookFollow": 0.93
+      },
+      "eyelash": {
+        "style": "wing"
       }
     },
     "mouth": {
-      "style": "curve",
-      "width": 0.111,
-      "verticalPosition": 0.123,
+      "style": "cat",
+      "width": 0.14,
+      "verticalPosition": 0.178,
       "renderer": "line",
       "rendererByState": {
         "alert": "fill",
@@ -88,15 +104,13 @@
         "happy": "fill"
       },
       "constraints": {
-        "openMax": 0.61
-      }
+        "openMax": 0.64
+      },
+      "opticalSizing": true
     },
     "brows": {
-      "enabled": true,
-      "renderer": "arch",
-      "range": 0.026,
-      "baseThickness": 0.25,
-      "verticalOffset": 0.99
+      "enabled": false,
+      "renderer": "none"
     },
     "blush": {
       "enabled": false
@@ -120,7 +134,7 @@
       "fill": "#FF9574"
     },
     "feature": "#681C32",
-    "specular": "#FFFFFF",
+    "specular": "#FFEDBE",
     "emotionColorBlend": 0.14
   },
   "animation": {
@@ -145,17 +159,120 @@
   },
   "states": {
     "idle": {
-      "happiness": 0.34,
-      "mouth": 0.1
+      "happiness": 0.13,
+      "mouth": 0.06,
+      "eyeScale": [
+        1.17,
+        1.17
+      ],
+      "squint": 0.19,
+      "mouthAsym": 0.31
     },
     "listening": {
-      "tilt": -0.036
+      "tilt": -0.036,
+      "squint": 0.1,
+      "mouthWidth": -0.13,
+      "happiness": 0.07,
+      "mouthAsym": -0.19
     },
     "thinking": {
-      "tilt": 0.042
+      "tilt": 0.042,
+      "mouthWidth": -0.36,
+      "happiness": -0.31,
+      "mouthAsym": 0.45
     },
     "reacting": {
-      "tilt": 0.0335
+      "tilt": 0.0335,
+      "mouthWidth": 0.14,
+      "happiness": 0.22,
+      "mouthAsym": 0.21,
+      "mouth": 0.64
+    },
+    "puzzled": {
+      "eyeScale": [
+        1,
+        1.18
+      ],
+      "lid": 0.96,
+      "brows": [
+        -0.18,
+        0.26
+      ],
+      "mouthWidth": -0.26,
+      "happiness": -0.26,
+      "mouthAsym": -0.44
+    },
+    "speaking": {
+      "squint": 0.24,
+      "mouthWidth": 0.02,
+      "happiness": 0.03,
+      "mouthAsym": 0.24
+    },
+    "sleeping": {
+      "mouthWidth": -0.33,
+      "happiness": -0.23
+    },
+    "alert": {
+      "mouthWidth": -0.32,
+      "happiness": -0.29
+    }
+  },
+  "emotionDeltas": {
+    "happy": {
+      "squint": 0.42,
+      "mouthMin": 0.28,
+      "mouthWidth": 0.12
+    },
+    "sad": {
+      "squint": -0.62,
+      "lidMult": 1,
+      "slopeL": -0.4,
+      "slopeR": -0.4,
+      "happiness": -0.61,
+      "mouthWidth": -0.27
+    },
+    "concerned": {
+      "squint": -0.59,
+      "happiness": -0.52,
+      "mouthWidth": -0.12
+    },
+    "skeptical": {
+      "squint": -0.37,
+      "brows": [
+        -0.2,
+        0.34
+      ],
+      "mouthAsym": -0.49,
+      "happiness": -0.37
+    },
+    "confused": {
+      "brows": [
+        -0.21,
+        0.24
+      ],
+      "squint": -0.36
+    },
+    "frustrated": {
+      "squint": -0.43,
+      "happiness": -0.57
+    },
+    "surprised": {
+      "squint": -0.64,
+      "mouthWidth": -0.42,
+      "happiness": -0.29,
+      "mouthMin": 0.56
+    },
+    "excited": {
+      "squint": -0.4,
+      "mouthMin": 0.46,
+      "mouthWidth": 0.16
+    },
+    "playful": {
+      "mouthAsym": 0.28,
+      "mouthWidth": 0.09,
+      "happiness": 0.18,
+      "squint": -0.55,
+      "winkLeft": 1
     }
   }
 }

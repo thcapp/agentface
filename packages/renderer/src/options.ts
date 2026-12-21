@@ -10,9 +10,12 @@ export const EYELASH_STYLES = ["none", "simple", "thick", "wing", "bottom", "ful
 export const EYELID_RENDERERS = ["none", "cover"] as const;
 export const BROW_RENDERERS = ["line", "flat", "block", "none", "arch", "angled", "thick", "dot", "tapered"] as const;
 export const NOSE_STYLES = ["none", "dot", "line", "triangle", "L", "button"] as const;
-export const MOUTH_STYLES = ["curve", "cat", "slit", "zigzag", "pixel", "circle", "fang", "storybook", "equalizer", "smirk", "wave", "none", "grill"] as const;
+export const MOUTH_STYLES = ["curve", "cat", "slit", "zigzag", "pixel", "circle", "fang", "storybook", "equalizer", "smirk", "wave", "none", "grill", "readout"] as const;
 export const MOUTH_RENDERERS = ["fill", "line"] as const;
-export const HEAD_SHAPES = ["fullscreen", "circle", "rounded", "oval", "squircle", "hexagon", "diamond", "egg", "pill", "shield", "cloud", "octagon"] as const;
+export const HEAD_SHAPES = [
+	"fullscreen", "circle", "rounded", "oval", "squircle", "hexagon", "diamond", "egg", "pill", "shield", "cloud", "octagon",
+	"heart", "star", "flower", "drop", "ghost", "cat", "bear", "bunny", "bubble", "toast", "gem", "sprout",
+] as const;
 export const BODY_SHAPES = ["capsule", "trapezoid", "roundedRect", "blob"] as const;
 export const BODY_ARM_STYLES = ["none", "line", "arc"] as const;
 export const DECORATION_TYPES = ["freckles", "tears", "sweat", "scar", "stripes", "sparkles", "bandaid", "hearts", "stars", "lines"] as const;

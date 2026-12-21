@@ -1,5 +1,6 @@
 import type { BrowRenderer, CurrentState, FaceEmotion, FaceGeometry, FaceState, TargetState } from "../types.js";
 import type { EyeFrame } from "./eyes.js";
+import { upperRim } from "./frames.js";
 
 export function resolveBrowRenderer(
 	geom: FaceGeometry,
@@ -16,6 +17,18 @@ export function resolveBrowRenderer(
 	return stateRenderer || primaryEmotionRenderer || secondaryEmotionRenderer || geom.browRenderer;
 }
 
+/** Preserve the brow's motion above the rim instead of pinning it to the lens. */
+export function browPosition(eye: EyeFrame, c: CurrentState, g: FaceGeometry): number {
+	const brow = eye.side === -1 ? c.browLeft : c.browRight;
+	const lift = brow * g.browRange;
+	const authored = eye.eh * g.browVert + eye.browLift + eye.unit * lift;
+	const framed = upperRim(g) + Math.max(0, lift) * 0.6;
+	// Ink eyes slide a little with brow spread, but their frames don't.
+	const spread = eye.ink && !g.lockEyes ? (c.browRight - c.browLeft) * eye.side : 0;
+	const anchor = eye.eyeY + spread * Math.min(eye.unit * 0.012, eye.baseEyeH * 0.18);
+	return Math.min(eye.eyeY - authored, anchor - framed * eye.unit);
+}
+
 /** Draws one brow and returns its height, or null when the face has none. */
 export function drawBrow(
 	ctx: CanvasRenderingContext2D,
@@ -25,7 +38,7 @@ export function drawBrow(
 	target: TargetState,
 	activeState: FaceState,
 ): number | null {
-	const { side, ex, eyeY, ew, eh, unit, baseEyeW } = eye;
+	const { side, ex, ew, unit, baseEyeW } = eye;
 	const brow = side === -1 ? c.browLeft : c.browRight;
 	const browRenderer = resolveBrowRenderer(
 		G,
@@ -36,7 +49,7 @@ export function drawBrow(
 	);
 	if (browRenderer === "none") return null;
 	const browFill = G.browColor || G.featureColor;
-	const browY = eyeY - eh * G.browVert - brow * unit * G.browRange - eye.browLift;
+	const browY = browPosition(eye, c, G);
 	const browThick = baseEyeW * (G.browThick + Math.max(0, -brow) * 0.1);
 	const browTilt = browRenderer === "flat"
 		? 0

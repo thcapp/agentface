@@ -10,8 +10,12 @@ function clamp(value: number, min: number, max: number): number {
 	return Math.max(min, Math.min(max, value));
 }
 
-function speakingOpening(amplitude: number, time: number): number {
-	return 0.1 + amplitude * 0.75 + Math.sin(time * 12) * amplitude * 0.12;
+function speakingOpening(g: FaceGeometry, amplitude: number): number {
+	// Use the available jaw travel, not an oscillator. Small mouths used to
+	// hit their stop halfway through a syllable and stay there.
+	const peak = Math.min(0.97, Math.max(g.mouthOpenMin, g.mouthOpenMax));
+	const base = Math.min(peak, g.speakBase);
+	return base + (peak - base) * amplitude;
 }
 
 export interface InterpolationContext {
@@ -360,7 +364,7 @@ export function interpolate(
 			tiltTarget = -0.01;
 			break;
 		case "speaking":
-			mouthTarget = speakingOpening(current.amplitude, ctx.stateTime);
+			mouthTarget = speakingOpening(geom, current.amplitude);
 			happyTarget = 0.15;
 			browLTarget = 0.1;
 			browRTarget = 0.1;
@@ -503,14 +507,12 @@ export function interpolate(
 	slopeLTarget += deltas.slopeL;
 	slopeRTarget += deltas.slopeR;
 
-	if (story) {
-		// Blend the two completed poses, not their limits: a zero-strength
-		// frown must not close an otherwise open grin.
+	// Blend the two completed poses, not their limits: a zero-strength
+	// frown must not close an otherwise open grin. Speech owns its aperture.
+	if (s !== "speaking" || story) {
 		const a = limitedJaw(mouthTarget, primary);
 		const b = limitedJaw(mouthTarget, secondary);
 		mouthTarget += (a + (b - a) * blend - mouthTarget) * strength;
-	} else {
-		mouthTarget = limitedJaw(mouthTarget, deltas);
 	}
 
 	// The ink eye itself moves with the brows, so its idle gestures must
@@ -628,8 +630,8 @@ export function interpolate(
 	if (story) {
 		mouthTarget = updateStorybook(current, target, geom, mouthTarget, dt);
 	} else if (target.articulating) {
-		const weight = Math.min(1, current.amplitude / 0.05);
-		mouthTarget += weight * (speakingOpening(current.amplitude, ctx.stateTime) - mouthTarget);
+		// A pause between words is still speech, not a return to a wide gasp.
+		mouthTarget = speakingOpening(geom, current.amplitude);
 	}
 
 	// Preserve authored values inside their bounds. Lerp supplies temporal smoothing;
@@ -664,7 +666,7 @@ export function interpolate(
 	const transitionBoost = ctx.transitionElapsed < 0.3 ? 1.5 : 1.0;
 	const ts = spd * transitionBoost;
 
-	const articulating = story && (target.articulating || s === "speaking");
+	const articulating = target.articulating || s === "speaking";
 	const jawSpeed = articulating ? Math.max(0.55, geom.lerpMouth * spd) : geom.lerpMouth * ts;
 	current.mouthOpen = dlerp(current.mouthOpen, mouthTarget, jawSpeed, dt);
 	current.happiness = dlerp(current.happiness, happyTarget, geom.lerpHappiness * ts, dt);

@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import { drawStateIndicators } from "../src/draw/indicators.js";
+import { drawMouth } from "../src/draw/mouth.js";
 import { computeSceneFrame } from "../src/draw/scene.js";
 import { applyFaceDefinition, createDefaultGeometry, normalizeFaceDefinition } from "../src/face-loader.js";
-import { createCurrentState } from "../src/interpolation.js";
+import { createCurrentState, createTargetState } from "../src/interpolation.js";
+import { dressFace } from "../src/wardrobe.js";
 import type { CurrentState, FaceGeometry, FaceState } from "../src/types.js";
 
 const root = import.meta.dir + "/../../../faces/";
@@ -15,17 +17,25 @@ async function geometry(file: string) {
 }
 
 function marks(g: FaceGeometry, state: FaceState, time = 0, patch: Partial<CurrentState> = {}, w = 320, h = 320, reducedMotion = false) {
-	const { unit, cx, cy } = computeSceneFrame(w, h, g);
+	const { unit: bodyUnit, featureUnit: unit, cx, featureY: cy } = computeSceneFrame(w, h, g);
 	const c = { ...createCurrentState(), pulse: 1, lidTop: state === "sleeping" ? 0 : 1, ...patch };
 	const result: { x: number; y: number; r: number }[] = [];
 	const record = (x: number, y: number, r: number) => {
 		result.push({ x: (x - cx) / unit, y: (y - cy) / unit, r: r / unit });
 	};
 	const ctx = {
-		save() {}, restore() {}, beginPath() {}, fill() {}, arc: record,
+		save() {}, restore() {}, beginPath() {}, fill() {}, arc: record, globalAlpha: 1,
 		fillText(_text: string, x: number, y: number) { record(x, y, 0); },
 	} as unknown as CanvasRenderingContext2D;
-	drawStateIndicators(ctx, c, g, state, time, unit, cx, cy, c.breathe * unit * g.breathY, (w - cx) / unit, reducedMotion);
+	const breath = c.breathe * bodyUnit * g.breathY;
+	drawStateIndicators(ctx, c, g, state, time, unit, cx, cy, breath, (w - cx) / unit, reducedMotion);
+	if (g.mouthStyle === "readout" && (state === "thinking" || state === "working")) {
+		expect(result).toHaveLength(0); // One cue, not a second set beside the eyes.
+		const my = cy + g.mouthY * unit + breath;
+		ctx.translate = ctx.rotate = () => {};
+		ctx.arc = (x, y, r) => record(cx + x, my + y, r);
+		drawMouth(ctx, c, g, createTargetState(), state, unit, cx, my, 1);
+	}
 	return result;
 }
 
@@ -71,7 +81,7 @@ test("Face leaves every dot and sleeping glyph clear of the full right eyelid", 
 	}
 });
 
-test("Pond Pop keeps the orbit above its round eyes without jumping on blinks or gaze", async () => {
+test("Pond Pop keeps the orbit above its raised eyes without jumping on blinks or gaze", async () => {
 	const g = await geometry("community/frog.face.json");
 	for (const state of ["thinking", "working"] as const) {
 		for (let i = 0; i < 48; i++) {
@@ -95,6 +105,46 @@ test("glasses and wing tips stay clear, including a thick line override", () => 
 	const row = marks(g, "working");
 	expect(row).toHaveLength(4);
 	for (const dot of row) expect(dot.x - dot.r).toBeGreaterThan(g.eyeSpacing + 0.02 + 0.11 + 0.02 + 0.015);
+});
+
+test("glasses leave room for Face's status cues on shaped heads", async () => {
+	const face = await Bun.file(`${root}community/classic.face.json`).json();
+	for (const shape of ["circle", "sprout", "pill", "star"]) for (const style of ["studio", "magic"]) {
+		face.geometry.head = { shape, width: 0.82, height: 0.82, strokeWidth: 0.01 };
+		const g = createDefaultGeometry();
+		applyFaceDefinition(dressFace(face, style), g, {}, {});
+		const frame = computeSceneFrame(320, 320, g);
+		for (const state of ["thinking", "working", "sleeping"] as const) {
+			const cue = marks(g, state, 0.7);
+			expect(cue.length).toBe(state === "working" ? 4 : 3);
+			for (const dot of cue) {
+				const x = frame.cx + (dot.x + (dot.r || 0.03)) * frame.featureUnit;
+				expect(x).toBeLessThan(320);
+			}
+		}
+	}
+});
+
+test("orbiting dots clear the inward petal notch even on a large flower", async () => {
+	const face = await Bun.file(`${root}default.face.json`).json();
+	for (const style of [null, "studio", "magic"] as const) {
+		const width = style ? 1.2 : 1.05;
+		face.geometry.head = { shape: "flower", width, height: width, strokeWidth: 0.01 };
+		const g = createDefaultGeometry();
+		applyFaceDefinition(style ? dressFace(face, style) : face, g, {}, {});
+		const { unit, featureUnit } = computeSceneFrame(320, 320, g);
+		const inset = (65 * width / 200 - g.headStrokeW / 2) * unit;
+		const outer = (width + g.headStrokeW) * unit / 2;
+		for (const state of ["thinking", "working"] as const) {
+			for (let i = 0; i < 24; i++) {
+				const dots = marks(g, state, i * 0.2);
+				expect(dots).toHaveLength(state === "working" ? 4 : 3);
+				for (const { x, r } of dots) {
+					expect((x + r) * featureUnit < inset || (x - r) * featureUnit > outer).toBe(true);
+				}
+			}
+		}
+	}
 });
 
 test("a wide custom face uses the inner gap only when there is room", () => {

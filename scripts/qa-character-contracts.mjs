@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { checkHeadFit, checkRims } from "./head-fit-check.mjs";
 
 // Build current sources into scratch space; never audit a stale deployed bundle.
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -43,6 +44,9 @@ try {
 		const page = await browser.newPage({ viewport: { width: 1280, height: 1080 }, deviceScaleFactor: dpr });
 		page.on("pageerror", (error) => browserErrors.push(error.message));
 		await page.goto(`http://127.0.0.1:${server.port}`);
+		// Stills are drawn at a fixed pixel size independent of the device.
+		const rims = dpr === 1 ? await page.evaluate(checkRims, packs) : null;
+		const heads = dpr === 1 ? await page.evaluate(checkHeadFit, { packs, full: process.argv.includes("--full") }) : null;
 		const result = await page.evaluate(async ({ packs, dpr }) => {
 			const { FaceRenderer, STATES, EMOTIONS, VISEMES, computeSceneFrame } = await import("/renderer.js");
 			let seed = 17;
@@ -273,6 +277,10 @@ try {
 			};
 			return { dpr, packs: packs.length, combinations, classicFrames, maxRadius, attachmentChecks, paintedAntennas, alphaChecks, diagnostics, failures };
 		}, { packs, dpr });
+		result.headFits = heads?.checks ?? 0;
+		result.rimChecks = rims?.checks ?? 0;
+		if (rims) result.failures.push(...rims.failures);
+		if (heads) result.failures.push(...heads.failures);
 		runs.push(result);
 		await page.screenshot({ path: join(output, `idle-dpr${dpr}.png`), fullPage: true });
 		await page.evaluate(() => window.showPose(false, true));
@@ -289,6 +297,8 @@ try {
 await Bun.write(join(output, "results.json"), JSON.stringify({ runs, browserErrors }, null, 2));
 console.log(JSON.stringify({
 	output,
+	headFits: runs.reduce((n, run) => n + run.headFits, 0),
+	rimChecks: runs.reduce((n, run) => n + run.rimChecks, 0),
 	combinations: runs.reduce((n, run) => n + run.combinations, 0),
 	classicFrames: runs.reduce((n, run) => n + run.classicFrames, 0),
 	maxClassicRadius: Math.max(...runs.map(run => run.maxRadius)),

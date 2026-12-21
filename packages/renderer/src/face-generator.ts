@@ -770,7 +770,6 @@ function buildEmotionDeltas(personality: Personality): Record<string, Record<str
 		sad: {
 			happiness: -0.6 * scale,
 			brows: [-0.3 * scale, -0.3 * scale],
-			mouthCap: 0.5,
 			eyeScale: [-0.05 * scale, -0.05 * scale],
 		},
 		confused: {
@@ -792,7 +791,6 @@ function buildEmotionDeltas(personality: Personality): Record<string, Record<str
 			mouthMin: 0.4 * scale,
 			happiness: 0,
 			brows: [0.5 * scale, 0.5 * scale],
-			lidMin: 1.2,
 			eyeScale: [0.3 * scale, 0.3 * scale],
 		},
 		playful: {

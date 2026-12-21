@@ -465,7 +465,7 @@ describe("applyFaceDefinition", () => {
 
 		applyFaceDefinition(robotDef, geom, stateColors, emotionColors);
 		expect(geom.headArt?.screen).toBe(true);
-		expect(geom.mouthStyle).toBe("equalizer");
+		expect(geom.mouthStyle).toBe("readout");
 		expect(geom.blushAlpha).toBe(0);
 		applyFaceDefinition(classicDef, geom, stateColors, emotionColors);
 		expect(geom.headArt).toBeNull();

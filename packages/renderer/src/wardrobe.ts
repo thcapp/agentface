@@ -1,5 +1,18 @@
 import { compileArt } from "./character-art.js";
+import { contrastRatio } from "./face-generator.js";
 import type { AccessoryDefinition, FaceDefinition, WearableStyle } from "./types.js";
+
+/** When removing a screen illustration, don't put luminous eyes on its bright casing. */
+export function screenHeadFill(face: FaceDefinition): string | undefined {
+	const art = face.geometry.head?.artwork;
+	if (!art || art === "none" || !art.screen) return;
+	const { eyeFill, feature, head, states } = face.palette;
+	const eyes = eyeFill || feature;
+	const surface = head?.fill || states.idle;
+	if (!eyes || !surface || contrastRatio(eyes, surface) >= 3) return;
+	const glass = "#18283C";
+	if (contrastRatio(eyes, glass) >= 4.5) return glass;
+}
 
 interface Outfit {
 	id: string;
@@ -98,17 +111,12 @@ export function dressFace(face: FaceDefinition, id: string): FaceDefinition {
 	// Compiling also reports malformed pack art before anything is built on top of it.
 	const art = artwork && artwork !== "none" ? compileArt(artwork) : undefined;
 	if (extra === "feelers") {
-		const head = copy.geometry.head;
-		const forehead = art?.mounts[0];
-		const top =
-			head?.shape && head.shape !== "fullscreen"
-				? (head.verticalPosition ?? 0) - (head.height ?? 0.82) * (-(forehead ?? -84) / 200 - 0.06)
-				: (eyes.verticalPosition ?? -0.05) - 0.12;
 		pieces.unshift({
 			id: "wardrobe-sprigs",
 			type: "antenna",
 			layer: "back",
-			anchor: { x: 0.15, y: top },
+			followHead: true,
+			anchor: { x: 0.15, y: 0.025 },
 			symmetry: "mirrorX",
 			segments: 5,
 			segmentLength: 0.065,
@@ -125,7 +133,8 @@ export function dressFace(face: FaceDefinition, id: string): FaceDefinition {
 		});
 	} else if (extra) {
 		const width = Math.min(eyes.spacing * 0.88, Math.max(0.086, eyes.baseWidth * (eyes.style === "ink" ? 2.8 : 1.62)));
-		const height = eyes.baseHeight * (eyes.style === "oval" ? 0.48 : 1);
+		// Tilted rectangular corners need more clearance than curved lids.
+		const height = eyes.baseHeight * (eyes.style === "oval" ? 0.48 : eyes.style === "rectangle" ? 1.12 : 1);
 		pieces.push({
 			id: "wardrobe-frames",
 			type: "glasses",

@@ -1,7 +1,9 @@
 import { computeAntennaRestPoint } from "../accessory-physics.js";
+import { featureFit, headHeight } from "../head-fit.js";
 import type { AntennaAccessoryDefinition, CurrentState, FaceGeometry } from "../types.js";
 import { wearableFrame } from "../wearables.js";
 import { computeAutoBodyOffsetY, featureBottomY } from "./body.js";
+import { lensHeight, maxRimStroke } from "./frames.js";
 import { clamp } from "./shared.js";
 
 interface SceneBounds {
@@ -13,6 +15,9 @@ interface SceneBounds {
 
 export interface SceneFrame {
 	unit: number;
+	fit: ReturnType<typeof featureFit>;
+	featureUnit: number;
+	featureY: number;
 	cx: number;
 	cy: number;
 	scale: number;
@@ -87,7 +92,7 @@ function includeAntennaReach(bounds: SceneBounds, a: AntennaAccessoryDefinition)
 	}
 }
 
-function estimateSceneBounds(geom: FaceGeometry, reach: SceneBounds): SceneBounds {
+function estimateSceneBounds(geom: FaceGeometry, reach: SceneBounds, fit: ReturnType<typeof featureFit>): SceneBounds {
 	const bounds = createSceneBounds();
 
 	const eyeScale = clamp(geom.eyeScaleMax, 0.5, 2.2);
@@ -98,11 +103,12 @@ function estimateSceneBounds(geom: FaceGeometry, reach: SceneBounds): SceneBound
 	const featureTop = geom.eyeY - browLift - eyeHalfH * 0.45;
 	const mouthHalfW = geom.mouthW * (1 + Math.max(0, geom.mouthWidthMax) * 0.4) * 1.02;
 	const featureBottom = featureBottomY(geom);
-	includeSceneBounds(bounds, -Math.max(eyeOuterX, mouthHalfW), Math.max(eyeOuterX, mouthHalfW), featureTop, featureBottom);
+	const half = Math.max(eyeOuterX, mouthHalfW) * fit.scale;
+	includeSceneBounds(bounds, -half, half, fit.y + featureTop * fit.scale, fit.y + featureBottom * fit.scale);
 
 	if (geom.headShape !== "fullscreen") {
 		const hw = Math.max(0.05, geom.headW) * 0.5;
-		const hh = Math.max(0.05, geom.headH) * 0.5;
+		const hh = headHeight(geom.headShape, geom.headH, !!geom.headArt) * 0.5;
 		const sw = Math.max(0, geom.headStrokeW) * 0.5;
 		includeSceneBounds(bounds, -hw - sw, hw + sw, geom.headY - hh - sw, geom.headY + hh + sw);
 	}
@@ -176,19 +182,21 @@ function estimateSceneBounds(geom: FaceGeometry, reach: SceneBounds): SceneBound
 				sy + down + tip + swayPad,
 			);
 		} else if (accessory.type === "wearable") {
-			const f = wearableFrame(geom, accessory);
+			const f = wearableFrame(geom, accessory, fit);
 			includeSceneBounds(bounds, f.x - f.size, f.x + f.size, f.y - f.up, f.y + f.down);
 		} else if (accessory.type === "glasses") {
-			const fw = Math.max(0.04, accessory.frameWidth ?? 0.11);
-			const fh = Math.max(0.03, accessory.frameHeight ?? 0.08);
-			const bridge = Math.max(0.01, accessory.bridgeWidth ?? 0.05);
-			const follow = clamp(accessory.followEyes ?? 0.7, 0, 1);
-			const lookPad = 0.03 * follow;
+			const fw = accessory.frameWidth ?? geom.eyeW * 2.15;
+			const fh = lensHeight(geom, accessory);
+			const bridge = accessory.bridgeWidth ?? 0.03;
+			const follow = clamp(accessory.followEyes ?? 0.5, 0, 1) * 0.2;
+			const stroke = maxRimStroke(accessory) / 2;
+			const lookPad = geom.eyeW * follow;
 			const x = accessory.anchor.x;
 			const y = geom.eyeY + accessory.anchor.y;
-			const halfW = geom.eyeSpacing + fw + bridge + 0.012;
-			const halfH = fh + geom.eyeH * follow * 0.2 + 0.01;
-			includeSceneBounds(bounds, x - halfW - lookPad, x + halfW + lookPad, y - halfH, y + halfH);
+			const halfW = geom.eyeSpacing + fw + bridge + stroke;
+			const halfH = fh + geom.eyeH * follow * (1 + Math.abs(geom.breathAmt)) + stroke;
+			includeSceneBounds(bounds, (x - halfW - lookPad) * fit.scale, (x + halfW + lookPad) * fit.scale,
+				fit.y + (y - halfH) * fit.scale, fit.y + (y + halfH) * fit.scale);
 		}
 	}
 
@@ -197,9 +205,13 @@ function estimateSceneBounds(geom: FaceGeometry, reach: SceneBounds): SceneBound
 
 export function computeSceneFrame(w: number, h: number, geom: FaceGeometry): SceneFrame {
 	const baseUnit = Math.min(w, h);
+	const fit = featureFit(geom);
 	if (!baseUnit || !w || !h) {
 		return {
 			unit: baseUnit || 0,
+			fit,
+			featureUnit: baseUnit || 0,
+			featureY: h / 2,
 			cx: w / 2,
 			cy: h / 2,
 			scale: 1,
@@ -212,6 +224,9 @@ export function computeSceneFrame(w: number, h: number, geom: FaceGeometry): Sce
 	if (!needsFrame) {
 		return {
 			unit: baseUnit,
+			fit,
+			featureUnit: baseUnit,
+			featureY: h / 2,
 			cx: w / 2,
 			cy: h / 2,
 			scale: 1,
@@ -221,7 +236,7 @@ export function computeSceneFrame(w: number, h: number, geom: FaceGeometry): Sce
 	}
 
 	const reach = createSceneBounds();
-	const bounds = estimateSceneBounds(geom, reach);
+	const bounds = estimateSceneBounds(geom, reach, fit);
 	const padPx = Math.min(baseUnit * 0.2, Math.max(12, baseUnit * 0.06));
 	const availW = Math.max(1, w - padPx * 2);
 	const availH = Math.max(1, h - padPx * 2);
@@ -240,11 +255,15 @@ export function computeSceneFrame(w: number, h: number, geom: FaceGeometry): Sce
 	// CSS pixel for the minimum tip radius before spending space on shake.
 	const extentX = Math.max(bounds.maxX - bounds.minX, reachW) * 0.5;
 	const shakeRoom = Math.max(0, w * 0.5 - (extentX * 1.06 + 0.02) * unit - 1);
+	const cy = h * 0.5 - centerY * unit;
 	return {
 		unit,
+		fit,
+		featureUnit: unit * fit.scale,
+		featureY: cy + fit.y * unit,
 		shakeRoom,
 		cx: w * 0.5 - centerX * unit,
-		cy: h * 0.5 - centerY * unit,
+		cy,
 		scale,
 		bounds,
 	};

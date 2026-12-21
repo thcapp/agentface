@@ -7,6 +7,7 @@ import {
 	createEmotionColors,
 	createStateColors,
 	dressFace,
+	screenHeadFill,
 	OUTFITS,
 	WEARABLES,
 	type FaceDefinition,
@@ -15,6 +16,19 @@ import { wearableFrame } from "../src/wearables.js";
 
 const read = (path: string) =>
 	JSON.parse(readFileSync(resolve(import.meta.dir, "../../..", path), "utf8"));
+
+test("taking away a luminous screen suggests a contrasting surface without editing the original", () => {
+	const face = read("faces/community/robot.face.json");
+	const original = structuredClone(face);
+	const glass = screenHeadFill(face);
+	expect(glass).toBeDefined();
+	expect(face).toEqual(original);
+	face.palette.head.fill = glass;
+	expect(screenHeadFill(face)).toBeUndefined();
+	face.palette.head.fill = original.palette.head.fill;
+	face.geometry.head.artwork = "none";
+	expect(screenHeadFill(face)).toBeUndefined();
+});
 
 test("each wardrobe piece is available in the schema and used by a set", () => {
 	const schema = read("protocol/v1/face.schema.json");
@@ -42,6 +56,32 @@ test("sets are independent, portable, and follow the head on every stock pack", 
 		expect(def).toEqual(original);
 		expect(dressFace(def, "unknown")).toEqual(original);
 	}
+});
+
+test("Bloom resolves the same fitted roots before or after head edits and preserves manual offsets", () => {
+	const face = read("faces/default.face.json");
+	const dressed = dressFace(face, "bloom");
+	function roots(pack: FaceDefinition) {
+		const g = createDefaultGeometry();
+		applyFaceDefinition(pack, g, createStateColors(), createEmotionColors());
+		return g.accessories.filter(a => a.type === "antenna").map(a => a.anchor);
+	}
+	const source = structuredClone(dressed.accessories);
+	for (const y of [-0.4, 0, 0.4]) {
+		face.geometry.head = dressed.geometry.head = { shape: "bunny", verticalPosition: y, width: 0.62, height: 1.12 };
+		const [a, b] = roots(dressed);
+		expect([a, b]).toEqual(roots(dressFace(face, "bloom")));
+		expect(a.x).toBeCloseTo(-b.x, 6);
+		expect(a.y).toBeCloseTo(b.y, 6);
+		expect(dressed.accessories).toEqual(source);
+	}
+	const sprigs = dressed.accessories?.find(a => a.type === "antenna");
+	if (sprigs?.type !== "antenna") throw Error("Bloom is missing antennae");
+	const mounted = roots(dressed)[0];
+	sprigs.anchor.y += 0.01;
+	expect(roots(dressed)[0].y).toBeCloseTo(mounted.y + 0.01, 6);
+	sprigs.followHead = false;
+	expect(roots(dressed)[0]).toEqual(sprigs.anchor);
 });
 
 test("rejects unrecognized pieces and out-of-range scale", () => {

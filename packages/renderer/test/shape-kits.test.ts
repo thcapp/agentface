@@ -7,7 +7,7 @@ import { ARCHETYPES, generateFromArchetype, interpolatePacks } from "../src/face
 import { applyFaceDefinition, createDefaultGeometry, createEmotionColors, createStateColors } from "../src/face-loader.js";
 import { createCurrentState, createTargetState } from "../src/interpolation.js";
 import { validatePack } from "../src/pack-resolver.js";
-import type { EyeStyle } from "../src/types.js";
+import type { EyeStyle, FaceState, MouthStyle } from "../src/types.js";
 
 function kit(eyeStyle: EyeStyle) {
 	const base = ARCHETYPES[0];
@@ -122,4 +122,62 @@ test("grill articulates, follows the smile, and respects line and fill color ove
 	expect(render(0.7, 0, true)).toContain("#abc123");
 	g.mouthW = 0.106;
 	expect(render(0.3)).not.toBe(render(0.62));
+});
+
+function mouth(style: MouthStyle, amplitude: number, happiness = 0, state: FaceState = "idle", unit = 200, speaking = false) {
+	const g = createDefaultGeometry();
+	g.mouthStyle = style;
+	g.mouthW = 0.12;
+	g.mouthStrokeColor = "#82ffef";
+	g.mouthRenderer = "fill";
+	const c = { ...createCurrentState(), amplitude, happiness, mouthOpen: amplitude, pulse: 0.5 };
+	const target = { ...createTargetState(), state, articulating: speaking };
+	const { ctx, ops } = recorder();
+	ctx.globalAlpha = 1;
+	drawMouth(ctx, c, g, target, state, unit, 0, 0, 1);
+	return (operation: string) => ops.filter(op => op.startsWith(`${operation}:`))
+		.map(op => op.slice(operation.length + 1).split(",").map(Number));
+}
+
+test("Readout uses one status signal and switches to a responsive meter while articulating", () => {
+	expect(mouth("readout", 0, 0, "thinking")("arc")).toHaveLength(3);
+	expect(mouth("readout", 0, 0, "working")("arc")).toHaveLength(4);
+	expect(mouth("readout", 0, 0, "alert")("ellipse")).toHaveLength(1);
+	expect(mouth("readout", 0, 0.4, "sleeping")("quadraticCurveTo")[0][1]).toBeCloseTo(0);
+	const overlay = mouth("readout", 0.9, -0.6, "thinking", 200, true);
+	expect(overlay("arc")).toHaveLength(0);
+	const high = overlay("lineTo");
+	expect(high).toHaveLength(5);
+	expect(high[2][1]).toBeGreaterThan(mouth("readout", 0.1, -0.6, "speaking")("lineTo")[2][1]);
+	expect(mouth("readout", 0.6, 0, "speaking", 32)("lineTo")).toHaveLength(3);
+});
+
+test("a filled smile never inverts, and cat lips meet at silence without a central wedge", () => {
+	for (const happiness of [-1, -0.2, 0, 0.6, 1]) {
+		const closed = mouth("cat", 0, happiness);
+		expect(closed("quadraticCurveTo")).toHaveLength(2);
+		expect(closed("fill")).toHaveLength(0);
+		for (const volume of [0.001, 0.05, 0.5, 1]) {
+			const [upper, lower] = mouth("curve", volume, happiness)("bezierCurveTo");
+			expect(upper[0]).toBe(lower[2]);
+			expect(upper[2]).toBe(lower[0]);
+			expect(lower[3] - upper[1]).toBeGreaterThan(0);
+			expect(lower[1] - upper[3]).toBeCloseTo(lower[3] - upper[1]);
+			const [, , roof, , lip] = mouth("cat", volume, happiness)("quadraticCurveTo");
+			expect(lip[1]).toBeGreaterThanOrEqual(roof[1]);
+			expect(lip[3]).toBeGreaterThan(roof[3]);
+		}
+	}
+});
+
+test("the carved and stepped mouths can frown as well as grin", () => {
+	const fang = (smile: number) => {
+		const path = mouth("fang", 0.15, smile);
+		return path("quadraticCurveTo")[0][1] - path("moveTo")[0][1];
+	};
+	expect(fang(-0.8)).toBeLessThan(0);
+	expect(fang(0.8)).toBeGreaterThan(0);
+	const steps = (smile: number) => mouth("pixel", 0.15, smile)("rect").map(([, y, , h]) => y + h / 2);
+	expect(steps(-0.8)[0]).toBeGreaterThan(steps(-0.8)[2]);
+	expect(steps(0.8)[0]).toBeLessThan(steps(0.8)[2]);
 });
