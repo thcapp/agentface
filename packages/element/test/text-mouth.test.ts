@@ -142,6 +142,74 @@ describe("a viewer showing a line without audio", () => {
 		expect(el.levelTrack).toEqual([]);
 	});
 
+	describe("when the page takes over", () => {
+		const post = (data: Record<string, unknown>) => el.applyPageState({ type: "face-state", ...data });
+		beforeEach(() => {
+			el.setAttribute = () => {};
+			el.updateAriaLabel = () => {};
+			// Like the real renderer, skip an opening that is not a number.
+			el.renderer.setState = (update: { amplitude?: unknown }) => {
+				if (typeof update.amplitude === "number") amplitude = update.amplitude;
+			};
+			say("Someone would like to take over from this text.");
+			expect(peak(0, 300)).toBeGreaterThan(0);
+			expect(el.levelTrack.length).toBeGreaterThan(0);
+		});
+
+		for (const [name, leave] of [
+			["the state property", () => { el.state = "listening"; }],
+			["the state attribute", () => { el.attributeChangedCallback("state", null, "listening"); }],
+			["a trusted message", () => { post({ state: "listening" }); }],
+		] as const) {
+			test(`leaving speech through ${name} closes the mouth for good`, () => {
+				leave();
+				expect(amplitude).toBe(0);
+				expect(peak(300, 900)).toBe(0);
+			});
+		}
+
+		for (const opening of [0.33, 0]) {
+			test(`a trusted message that opens the mouth to ${opening} keeps it there`, () => {
+				post({ state: "speaking", amplitude: opening });
+				peak(300, 900);
+				expect(amplitude).toBe(opening);
+			});
+		}
+
+		test("changes that leave the mouth alone do not stop the line", () => {
+			post({ emotion: "happy" });
+			post({ state: "speaking" });
+			post({ state: "not-a-state", amplitude: "wide" });
+			el.state = "speaking";
+			expect(el.levelTrack.length).toBeGreaterThan(0);
+		});
+
+		test("a lip shape takes over only if the face can draw it", () => {
+			let shape: string | null = null;
+			el.renderer.getState = () => ({ amplitude, viseme: shape });
+			el.renderer.setViseme = () => {};
+			el.viseme = "aa";
+			expect(el.levelTrack.length).toBeGreaterThan(0);
+			el.renderer.setViseme = (value: string) => { shape = value; };
+			el.viseme = "wide";
+			expect(el.levelTrack).toEqual([]);
+			expect(amplitude).toBe(0);
+		});
+	});
+
+	test("broken loudness or a bare state leaves the mouth shut, not half open", () => {
+		for (const broken of [
+			{ type: "audio-level", seq: 1, frameMs: 50, levels: "loud" },
+			{ type: "state", state: "listening" },
+		]) {
+			el.audioSeq = 0;
+			say("Hello there, how are you?");
+			for (now = 0; amplitude < 0.4; now += 25) el.tickLevels(now);
+			send(broken);
+			expect(amplitude).toBe(0);
+		}
+	});
+
 	test("a browser voice that is about to speak keeps the mouth to itself", () => {
 		el.ttsUtterance = { text: "Hello there" };
 		send({ type: "state", state: "speaking", amplitude: 0, text: "Hello there" });

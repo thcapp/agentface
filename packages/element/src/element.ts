@@ -293,6 +293,7 @@ export class OpenFaceElement extends HTMLElement {
 		switch (name) {
 			case "state":
 				if (newVal && STATES.includes(newVal as FaceState)) {
+					this.yieldMouth({ state: newVal as FaceState });
 					this.renderer?.setState({ state: newVal as FaceState });
 				}
 				break;
@@ -367,6 +368,7 @@ export class OpenFaceElement extends HTMLElement {
 	get state(): string { return this.renderer?.getState().state ?? "idle"; }
 	set state(v: string) {
 		if (STATES.includes(v as FaceState)) {
+			this.yieldMouth({ state: v as FaceState });
 			this.renderer?.setState({ state: v as FaceState });
 			this.setAttribute("state", v);
 		}
@@ -389,8 +391,9 @@ export class OpenFaceElement extends HTMLElement {
 	/** Local Storybook lip sync. Set after entering Speaking or enabling articulation. */
 	get viseme(): Viseme | null { return this.renderer?.getState().viseme ?? null; }
 	set viseme(value: Viseme | null) {
-		if (value) this.stopTextMouth();
 		this.renderer?.setViseme(value);
+		// The renderer skips a shape this face cannot draw.
+		if (this.viseme) this.stopTextMouth();
 	}
 
 	/** The live wink controls use the same 0-1 range as a state update. */
@@ -667,7 +670,7 @@ export class OpenFaceElement extends HTMLElement {
 	private onReducedMotionChange = (e: MediaQueryListEvent): void => {
 		this.renderer?.setReducedMotion(e.matches);
 		this.outline?.setReducedMotion(e.matches);
-		if (e.matches && this.textMouth) this.amplitude = 0;
+		if (e.matches) this.stopTextMouth();
 	};
 
 	// --- postMessage support ---
@@ -682,16 +685,20 @@ export class OpenFaceElement extends HTMLElement {
 		if (!trusted.includes(e.origin)) return;
 		try {
 			const data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
-			if (!data || data.type !== "face-state") return;
-			this.renderer?.setState(data as StateUpdate);
-			if (data.state || data.emotion) this.updateAriaLabel();
-			if ("text" in data) {
-				const text = typeof data.text === "string" ? data.text : null;
-				this.showText(text, data.textDuration);
-				if (text) this.ttsSpeak(text);
-			}
+			if (data?.type === "face-state") this.applyPageState(data);
 		} catch { /* ignore */ }
 	};
+
+	private applyPageState(data: StateUpdate): void {
+		this.yieldMouth(data);
+		this.renderer?.setState(data);
+		if (data.state || data.emotion) this.updateAriaLabel();
+		if ("text" in data) {
+			const text = typeof data.text === "string" ? data.text : null;
+			this.showText(text, data.textDuration);
+			if (text) this.ttsSpeak(text);
+		}
+	}
 
 	// --- WebSocket ---
 
@@ -1082,7 +1089,8 @@ export class OpenFaceElement extends HTMLElement {
 	}): void {
 		if (data.type === "state" && data.state && STATES.includes(data.state as FaceState)) {
 			if (data.state !== "speaking") this.cancelAudioUnlock?.();
-			if (data.state !== "speaking" || data.amplitude) this.stopTextMouth();
+			// This update is already applied, so keep an opening it set.
+			if (data.state !== "speaking" || data.amplitude) this.stopTextMouth(data.amplitude === undefined);
 			else if (this.textLine) this.startTextMouth(data.text ?? null, data.textDuration ?? 3000);
 			this.textLine = false;
 		}
@@ -1172,12 +1180,18 @@ export class OpenFaceElement extends HTMLElement {
 		this.startLevelLoop();
 	}
 
-	/** Whatever replaces the rhythm sets the mouth itself, so leave its opening alone. */
-	private stopTextMouth(): void {
+	/** End the rhythm and close the mouth, ready for whatever moves it next. */
+	private stopTextMouth(close = true): void {
 		if (!this.textMouth) return;
 		this.textMouth = false;
 		this.levelTrack = [];
 		this.stopLevelLoop();
+		if (close) this.renderer?.setState({ amplitude: 0 });
+	}
+
+	/** The page is about to leave speech or set the opening itself. Emotion or gaze alone does neither. */
+	private yieldMouth({ state, amplitude }: StateUpdate): void {
+		if (Number.isFinite(amplitude) || (state && state !== "speaking" && STATES.includes(state))) this.stopTextMouth();
 	}
 
 	/** Show the level due now. When the track runs out, close the mouth; if the line is over, finish it. */
