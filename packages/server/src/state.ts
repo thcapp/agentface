@@ -52,6 +52,12 @@ export function createDefaultState(): FaceStateData {
 	};
 }
 
+/** Come to rest. A finished line keeps its mood; running out of time or losing the agent clears all of it. */
+export function rest(current: FaceStateData, state: "idle" | "sleeping", keepMood: boolean): void {
+	Object.assign(current, { state, amplitude: 0, text: null, _ts: Date.now() });
+	if (!keepMood) Object.assign(current, { emotion: "neutral", emotionSecondary: "neutral", emotionBlend: 0, intensity: 1 });
+}
+
 /** Clamp a real number. Strings, objects and non-finite values leave the state alone. */
 function number(value: unknown, min: number, max: number, fallback: number): number {
 	return typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;

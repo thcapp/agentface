@@ -326,3 +326,15 @@ test("saved looks broadcast without private settings, and a timed appearance sur
 	expect(sent.at(-1)).toEqual({ type: "appearance", pack: "zen" });
 	expect(await fake.room.viewerAppearance()).toEqual(sent.at(-1));
 });
+
+test("resting clears the whole mood, not only the main emotion", async () => {
+	const mood = { emotion: "happy", emotionSecondary: "sad", emotionBlend: 0.8, intensity: 0.3 };
+	const rested = { emotion: "neutral", emotionSecondary: "neutral", emotionBlend: 0, intensity: 1 };
+	const idle = open();
+	await idle.push({ state: "working", ...mood });
+	at(31_000);
+	await idle.fake.ring();
+	expect(idle.sent.at(-1)).toMatchObject({ state: "idle", ...rested });
+	await idle.fake.sleep();
+	expect(await idle.call("/api/state")).toMatchObject({ state: "idle", ...rested });
+});

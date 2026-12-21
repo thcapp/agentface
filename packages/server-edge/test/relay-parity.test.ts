@@ -142,6 +142,16 @@ for (const [name, open] of [["self-hosted", selfHosted], ["edge", edge]] as cons
 			expect(frames[0]).not.toHaveProperty("releaseAfterMs");
 		});
 
+		test("a finished line keeps its whole mood", async () => {
+			const relay = open();
+			const mood = { emotion: "sad", emotionSecondary: "surprised", emotionBlend: 0.6, intensity: 0.4 };
+			await relay.post("/api/speak", { text: "Oh no", expectAudio: false, releaseAfterMs: 80, ...mood });
+			await relay.wait(140);
+			expect((await relay.messages()).filter(m => m.type === "state").at(-1)).toMatchObject({ state: "idle", ...mood });
+			await relay.post("/api/state", { type: "reset" });
+			await relay.messages();
+		});
+
 		for (const [label, path, body] of [
 			["new line", "/api/speak", { text: "B", expectAudio: false, releaseAfterMs: 5000 }],
 			["working", "/api/state", { state: "working" }],
@@ -342,4 +352,13 @@ test("a joining Bun viewer receives the hold and returns to the saved character"
 	} finally {
 		viewer.close();
 	}
+});
+
+test("timing out to idle clears the second emotion, blend and strength too", async () => {
+	const relay = selfHosted();
+	await relay.post("/api/state", { state: "working", emotion: "neutral", emotionSecondary: "sad", emotionBlend: 0.8, intensity: 0.3 });
+	await relay.wait(400);
+	expect((await relay.messages()).filter(m => m.type === "state").at(-1)).toMatchObject({
+		state: "idle", emotion: "neutral", emotionSecondary: "neutral", emotionBlend: 0, intensity: 1,
+	});
 });

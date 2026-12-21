@@ -18,7 +18,7 @@ import {
 	base64DurationMs, binaryDurationMs, encodeBase64, nextAudioSeq, readAudioSeq,
 } from "./audio.js";
 import { DEFAULT_CHAT_TIMEOUT_MS, DEFAULT_MAX_CHAT_CHARS, relayChat } from "./gateway.js";
-import { clearEphemeral, createDefaultState, holdsWithoutTimeout, mergeState, publicState } from "./state.js";
+import { clearEphemeral, createDefaultState, holdsWithoutTimeout, mergeState, publicState, rest } from "./state.js";
 import type { FaceStateData } from "./state.js";
 import { decodeBase64, viewerAudio, viewerHistory, viewerState } from "./sharing.js";
 
@@ -138,7 +138,7 @@ function settle(state: "idle" | "sleeping", keepMood = false) {
 	if (idleTimer) clearTimeout(idleTimer);
 	idleTimer = null;
 	playback.restart();
-	Object.assign(currentState, { state, emotion: keepMood ? currentState.emotion : "neutral", amplitude: 0, text: null, _ts: Date.now() });
+	rest(currentState, state, keepMood);
 	broadcastState();
 }
 

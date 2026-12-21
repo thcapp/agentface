@@ -310,3 +310,73 @@ test("the built folder works after being copied away from the repository", async
 	await emit("agent_end", reply("**Standalone** and working."));
 	expect(spoken()).toEqual(["Standalone and working."]);
 });
+
+const NEUTRAL = { emotion: "neutral", emotionSecondary: "neutral", emotionBlend: 0, intensity: 1 };
+/** What the relay holds after merging every update it accepted. */
+const face = () => Object.assign({}, ...calls.filter(c => c.path !== "/tts/speak").map(c => c.body));
+const happy = () => reply("Great news, it is fixed!");
+
+test("a new message clears the mood of the last reply before the face listens", async () => {
+	const emit = start();
+	await emit("agent_end", happy());
+	expect(face().emotion).toBe("happy");
+	await emit("message_received", { text: "My dog died this morning" });
+	await Bun.sleep(20);
+	expect(face()).toMatchObject({ state: "listening", ...NEUTRAL });
+});
+
+test("the mood still clears when thinking replaces listening before it is sent", async () => {
+	const emit = start();
+	await emit("agent_end", happy());
+	await emit("message_received", { text: "hi" });
+	await emit("before_agent_run");
+	await emit("before_tool_call", { name: "Read" });
+	await Bun.sleep(20);
+	expect(states().at(-1)).toBe("working");
+	expect(face()).toMatchObject(NEUTRAL);
+	await emit("session_end");
+});
+
+test("the mood still clears when the runner reports only a tool, not the start of a turn", async () => {
+	const emit = start();
+	await emit("agent_end", happy());
+	await emit("before_tool_call", { name: "Read" });
+	await Bun.sleep(20);
+	expect(face()).toMatchObject({ state: "working", ...NEUTRAL });
+});
+
+test("the mood still clears when the server was busy and a newer update took its place", async () => {
+	let busy = 0;
+	answer = (call) => call.body.state === "listening" && busy++ < 1 ? new Response("", { status: 503 }) : Response.json({ ok: true, seq: 7 });
+	const emit = start();
+	await emit("agent_end", happy());
+	calls = [];
+	await emit("message_received", { text: "hi" });
+	await Bun.sleep(20);
+	await emit("before_agent_run");
+	await Bun.sleep(250);
+	expect(busy).toBe(1);
+	expect(calls.at(-1)?.body).toMatchObject({ state: "thinking", ...NEUTRAL });
+	await emit("session_end");
+});
+
+test("a mood chosen during a turn survives the plugin's later updates", async () => {
+	const emit = start();
+	await emit("message_received", { text: "hi" });
+	await emit("before_agent_run");
+	await Bun.sleep(20);
+	calls = [];
+	await emit("before_tool_call", { name: "Read" });
+	await Bun.sleep(20);
+	await emit("after_tool_call", { name: "Read" });
+	await Bun.sleep(20);
+	expect(states()).toEqual(["working", "thinking"]);
+	for (const { body } of calls) expect(body).not.toHaveProperty("emotion");
+	await emit("session_end");
+});
+
+test("a reply with no clear feeling does not turn later feelings off", async () => {
+	const emit = start();
+	await emit("agent_end", reply("The meeting is on Tuesday."));
+	expect(face()).toMatchObject(NEUTRAL);
+});

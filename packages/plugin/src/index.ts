@@ -20,6 +20,9 @@ const WORK_REFRESH_LIMIT_MS = 30 * 60_000;
 
 type Payload = Record<string, unknown>;
 
+/** A whole mood: naming only the main emotion would leave an earlier blend behind. */
+const NEUTRAL_MOOD = { emotion: "neutral", emotionSecondary: "neutral", emotionBlend: 0, intensity: 1 };
+
 /** One POST. "retry": not handled yet. "refused": handled and rejected. null: no answer in time. */
 async function postJson(url: string, headers: Record<string, string>, body: Payload): Promise<Payload | "retry" | "refused" | null> {
 	try {
@@ -54,7 +57,7 @@ async function postWithRetry(url: string, headers: Record<string, string>, body:
 function createPusher(faceUrl: string, apiKey: string) {
 	const headers: Record<string, string> = { "Content-Type": "application/json" };
 	if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-	let waiting: Payload | null = null;
+	let waiting: { data: Payload; accepted?: () => void } | null = null;
 	let tail: Promise<unknown> | null = null;
 
 	const enqueue = <T>(job: () => Promise<T>): Promise<T> => {
@@ -67,14 +70,15 @@ function createPusher(faceUrl: string, apiKey: string) {
 	};
 
 	return {
-		state(data: Payload) {
+		/** `accepted` runs once the server has taken this update. A replaced or dropped one never calls it. */
+		state(data: Payload, accepted?: () => void) {
 			const alreadyQueued = waiting !== null;
-			waiting = data;
+			waiting = { data, accepted };
 			if (alreadyQueued) return;
 			void enqueue(async () => {
 				const next = waiting;
 				waiting = null;
-				if (next) await postWithRetry(`${faceUrl}/api/state`, headers, next, () => waiting === null);
+				if (next && await postWithRetry(`${faceUrl}/api/state`, headers, next.data, () => waiting === null)) next.accepted?.();
 			});
 		},
 		speak(data: Payload, stillWanted: () => boolean): Promise<Payload | null> {
@@ -234,8 +238,21 @@ const plugin = {
 			refreshTimer = null;
 		}
 
+		// The last reply's mood stays on the face until the server confirms it is cleared. Later
+		// updates leave the mood alone, so one the agent sets itself lasts for its turn.
+		let staleMood = 0;
+		let clearedMood = 0;
+
+		function sendState(payload: Payload) {
+			const mood = staleMood;
+			if (clearedMood === mood) return push.state(payload);
+			push.state({ ...NEUTRAL_MOOD, ...payload }, () => { clearedMood = Math.max(clearedMood, mood); });
+		}
+
 		function beginTurn() {
 			turn++;
+			staleMood++;
+			lastPushKey = "";
 			stopRefresh();
 		}
 
@@ -245,7 +262,7 @@ const plugin = {
 			const startedAt = Date.now();
 			refreshTimer = setInterval(() => {
 				if (Date.now() - startedAt > WORK_REFRESH_LIMIT_MS) return stopRefresh();
-				if (lastPushKey) push.state(JSON.parse(lastPushKey));
+				if (lastPushKey) sendState(JSON.parse(lastPushKey));
 			}, WORK_REFRESH_MS);
 			refreshTimer.unref?.();
 		}
@@ -265,12 +282,12 @@ const plugin = {
 			const key = JSON.stringify(payload);
 			if (key === lastPushKey) return;
 			lastPushKey = key;
-			push.state(payload);
+			sendState(payload);
 		}
 
 		function pushState(state: string, data: Record<string, unknown> = {}, immediate = false) {
 			const payload = data.emotion
-				? { state, emotionSecondary: "neutral", emotionBlend: 0, intensity: 1, ...data }
+				? { state, ...NEUTRAL_MOOD, ...data }
 				: { state, ...data };
 			if (immediate) {
 				const pendingKey = pendingStatePayload ? JSON.stringify(pendingStatePayload) : "";
@@ -361,6 +378,7 @@ const plugin = {
 			pendingStateTimer = null;
 			pendingStatePayload = null;
 			lastPushKey = "";
+			staleMood++;
 			const speakRes = await push.speak({
 				...(shareCaptions && { text: content.replace(/```[\s\S]*?```/g, "[code]") }),
 				expectAudio,
@@ -368,7 +386,8 @@ const plugin = {
 				emotion: blended.emotion,
 				emotionSecondary: blended.emotionSecondary ?? "neutral",
 				emotionBlend: blended.emotionBlend ?? 0,
-				intensity: blended.intensity,
+				// No clear feeling scores 0, which would mute the next feeling someone sets.
+				intensity: blended.emotion === "neutral" ? 1 : blended.intensity,
 			}, current);
 
 			// A newer turn owns the face now.

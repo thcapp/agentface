@@ -9,7 +9,7 @@ import {
 	base64DurationMs, binaryDurationMs, encodeBase64, nextAudioSeq, readAudioSeq,
 } from "@agentface/server/audio";
 import { relayChat } from "@agentface/server/gateway";
-import { clearEphemeral, holdsWithoutTimeout, mergeState, publicState } from "@agentface/server/state";
+import { clearEphemeral, holdsWithoutTimeout, mergeState, publicState, rest } from "@agentface/server/state";
 import { parseHold, remaining } from "@agentface/server/appearance";
 import { characters, savedAppearance } from "./appearance.js";
 import { loadRecord, changeRecord, checkKey, claimHandler, needsKey, providedKey, publicFace, readClaim, type ClaimRead, type RecordChange } from "./face-record.js";
@@ -519,8 +519,7 @@ export class FaceRoom implements DurableObject {
 	private settle(state: "idle" | "sleeping", keepMood = false): void {
 		this.live.idleAt = null;
 		this.live.playback.restart();
-		const emotion = keepMood ? this.live.current.emotion : "neutral";
-		Object.assign(this.live.current, { state, emotion, amplitude: 0, text: null, _ts: Date.now() });
+		rest(this.live.current, state, keepMood);
 		this.broadcast();
 	}
 
