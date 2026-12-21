@@ -62,6 +62,7 @@ original `__OPEN_FACE_BUILD__` and `OPEN_FACE_BUILD` names still work.
 | `look-x` / `look-y` | Gaze direction (-1 to 1) |
 | `color` | Override face color (hex) |
 | `face` | Face pack ID (module first, page fallback) |
+| `outfit` | Dress the face: `court`, `snow`, `magic`, `studio`, `sea` or `bloom`. Remove the attribute to undress |
 | `server` | WebSocket URL for live connection |
 | `style-variant` | classic, gradient, or minimal |
 | `shape` | Display outline: `circle`, `square`, or the moving `blob`, `bloom`, `pulse` (ripples with `amplitude`), `spark`, `cloud` and `prism`. Leave out for a rectangle |

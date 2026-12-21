@@ -138,6 +138,8 @@ Messages can also set `intensity`, gaze (`lookAt`), `progress` and `text`, or bl
 
 Choose one by name, such as `<agent-face face="frog">`. Try all 32 in the [Expression Lab](https://agentface.app/lab), or hear the 31 voiced characters in the [Gallery](https://agentface.app/gallery).
 
+Dress any of them with an outfit, such as `<agent-face face="frog" outfit="snow">`. There are six: `court`, `snow`, `magic`, `studio`, `sea` and `bloom`. In the [Builder](https://agentface.app/builder) you can also replace a drawn head with one of 23 plain shapes, from circle to cat, toast and sprout, and the features refit to it.
+
 A character is a single `.face.json` file holding its artwork, colors, motion and personality, so you can make one without writing code. Start from an existing face in the [Builder](https://agentface.app/builder), or read the [face pack guide](https://agentface.app/docs/face-pack-guide).
 
 ## Speech
