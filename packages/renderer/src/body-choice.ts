@@ -83,8 +83,8 @@ export function withRoundHead(face: FaceDefinition): FaceDefinition {
  * - a shape: that kit with its own proportions and colors, even if the face's
  *   body was hidden. Nothing is baked in, so a narrower head refits the kit.
  *
- * New cuts bound a fullscreen portrait with a temporary circle. A pack
- * keeps its own setting. Pass roundHead: false to keep bare features.
+ * Only the first body on a fullscreen portrait defaults to a circle.
+ * Cut changes keep the existing head choice, including bare features.
  */
 export function withBody(face: FaceDefinition, choice: BodyChoice, options: { roundHead?: boolean } = {}): FaceDefinition {
 	const copy = structuredClone(face);
@@ -114,7 +114,11 @@ export function withBody(face: FaceDefinition, choice: BodyChoice, options: { ro
 		if (options.roundHead === false) {
 			const { head: _head, ...bare } = body;
 			copy.geometry.body = bare;
-		} else if (options.roundHead || choice !== "pack") body.head = "circle";
+		} else if (options.roundHead || !face.geometry.body) {
+			body.head = "circle";
+		} else if (face.geometry.body.head) {
+			body.head = face.geometry.body.head;
+		}
 	}
 	return copy;
 }

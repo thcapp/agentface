@@ -27,7 +27,7 @@ function chooseBody(value: string) {
 chooseBody("match"); // or "cloak" for a named cut, "none" to hide, "pack" to restore
 ```
 
-A named cut or a matching preset replaces `geometry.body` and `palette.body`. Without a preset, `match` keeps the pack unchanged. For a fullscreen portrait, a new cut sets `geometry.body.head` to `"circle"`. The circle disappears when the body is hidden. Use `withBody(faceDefinition, "cloak", { roundHead: false })` to keep bare features. `pack` respects the original fallback by default.
+A named cut or a matching preset replaces the cut and colors. Without a preset, `match` keeps the pack unchanged. Adding the first body to a fullscreen portrait sets `geometry.body.head` to `"circle"`. It disappears when the body is hidden. Changing cuts keeps an existing body's head choice, including bare features. Use `withBody(faceDefinition, "cloak", { roundHead: false })` to suppress the temporary head, or `roundHead: true` to request a circle. Neither overrides an authored head.
 
 - Build a picker with `BODY_SHAPES` and `BODY_LABELS`. `parseBodyChoice` maps `off` to `none` and unknown values to `pack`.
 - `bodyPreset(face)` returns the validated suggestion or `undefined`. `hasBody(face)` checks visibility. `resolveBody(face)` reads the resulting dimensions, colors and motion defaults without writing them back.

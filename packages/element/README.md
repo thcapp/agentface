@@ -64,7 +64,7 @@ original `__OPEN_FACE_BUILD__` and `OPEN_FACE_BUILD` names still work.
 - `match` uses [`meta.bodyPreset`](../../protocol/v1/spec.md#body-module-v1). Without a preset the pack stays as it is.
 - Choose a cut by name for its standard proportions and colors: `rover`, `rocket`, `hoodie`, `overalls`, `cub`, `dino`, `cloak`, `bud`, `capsule`, `trapezoid`, `roundedRect` or `blob`.
 
-On a fullscreen portrait, a named cut or a matched preset adds a temporary circle. The last example keeps the features unframed instead. Neither choice replaces a fitted head. Remove `body` and `round-head` to restore the pack's body and head settings.
+On a fullscreen portrait, the first body adds a temporary circle. The last example keeps the features unframed instead. If a pack already has a body, changing cuts keeps its head choice unless you specify `round-head`. Neither choice replaces a fitted head. Remove `body` and `round-head` to restore the pack's body and head settings.
 
 ## Attributes
 

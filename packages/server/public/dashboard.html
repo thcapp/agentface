@@ -587,7 +587,7 @@
 
     let curHeadMode = "pack";
     let curHeadShape = "pack";
-    // "pack", "off" or "on" (the pack's own body), or a body shape.
+    // "pack", "off" or "on" (Match character), or a body shape.
     let curBody = "pack";
     // A hidden body stays hidden; otherwise a chosen shape shows.
     function bodyFromLook(look) {
@@ -825,7 +825,7 @@
       if (curHeadMode === "off" && def.geometry.body) delete def.geometry.body.head;
       if (curBody !== "pack") {
         var choice = curBody === "on" ? "match" : curBody === "off" ? "none" : curBody;
-        def = withBody(def, choice, { roundHead: curHeadMode === "pack" && curHeadShape === "pack" });
+        def = withBody(def, choice, { roundHead: curHeadMode === "off" ? false : undefined });
       }
 
       var packAccessories = Array.isArray(def.accessories) ? def.accessories : [];

@@ -31,6 +31,19 @@ test("every body shape has a label, and the original four keep the Builder's nam
 });
 
 describe("withBody", () => {
+	test("a kit change respects the existing body's head choice unless explicitly overridden", () => {
+		for (const head of ["egg", "fullscreen", undefined] as const) {
+			const input = structuredClone(plain);
+			input.geometry.body = { shape: "hoodie", ...(head ? { head } : {}) };
+			for (const cut of ["match", "cloak"] as const) {
+				expect(withBody(input, cut).geometry.body?.head).toBe(head);
+				expect(effectiveHeadShape(withBody(input, cut))).toBe(head ?? "fullscreen");
+				expect(effectiveHeadShape(withBody(input, cut, { roundHead: true }))).toBe("circle");
+				expect(effectiveHeadShape(withBody(input, cut, { roundHead: false }))).toBe("fullscreen");
+			}
+		}
+	});
+
 	test("never changes the face it is given, so removing a choice restores it", () => {
 		const face = withOwnBody();
 		const before = JSON.stringify(face);
