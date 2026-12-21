@@ -53,14 +53,13 @@ for (const file of files) {
 	for (const error of errors) console.log(`  error    ${error}`);
 	for (const { path, message } of warnings) console.log(`  warning  ${path || "the file"} ${message}`);
 }
-console.log(`${files.length} checked, ${broken} broken, ${warned} with warnings`);
-
 if (!options["no-pictures"] && drawable.length) {
 	const { chromium } = await import("playwright");
 	const build = await Bun.build({ entrypoints: [join(root, "packages/renderer/src/index.ts")], target: "browser", format: "esm" });
 	if (!build.success) throw new Error(build.logs.join("\n"));
 	const out = options.out ? resolve(options.out) : mkdtempSync(join(tmpdir(), "agentface-check-"));
 	mkdirSync(out, { recursive: true });
+	const used = new Set<string>();
 	const browser = await chromium.launch();
 	try {
 		const page = await browser.newPage();
@@ -70,7 +69,7 @@ if (!options["no-pictures"] && drawable.length) {
 		const rendererSource = await build.outputs[0].text();
 		await page.goto("http://127.0.0.1/");
 		for (const { name, pack } of drawable) {
-			const png = await page.evaluate(async ({ pack, name, states, emotions }) => {
+			const { png, failed } = await page.evaluate(async ({ pack, name, states, emotions }) => {
 				const { renderFaceStill } = await import("/renderer.js" as string);
 				const [tile, small, label, head] = [120, 48, 96, 64];
 				const sheet = document.createElement("canvas");
@@ -83,11 +82,16 @@ if (!options["no-pictures"] && drawable.length) {
 				ctx.font = "600 20px sans-serif";
 				ctx.fillText(name, 12, 28);
 				ctx.font = "12px sans-serif";
+				const failed: string[] = [];
 				const draw = (size: number, x: number, y: number, state: string, emotion: string) => {
 					const still = document.createElement("canvas");
 					still.width = still.height = size;
-					renderFaceStill(still, pack, { state, emotion, amplitude: state === "speaking" ? 0.6 : 0 });
-					ctx.drawImage(still, x, y);
+					try {
+						renderFaceStill(still, pack, { state, emotion, amplitude: state === "speaking" ? 0.6 : 0 });
+						ctx.drawImage(still, x, y);
+					} catch (error) {
+						failed.push(`${state} + ${emotion}: ${(error as Error).message}`);
+					}
 				};
 				ctx.fillText("48 px", 12, head + small / 2 + 4);
 				states.forEach((state, i) => {
@@ -98,14 +102,23 @@ if (!options["no-pictures"] && drawable.length) {
 				});
 				ctx.fillStyle = "#1c2430";
 				emotions.forEach((emotion, j) => ctx.fillText(emotion, 12, head + small + 16 + (j + 0.5) * tile + 4));
-				return sheet.toDataURL("image/png").split(",")[1];
+				return { png: sheet.toDataURL("image/png").split(",")[1], failed };
 			}, { pack, name, states: [...STATES], emotions: [...EMOTIONS] });
-			const path = join(out, `${name}.png`);
+			// Two folders can hold files with the same name.
+			let file = name;
+			for (let copy = 2; used.has(file); copy++) file = `${name}-${copy}`;
+			used.add(file);
+			const path = join(out, `${file}.png`);
 			await Bun.write(path, Buffer.from(png, "base64"));
-			console.log(`  drawn    ${path}`);
+			console.log(`${name}: drawn at ${path}`);
+			if (failed.length) {
+				broken++;
+				console.log(`  error    ${failed.length} poses could not be drawn. First: ${failed[0]}`);
+			}
 		}
 	} finally {
 		await browser.close();
 	}
 }
+console.log(`${files.length} checked, ${broken} broken, ${warned} with warnings`);
 process.exit(broken ? 1 : 0);

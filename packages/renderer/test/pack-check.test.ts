@@ -49,6 +49,16 @@ describe("mistakes that load without an error", () => {
 	}
 });
 
+test("an emotion color the face can't use falls back instead of breaking the drawing", () => {
+	for (const bad of [{}, [], 5, true, "", "red", "#fff"]) {
+		const pack = edited(p => { p.palette.emotions = { happy: bad, sad: "#123456", proud: null }; });
+		expect(validatePack(pack).ok).toBe(true);
+		const colors = createEmotionColors();
+		applyFaceDefinition(pack, createDefaultGeometry(), createStateColors(), colors);
+		expect(colors).toEqual({ ...createEmotionColors(), sad: "#123456", proud: null });
+	}
+});
+
 describe("the schema's pose fields", () => {
 	/** Where a face settles after two seconds in one pose. */
 	function settled(pack: FaceDefinition, state: "listening", emotion: "neutral" | "happy") {

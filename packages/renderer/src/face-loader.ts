@@ -516,7 +516,10 @@ export function applyFaceDefinition(
 
 	// Colors
 	if (p.states) Object.assign(stateColors, p.states);
-	if (p.emotions) Object.assign(emotionColors, p.emotions);
+	// Stored packs can hold anything here. Drawing needs hex, so skip the rest and keep the default.
+	for (const [emotion, color] of Object.entries(p.emotions ?? {})) {
+		if (color === null || (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color))) emotionColors[emotion] = color;
+	}
 
 	// Head geometry (legacy geometry.shape + new geometry.head.*)
 	const parts = prepareFaceParts(def);
