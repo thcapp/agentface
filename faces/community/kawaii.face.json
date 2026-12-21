@@ -354,8 +354,7 @@
       "brows": [
         0.3,
         0.3
-      ],
-      "blush": 0.8
+      ]
     },
     "puzzled": {
       "mouth": 0.06,
@@ -378,8 +377,6 @@
         0.7,
         0.7
       ],
-      "shake": 12,
-      "bounce": 1.08,
       "mouthWidth": -0.22
     },
     "sleeping": {

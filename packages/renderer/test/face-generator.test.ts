@@ -339,6 +339,7 @@ describe("interpolatePacks", () => {
 		const a = community("lobster");
 		a.geometry.body = { shape: "capsule", neck: { width: 0.2 } };
 		a.palette.body = { fill: "#aaaaaa" };
+		a.states = { ...a.states, thinking: { brows: [0.1, 0.2] } };
 		const b = community("robot");
 		delete b.accessories;
 		delete b.states;
@@ -350,7 +351,7 @@ describe("interpolatePacks", () => {
 			child.accessories![0].anchor.x = 0.42;
 			child.geometry.body!.neck!.width = 0.3;
 			child.palette.body!.fill = "#bbbbbb";
-			(child.states!.thinking.autogaze as { x: number[] }).x[0] = 0.21;
+			(child.states as Record<string, { brows: number[] }>).thinking.brows[0] = 0.21;
 			(child.emotionDeltas!.happy.eyeScale as number[])[0] = 0.12;
 			expect([a, b]).toEqual(before);
 		}

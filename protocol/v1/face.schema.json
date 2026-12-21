@@ -257,9 +257,11 @@
               "properties": {
                 "min": { "type": "number" },
                 "max": { "type": "number" }
-              }
+              },
+              "additionalProperties": false
             }
-          }
+          },
+          "additionalProperties": false
         },
         "locks": {
           "type": "object",
@@ -267,7 +269,8 @@
             "eyes": { "type": "boolean" },
             "mouth": { "type": "boolean" },
             "brows": { "type": "boolean" }
-          }
+          },
+          "additionalProperties": false
         },
         "blush": {
           "type": "object",
@@ -275,7 +278,8 @@
             "enabled": { "type": "boolean" },
             "maxAlpha": { "type": "number" },
             "size": { "type": "number" }
-          }
+          },
+          "additionalProperties": false
         },
         "nose": {
           "type": "object",
@@ -361,7 +365,8 @@
           },
           "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
 
     "palette": {
@@ -410,7 +415,7 @@
           "propertyNames": {
             "enum": ["neutral", "happy", "sad", "confused", "excited", "concerned", "surprised", "playful", "frustrated", "skeptical", "determined", "embarrassed", "proud"]
           },
-          "additionalProperties": { "type": ["string", "null"] }
+          "additionalProperties": { "type": ["string", "null"], "pattern": "^#[0-9a-fA-F]{6}$" }
         },
         "emotionColorBlend": {
           "type": "number",
@@ -434,10 +439,62 @@
           "minItems": 2, "maxItems": 2
         },
         "doubleBlink": { "type": "number" },
-        "colorSpeed": { "type": "object" },
-        "lerp": { "type": "object" },
-        "microExpressions": { "type": "object" }
-      }
+        "colorSpeed": {
+          "type": "object",
+          "description": "How quickly the color changes on entering a state",
+          "properties": {
+            "default": { "type": "number" },
+            "alert": { "type": "number" },
+            "sleeping": { "type": "number" }
+          },
+          "additionalProperties": false
+        },
+        "lerp": {
+          "type": "object",
+          "description": "How quickly each feature eases to its target",
+          "properties": {
+            "amplitude": { "type": "number" },
+            "lookAt": { "type": "number" },
+            "mouth": { "type": "number" },
+            "happiness": { "type": "number" },
+            "confusion": { "type": "number" },
+            "brows": { "type": "number" },
+            "eyeScale": { "type": "number" },
+            "tilt": { "type": "number" },
+            "blush": { "type": "number" },
+            "wink": { "type": "number" },
+            "lid": { "type": "number" }
+          },
+          "additionalProperties": false
+        },
+        "microExpressions": {
+          "type": "object",
+          "description": "Small idle glances and mouth twitches",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "eyeDart": {
+              "type": "object",
+              "properties": {
+                "interval": { "$ref": "#/$defs/numberPair" },
+                "rangeX": { "type": "number" },
+                "rangeY": { "type": "number" },
+                "duration": { "type": "number" }
+              },
+              "additionalProperties": false
+            },
+            "mouthTwitch": {
+              "type": "object",
+              "properties": {
+                "interval": { "$ref": "#/$defs/numberPair" },
+                "range": { "type": "number" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
 
     "personality": {
@@ -448,7 +505,8 @@
         "warmth": { "type": "number", "minimum": 0, "maximum": 1 },
         "stability": { "type": "number", "minimum": 0, "maximum": 1 },
         "playfulness": { "type": "number", "minimum": 0, "maximum": 1 }
-      }
+      },
+      "additionalProperties": false
     },
 
     "accessories": {
@@ -630,7 +688,8 @@
       "description": "Per-state visual parameters (mouth, brows, lid, tilt, etc.)",
       "propertyNames": {
         "enum": ["idle", "thinking", "speaking", "listening", "reacting", "puzzled", "alert", "working", "sleeping", "waiting", "loading"]
-      }
+      },
+      "additionalProperties": { "$ref": "#/$defs/statePose" }
     },
 
     "emotionDeltas": {
@@ -638,11 +697,68 @@
       "description": "Emotion overlays applied additively on top of state parameters",
       "propertyNames": {
         "enum": ["happy", "sad", "confused", "excited", "concerned", "surprised", "playful", "frustrated", "skeptical", "determined", "embarrassed", "proud"]
-      }
+      },
+      "additionalProperties": { "$ref": "#/$defs/emotionDelta" }
     }
   },
   "additionalProperties": false,
   "$defs": {
+    "numberPair": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2, "maxItems": 2
+    },
+    "statePose": {
+      "type": "object",
+      "description": "Where the features rest in one state. Pairs are left, then right.",
+      "properties": {
+        "mouth": { "type": "number", "description": "Opening" },
+        "mouthWidth": { "type": "number" },
+        "mouthAsym": { "type": "number" },
+        "mouthRound": { "type": "number", "description": "Storybook mouths only" },
+        "mouthTeeth": { "type": "number", "description": "Storybook mouths only" },
+        "happiness": { "type": "number", "description": "Smile above 0, frown below" },
+        "confusion": { "type": "number" },
+        "brows": { "$ref": "#/$defs/numberPair" },
+        "eyeScale": { "$ref": "#/$defs/numberPair" },
+        "lid": { "type": "number", "description": "1 is open, 0 is closed" },
+        "squint": { "type": "number" },
+        "slopeL": { "type": "number" },
+        "slopeR": { "type": "number" },
+        "tilt": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "emotionDelta": {
+      "type": "object",
+      "description": "What one emotion adds to the state's pose. Pairs are left, then right.",
+      "properties": {
+        "happiness": { "type": "number", "description": "Smile above 0, frown below" },
+        "confusion": { "type": "number" },
+        "brows": { "$ref": "#/$defs/numberPair" },
+        "browL": { "type": "number" },
+        "browR": { "type": "number" },
+        "eyeScale": { "$ref": "#/$defs/numberPair" },
+        "eyeScaleL": { "type": "number" },
+        "eyeScaleR": { "type": "number" },
+        "lidMult": { "type": "number", "description": "Multiplies the state's lid" },
+        "squint": { "type": "number" },
+        "slopeL": { "type": "number" },
+        "slopeR": { "type": "number" },
+        "winkLeft": { "type": "number" },
+        "winkRight": { "type": "number" },
+        "tilt": { "type": "number" },
+        "blush": { "type": "number" },
+        "mouthMin": { "type": "number", "description": "Smallest opening" },
+        "mouthMax": { "type": "number", "description": "Largest opening" },
+        "mouthMult": { "type": "number", "description": "Multiplies the opening" },
+        "mouthWidth": { "type": "number" },
+        "mouthAsym": { "type": "number" },
+        "mouthRound": { "type": "number", "description": "Storybook mouths only" },
+        "mouthTeeth": { "type": "number", "description": "Storybook mouths only" }
+      },
+      "additionalProperties": false
+    },
     "artColor": {
       "type": "string",
       "pattern": "^(base|#([0-9a-fA-F]{6}|[0-9a-fA-F]{8}))$",

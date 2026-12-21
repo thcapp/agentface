@@ -153,7 +153,7 @@ All 32 start as portraits. Set `body="match"` for the artist's suggested body an
 
 Dress any of them with an outfit, such as `<agent-face face="frog" outfit="snow">`. There are six: `court`, `snow`, `magic`, `studio`, `sea` and `bloom`. In the [Builder](https://agentface.app/builder) you can also replace a drawn head with one of 23 plain shapes, from circle to cat, toast and sprout, and the features refit to it.
 
-A character is a single `.face.json` file holding its artwork, colors, motion and personality, so you can make one without writing code. Start from an existing face in the [Builder](https://agentface.app/builder), or read the [face pack guide](https://agentface.app/docs/face-pack-guide).
+A character is a single `.face.json` file holding its artwork, colors, motion and personality, so you can make one without writing code. Start from an existing face in the [Builder](https://agentface.app/builder), or read the [face pack guide](https://agentface.app/docs/face-pack-guide). Then run `bun run check:face your.face.json`: it names settings the face would ignore and draws every state and emotion on one sheet.
 
 ## Speech
 
@@ -195,6 +195,7 @@ bun run dev            # build, then serve on :9999
 bun run test           # unit tests
 bun run typecheck      # all eight packages; output stays in .typecheck/
 bun run lint:ci        # reject new Biome findings in source, tests and scripts
+bun run check:face faces/community/owl.face.json  # name mistakes, draw every state and emotion
 bun run qa:visual      # compare every character with its reference picture
 bun run qa:characters  # live poses and head fit; add --full to check every head/pose combination
 bun run qa:bodies      # check torso fit, Match, all cuts, small previews and reduced motion

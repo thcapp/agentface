@@ -385,20 +385,6 @@
       "happiness": -0.14,
       "lid": 0.7,
       "tilt": 0.01,
-      "autogaze": {
-        "x": [
-          0.08,
-          0.32
-        ],
-        "y": [
-          -0.3,
-          -0.12
-        ],
-        "speed": [
-          0.28,
-          0.45
-        ]
-      },
       "mouthWidth": -0.58,
       "mouthAsym": 0.43
     },
@@ -447,8 +433,6 @@
       "mouth": 0.36,
       "happiness": -0.2,
       "lid": 1.01,
-      "shake": 8,
-      "bounce": 1.03,
       "mouthWidth": -0.79
     },
     "sleeping": {

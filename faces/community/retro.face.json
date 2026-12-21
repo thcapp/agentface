@@ -424,9 +424,7 @@
       "brows": [
         0.65,
         0.65
-      ],
-      "shake": 14,
-      "bounce": 1.05
+      ]
     },
     "sleeping": {
       "mouth": 0.02,

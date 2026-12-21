@@ -27,6 +27,7 @@
 		"qa:overlay": "bun scripts/qa-overlay.ts",
 		"qa:dashboard": "bun scripts/qa-dashboard.ts",
 		"qa:bodies": "bun run build:element && bun --no-env-file scripts/qa-bodies.mjs",
+		"check:face": "bun --no-env-file scripts/check-face.ts",
 		"qa:characters": "bun scripts/qa-character-contracts.mjs",
 		"qa:pupils": "bun scripts/qa-pupils.ts",
 		"qa:lip-sync": "bun --no-env-file scripts/qa-lip-sync.ts",
