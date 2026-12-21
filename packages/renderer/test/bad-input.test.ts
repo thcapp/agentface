@@ -22,6 +22,17 @@ function renderer() {
 
 const bad = (update: Record<string, unknown>) => update as StateUpdate;
 
+test("a stale or invalid animation timestamp does not move the next frame's clock", () => {
+	const { face, frames, current } = renderer();
+	frames(60);
+	const before = current().breathe;
+	// biome-ignore lint/complexity/useLiteralKeys: Use the same test clock as frames().
+	for (const now of [500, Number.NaN, Number.POSITIVE_INFINITY]) face["loop"](now);
+	expect(current().breathe).toBe(before);
+	frames(1);
+	expect(current().breathe).toBeCloseTo(.5 + .5 * Math.sin(1.5 * 61 / 60), 9);
+});
+
 test("a malformed field is ignored and its valid siblings still apply", () => {
 	const { face } = renderer();
 	face.setState(bad({

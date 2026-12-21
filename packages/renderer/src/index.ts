@@ -509,6 +509,8 @@ export class FaceRenderer {
 	private loop = (now: number): void => {
 		// Schedule before dispatching events so a listener can cancel the next frame.
 		this.rafId = requestAnimationFrame(this.loop);
+		// A callback timestamp can predate start() if it was sampled earlier in the frame.
+		if (!Number.isFinite(now) || now < this.lastTime) return;
 		const rawDt = (now - this.lastTime) / 1000;
 		const dt = Math.min(rawDt, 0.1);
 		this.lastTime = now;

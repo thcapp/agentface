@@ -70,6 +70,46 @@ describe("interpolate", () => {
 		return { current, target, geom, ctx, micro, step };
 	}
 
+	test("a fitted body keeps breathing across state changes without changing portrait timing", () => {
+		for (const hz of [30, 60, 120]) {
+			const { current, target, geom, step, ctx } = fixture(false);
+			geom.bodyEnabled = true;
+			step(hz, 1 / hz);
+			let phase = 1.5;
+			for (const state of ["thinking", "speaking", "listening", "sleeping", "idle"] as const) {
+				target.state = state;
+				const before = current.breathe;
+				step(1, 1 / hz);
+				phase += (state === "sleeping" ? .8 : 1.5) / hz;
+				expect(Math.abs(current.breathe - before)).toBeLessThan(.76 / hz);
+				expect(current.breathe).toBeCloseTo(.5 + .5 * Math.sin(phase), 9);
+				expect(ctx.stateTime).toBeCloseTo(1 / hz, 9);
+			}
+			ctx.reducedMotion = true;
+			step(hz, 1 / hz);
+			expect(current.breathe).toBe(.5);
+			ctx.reducedMotion = false;
+			step(1, 1 / hz);
+			expect(current.breathe).toBeCloseTo(.5 + .5 * Math.sin(1.5 / hz), 9);
+			geom.bodyEnabled = false;
+			target.state = "thinking";
+			step(1, 1 / hz);
+			expect(current.breathe).toBeCloseTo(.5 + .5 * Math.sin(1.5 / hz), 9);
+		}
+	});
+
+	test("invalid frame deltas cannot poison body motion or expression clocks", () => {
+		const { current, geom, ctx, step } = fixture(false);
+		geom.bodyEnabled = true;
+		step(30);
+		const before = structuredClone({ current, ctx });
+		for (const dt of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -1]) step(1, dt);
+		expect({ current, ctx }).toEqual(before);
+		step(1);
+		expect(Number.isFinite(current.bodyPose?.sway)).toBe(true);
+		expect(current.breathe).toBeGreaterThan(before.current.breathe);
+	});
+
 	test("speech articulation keeps the original pose, respects jaw bounds and releases", () => {
 		const a = fixture(), b = fixture();
 		for (const f of [a, b]) {

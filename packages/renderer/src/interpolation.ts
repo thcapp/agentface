@@ -23,6 +23,7 @@ export interface InterpolationContext {
 	activeState: FaceState;
 	activeEmotion: FaceEmotion;
 	stateTime: number;
+	bodyBreathPhase?: number;
 	lastLookAtElapsed: number;
 	transitionElapsed: number;
 	reducedMotion: boolean;
@@ -262,6 +263,7 @@ export function interpolate(
 	geom: FaceGeometry,
 	dt: number,
 ): boolean {
+	if (!Number.isFinite(dt) || dt < 0) return false;
 	const s = target.state;
 	const ink = geom.eyeStyle === "ink";
 	const story = geom.mouthStyle === "storybook";
@@ -302,10 +304,14 @@ export function interpolate(
 	// Match inkMotion: a directed gaze persists until both axes return to center.
 	const autoGaze = !ink && !ctx.reducedMotion && target.lookX === 0 && target.lookY === 0;
 
-	// Breathing
-	current.breathe = ctx.reducedMotion
-		? 0.5
-		: Math.sin(ctx.stateTime * (s === "sleeping" ? 0.8 : 1.5)) * 0.5 + 0.5;
+	// The head, torso and trim share a breath. A new cue resets stateTime, not the
+	// phase of a dressed character. Keep portrait-only timing exactly as authored.
+	const rate = s === "sleeping" ? 0.8 : 1.5;
+	let phase = ctx.stateTime * rate;
+	if (geom.bodyEnabled && ctx.bodyBreathPhase !== undefined) phase = ctx.bodyBreathPhase + dt * rate;
+	if (ctx.reducedMotion) phase = 0;
+	ctx.bodyBreathPhase = geom.bodyEnabled ? phase % (2 * Math.PI) : undefined;
+	current.breathe = Math.sin(phase) * 0.5 + 0.5;
 
 	// Indicators and pulse-driven artwork stay lit without flashing in reduced motion.
 	const hasPulse = s === "thinking" || s === "working" || s === "waiting" || s === "loading";
